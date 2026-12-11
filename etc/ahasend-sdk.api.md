@@ -737,6 +737,7 @@ export interface Contact {
     first_name: string;
     // (undocumented)
     id: string;
+    language: string | null;
     // (undocumented)
     last_name: string;
     // (undocumented)
@@ -839,6 +840,7 @@ export interface CreateContactRequest {
     email: string;
     // (undocumented)
     first_name?: string | null | undefined;
+    language?: string | null | undefined;
     // (undocumented)
     last_name?: string | null | undefined;
     // (undocumented)
@@ -2452,6 +2454,7 @@ export interface UpdateContactRequest {
     email?: string | null | undefined;
     // (undocumented)
     first_name?: string | null | undefined;
+    language?: string | null | undefined;
     // (undocumented)
     last_name?: string | null | undefined;
     // (undocumented)

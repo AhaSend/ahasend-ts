@@ -171,31 +171,31 @@ const SYNTHETIC_BODY_DIGESTS = new Map<string, string>([
   ],
   [
     "contact-created-nested-attributes",
-    "88583b97b2c8ef1407be184eb29d911f6000dcd961ecf372956d83446f2aae5a",
+    "e5cbaa27557e0fea108c6f795daa7708cc980fba74f8a6fae5df4c2cc7d1dd68",
   ],
   [
     "contact-updated-unknown-changed-field",
-    "757f19a94e3a9c02b3eed2c4b8ec700f28d56d5d1074235987a3eacdec70bafb",
+    "f7966d8a10347cb532fa149913a000a318d8c4c7277d0c2c0d9f931cad091175",
   ],
   [
     "contact-updated-unknown-contact-field",
-    "02bcdcf8dfad97950e944c158344ea1be52427e709b01d10cebf0b3e8548e2a0",
+    "2885bd0870fa9f0f8111066fd7d0a59fd6a88dd02e6894fa4d36576530987dcf",
   ],
-  ["contact-deleted", "9e30bc645077ad5ad25070d01dbc36b62898f58a9375cf2baf2d3b67e0311fde"],
-  ["contact-added-to-list", "a2ba683a04cee21bbc73de39822b190ae407b6cca25b2e898e1475515a9d505c"],
-  ["contact-removed-from-list", "67716aeca25a49eccdf6a3009269b23a62fc2812e16415af762364e81bf9764f"],
+  ["contact-deleted", "02815670360707910eb35e77613aa9eb55bf51fe616667f48967f42358caf892"],
+  ["contact-added-to-list", "e8c4bd2c72776ac88fb8caeb8a0afe84f88823c400a0961adb00b5086132be98"],
+  ["contact-removed-from-list", "03378eca73cd6d6ce7144bf583be7267e7c2f5162fa2031c4d280b97bc360a45"],
   [
     "contact-subscribed-all-lists",
-    "fbfd5d158152fb8b95a099663ca26335430023f0a3c31840c422eb620ab8d079",
+    "33d299827cb10caa69e9c920d7d53cf1bd944044ac20077d3b5fdfadc325934e",
   ],
   [
     "contact-unsubscribed-segment-campaign",
-    "c77552a6dfb4d40e77d52ef073c1af2ec559d1e73e40f12ee2020d5f368e6344",
+    "738933b99e9ca0a46cf580e38c4bd40a9db356d99b0e520278f1f714924aec40",
   ],
-  ["contact-complained-list", "1667e65d64b96d39a9808441c47e925de78aeaf7d851fad18f830e39f2acfb03"],
+  ["contact-complained-list", "139b985e60f6149d1ea91a1a8f7796d419b7af93e57f4f109aa564739ee9295c"],
   [
     "contact-created-unknown-origin",
-    "51d10d5a7959f77ee9cda32162ccabcc402aaf33138ccf64574b72c287bd955f",
+    "68f114392912ac94dd298adef5181ccdb3a04e51f5dfeeec9490fdb38d0ee4e5",
   ],
 ]);
 
@@ -1259,7 +1259,7 @@ describe("campaign, suppression, and contact events", () => {
     expectTypeOf<ContactUpdatedEventData["changed_fields"]>().toEqualTypeOf<Array<string>>();
     expectTypeOf<KnownComplaintReporter>().toEqualTypeOf<"yahoo" | "microsoft" | "comcast">();
     expectTypeOf<KnownContactChangedField>().toEqualTypeOf<
-      "email" | "first_name" | "last_name" | "status" | "status_reason" | "attributes"
+      "email" | "first_name" | "last_name" | "language" | "status" | "status_reason" | "attributes"
     >();
   });
 
