@@ -84,7 +84,7 @@ export interface CampaignListItem {
   object: "campaign";
   id: UUID;
   created_at: ISODateTime;
-  /** When the campaign's own fields last changed. */
+  /** When the campaign last changed, its design and audience included. */
   updated_at: ISODateTime;
   /** The name, as it appears in the dashboard. Recipients do not see it. */
   name: string;

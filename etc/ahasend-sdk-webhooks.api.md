@@ -249,6 +249,7 @@ interface components {
             email: string;
             first_name: string;
             last_name: string;
+            language: string | null;
             status: "enabled" | "disabled" | "blocked";
             status_reason: string;
             unsubscribed: boolean;
@@ -418,7 +419,7 @@ export function isKnownWebhookOrigin(origin: string): origin is KnownWebhookOrig
 const KNOWN_COMPLAINT_REPORTERS: readonly ["yahoo", "microsoft", "comcast"];
 
 // @public (undocumented)
-const KNOWN_CONTACT_CHANGED_FIELDS: readonly ["email", "first_name", "last_name", "status", "status_reason", "attributes"];
+const KNOWN_CONTACT_CHANGED_FIELDS: readonly ["email", "first_name", "last_name", "language", "status", "status_reason", "attributes"];
 
 // @public (undocumented)
 const KNOWN_DELIVERY_ATTEMPT_CLASSIFICATIONS: readonly ["InvalidRecipient", "BadDomain", "InactiveMailbox", "InvalidSender", "QuotaIssues", "NoAnswerFromHost", "BadConnection", "DNSFailure", "RoutingErrors", "TransientFailure", "MessageExpired", "ProtocolErrors", "AuthenticationFailed", "PolicyRelated", "Uncategorized"];

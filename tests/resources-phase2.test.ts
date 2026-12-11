@@ -825,6 +825,7 @@ const CONTACT_RESPONSE = {
   email: "User+Tag/Segment@Example.COM",
   first_name: "Pat",
   last_name: "Example",
+  language: "de",
   status: "enabled",
   status_reason: "",
   unsubscribed: false,
@@ -1074,6 +1075,28 @@ describe("ContactsClient", () => {
     expect(batch.data[0]!.contact?.attributes).toEqual({
       legacy: { nested: [true, 12.5, null] },
     });
+  });
+
+  it("sends language as given and reads it back", async () => {
+    const { fetch, calls } = captureFetch(() =>
+      Promise.resolve(
+        new Response(JSON.stringify(CONTACT_RESPONSE), {
+          status: 200,
+          headers: { "content-type": "application/json" },
+        }),
+      ),
+    );
+    const client = makeClient(fetch);
+
+    const created = await client.contacts.create({ email: "new@example.com", language: "German" });
+    await client.contacts.update(CONTACT_RESPONSE.id, { language: "" });
+
+    expect(JSON.parse(calls[0]!.body as string)).toEqual({
+      email: "new@example.com",
+      language: "German",
+    });
+    expect(JSON.parse(calls[1]!.body as string)).toEqual({ language: "" });
+    expect(created.language).toBe("de");
   });
 
   it("batchUpsert() rejects an empty data array before dispatch", () => {
