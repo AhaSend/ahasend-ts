@@ -175,14 +175,18 @@ describe("dependency audit policy", () => {
     // packed-output tests assert. Every miniflare release pins undici 7.29.1,
     // which GHSA-4qv8-2p9j-2685, GHSA-f72v-6w45-q472 and GHSA-xjj6-f33q-929c
     // (high) affect; the override moves wrangler's miniflare to the fixed
-    // 7.30.1 until a miniflare release carries it. GHSA-g3hv-75wg-m249
+    // 7.30.1 until a miniflare release carries it. The miniflare that wrangler
+    // 4.149.0 uses pins ws 8.21.0, which GHSA-37g9-w4hg-h9qr (high) affects;
+    // the override moves it to the fixed 8.23.1. GHSA-g3hv-75wg-m249
     // (moderate) affects every minimatch below 11.0.1, and eslint,
     // typescript-eslint and api-extractor all still depend on 3.x or 10.x; the
     // override moves the whole tree to 11.x until they accept it.
+    // GHSA-cf2h-pxjq-68xw (high), GHSA-c859-jr93-m5j4 and GHSA-hqmv-qgp3-jx75
+    // (moderate) affect 11.x up to 11.0.7, so the override sits at 11.0.12.
     expect(packageJson.overrides).toEqual({
       esbuild: "0.28.1",
-      miniflare: { undici: "7.30.1" },
-      minimatch: "11.0.4",
+      miniflare: { undici: "7.30.1", ws: "8.23.1" },
+      minimatch: "11.0.12",
     });
     expect(lockfilePackage("node_modules/esbuild")).toMatchObject({
       version: "0.28.1",
@@ -192,8 +196,12 @@ describe("dependency audit policy", () => {
       version: "7.30.1",
       dev: true,
     });
+    expect(lockfilePackage("node_modules/ws")).toMatchObject({
+      version: "8.23.1",
+      dev: true,
+    });
     expect(lockfilePackage("node_modules/minimatch")).toMatchObject({
-      version: "11.0.4",
+      version: "11.0.12",
       dev: true,
     });
     expect(
