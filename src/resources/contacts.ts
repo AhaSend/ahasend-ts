@@ -46,6 +46,12 @@ export interface Contact {
   email: string;
   first_name: string;
   last_name: string;
+  /**
+   * The contact's language as a base language code, such as `de`, or `null` when the contact has
+   * no language. The pages that a recipient opens from an email, such as the unsubscribe page, use
+   * it before the account's default language.
+   */
+  language: string | null;
   status: "enabled" | "disabled" | "blocked";
   status_reason: string;
   unsubscribed: boolean;
@@ -60,6 +66,13 @@ export interface CreateContactRequest {
   email: string;
   first_name?: string | null | undefined;
   last_name?: string | null | undefined;
+  /**
+   * The contact's language: a language tag such as `de` or `de-AT`, or the English or native name
+   * of a language such as `German` or `Deutsch`. The API stores the base language code, `de`. An
+   * empty string, `null` or leaving it out gives the contact no language. `attributes.language` is
+   * another name for this field; when both are set, they must give the same language.
+   */
+  language?: string | null | undefined;
   status?: "enabled" | "disabled" | "blocked" | null | undefined;
   status_reason?: string | null | undefined;
   unsubscribed?: boolean | null | undefined;
@@ -71,6 +84,12 @@ export interface UpdateContactRequest {
   email?: string | null | undefined;
   first_name?: string | null | undefined;
   last_name?: string | null | undefined;
+  /**
+   * The contact's language, as in {@link CreateContactRequest.language}. An empty string removes
+   * it; `null` or leaving it out leaves it as it is, and gives a new contact in a batch upsert no
+   * language.
+   */
+  language?: string | null | undefined;
   status?: "enabled" | "disabled" | "blocked" | null | undefined;
   status_reason?: string | null | undefined;
   unsubscribed?: boolean | null | undefined;

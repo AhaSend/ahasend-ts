@@ -923,6 +923,7 @@ export interface components {
       email: string;
       first_name?: string | null | undefined;
       last_name?: string | null | undefined;
+      language?: string | null | undefined;
       status?: "enabled" | "disabled" | "blocked" | null | undefined;
       status_reason?: string | null | undefined;
       unsubscribed?: boolean | null | undefined;
@@ -937,6 +938,7 @@ export interface components {
       email: string;
       first_name?: string | null | undefined;
       last_name?: string | null | undefined;
+      language?: string | null | undefined;
       status?: "enabled" | "disabled" | "blocked" | null | undefined;
       status_reason?: string | null | undefined;
       unsubscribed?: boolean | null | undefined;
@@ -972,6 +974,7 @@ export interface components {
       email: string;
       first_name: string;
       last_name: string;
+      language: string | null;
       status: "enabled" | "disabled" | "blocked";
       status_reason: string;
       unsubscribed: boolean;
@@ -986,6 +989,7 @@ export interface components {
       email?: string | null | undefined;
       first_name?: string | null | undefined;
       last_name?: string | null | undefined;
+      language?: string | null | undefined;
       status?: "enabled" | "disabled" | "blocked" | null | undefined;
       status_reason?: string | null | undefined;
       unsubscribed?: boolean | null | undefined;

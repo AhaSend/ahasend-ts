@@ -640,6 +640,11 @@ mail: unsubscribe is reversible and preserves history, while hard delete permane
 contact, its unsubscribe record, memberships, campaign-recipient records, opens, and clicks.
 Suppressions remain independent in either case.
 
+A contact's `language` holds its language as a base language code, such as `de`. Write it as a
+language code such as `de` or `de-AT`, or as a language name such as `German` or `Deutsch`. The
+pages that a recipient opens from an email, such as the unsubscribe page, use it, and a segment can
+filter on it.
+
 Batch upsert accepts at most 1,000 contacts, but that cap is not a throughput target. Measure
 end-to-end latency with representative data, wait for each synchronous batch response before
 submitting the next, reduce batch size or pace requests when latency grows, and honor `429`
@@ -898,7 +903,8 @@ console.log("Campaign send accepted.", {
   a `CampaignNotReady` with the blocking `issues` when it has any. To change the send time,
   `unschedule()` the campaign, which works while it is `validating` or `scheduled` and has queued
   no mail, and send it again.
-- `test()` sends the design to 1–5 addresses, with placeholders for the contact's fields. With
+- `test()` sends the design to 1–5 addresses. The subject starts with `[TEST] `. An address that
+  is one of your contacts gets that contact's fields; any other address gets placeholders. With
   `result_unknown: true` the test may have gone out: the mail server's answer was lost, or an
   earlier request with the same idempotency key did not finish, and this one sent nothing.
 - The account can send 50 test emails a day (UTC), counted per address and shared with the

@@ -890,6 +890,7 @@ const SCHEMAS = {
       "email",
       "first_name",
       "last_name",
+      "language",
       "status",
       "status_reason",
       "unsubscribed",
@@ -923,6 +924,9 @@ const SCHEMAS = {
       },
       last_name: {
         type: "string",
+      },
+      language: {
+        type: ["string", "null"],
       },
       status: {
         type: "string",

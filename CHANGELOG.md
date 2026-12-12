@@ -6,6 +6,25 @@ this project adheres to [Semantic Versioning](https://semver.org/).
 
 ## [Unreleased]
 
+### Added
+
+- `Contact`, `CreateContactRequest`, `UpdateContactRequest` and `BatchUpsertContactInput` gain
+  `language`, the contact's language. A request takes a language code such as `de` or `de-AT`, or a
+  language name such as `German`; the API stores the base code, `de`. In an update, an empty string
+  removes the language and `null` or leaving it out keeps it.
+- Segment conditions document the `language` field.
+- `@ahasend/sdk/webhooks` types and validates `language` on the contact of contact events, and
+  `KnownContactChangedField` includes `language`, which `contact.updated` reports when the
+  language changes.
+
+### Changed
+
+- `Contact` and the webhook contact require `language`, which the API always returns. Code that
+  builds these objects by hand, as in a test double, needs it.
+- The `test()` documentation says that a test to an address of one of your contacts gets that
+  contact's fields, and that the subject of a test starts with `[TEST] `. The documentation of a
+  campaign's `updated_at` says that it changes with the campaign's design and audience too.
+
 ## [0.8.0] — 2026-11-11
 
 ### Added

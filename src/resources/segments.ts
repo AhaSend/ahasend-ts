@@ -104,6 +104,9 @@ export type SegmentConditionValue = string | number | boolean | null | SegmentCa
  * - `email`, `first_name`, `last_name`, `created_at`, or `attributes.<key>` for a contact field
  *   of the account, with the operators of the field's type. Dates take a date such as
  *   `2024-06-15` or a relative time such as `today` or `30 days ago`.
+ * - `language` with `equal` or `not_equal` and a language code such as `de` or a language name
+ *   such as `German`, which compare the base language code that the contact stores, or with
+ *   `is_empty` or `is_not_empty`, which match a contact without and with a language.
  * - `list` with `in` or `not_in` and a list ID. `in` means a `confirmed` membership.
  * - `campaign` with `received`, `not_received`, `opened`, `not_opened`, `clicked` or
  *   `not_clicked` and a campaign ID.
@@ -118,8 +121,8 @@ export type SegmentConditionValue = string | number | boolean | null | SegmentCa
  */
 export interface SegmentCondition {
   /**
-   * `email`, `first_name`, `last_name`, `created_at`, `attributes.<key>`, `list`, `campaign`,
-   * `any_campaign` or `campaign_count`.
+   * `email`, `first_name`, `last_name`, `language`, `created_at`, `attributes.<key>`, `list`,
+   * `campaign`, `any_campaign` or `campaign_count`.
    */
   field: string;
   /** The operator, one that applies to `field`. */
