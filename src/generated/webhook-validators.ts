@@ -888,6 +888,7 @@ const SCHEMAS = {
       "created_at",
       "updated_at",
       "email",
+      "external_id",
       "first_name",
       "last_name",
       "language",
@@ -918,6 +919,9 @@ const SCHEMAS = {
       },
       email: {
         type: "string",
+      },
+      external_id: {
+        type: ["string", "null"],
       },
       first_name: {
         type: "string",

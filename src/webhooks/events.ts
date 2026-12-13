@@ -33,9 +33,9 @@ export type {
 };
 
 /**
- * The complaint `reporter` values AhaSend sends today: the feedback loops it
- * reads. A delivery can carry another value; narrow with
- * {@link isKnownComplaintReporter}.
+ * The complaint `reporter` values AhaSend sends today: the mailbox providers
+ * whose complaint reports it reads, and `validity`. A delivery can carry
+ * another value; narrow with {@link isKnownComplaintReporter}.
  */
 export type KnownComplaintReporter = GeneratedKnownComplaintReporter;
 
@@ -186,9 +186,10 @@ export type WebhookUnsubscribe = components["schemas"]["WebhookUnsubscribe"];
  * A spam complaint report, on `message.complained` and `contact.complained`.
  *
  * `feedback_type` is the ARF `Feedback-Type` in lower case, `abuse` or
- * `fraud`. `reporter` is the feedback loop that sent the report. It is a plain
- * `string` because AhaSend can add feedback loops at any time; narrow it with
- * {@link isKnownComplaintReporter} and keep a fallback for other values.
+ * `fraud`. `reporter` is the mailbox provider that reported the complaint, or
+ * `validity` for a Validity feedback loop report that names none. It is a plain
+ * `string` because AhaSend can add mailbox providers at any time; narrow it
+ * with {@link isKnownComplaintReporter} and keep a fallback for other values.
  */
 export type WebhookComplaint = components["schemas"]["WebhookComplaint"];
 
@@ -494,11 +495,11 @@ export function isKnownDeliveryAttemptClassification(
 }
 
 /**
- * Narrow a complaint `reporter` to the feedback loops AhaSend reads today.
+ * Narrow a complaint `reporter` to the reporter values AhaSend sends today.
  *
- * `reporter` is a plain `string` because AhaSend can add feedback loops at any
- * time. A value outside this list is ordinary data: keep a fallback branch for
- * it and never reject a delivery because of it.
+ * `reporter` is a plain `string` because AhaSend can add mailbox providers at
+ * any time. A value outside this list is ordinary data: keep a fallback branch
+ * for it and never reject a delivery because of it.
  *
  * ```ts
  * const reporter = event.data.complaint?.reporter;
@@ -507,7 +508,7 @@ export function isKnownDeliveryAttemptClassification(
  * } else if (isKnownComplaintReporter(reporter)) {
  *   count(reporter);
  * } else {
- *   countUnrecognized(reporter); // a feedback loop added after this release
+ *   countUnrecognized(reporter); // a reporter added after this release
  * }
  * ```
  */

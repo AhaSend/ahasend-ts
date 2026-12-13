@@ -420,7 +420,7 @@ describe("operational documentation verification", () => {
     "strict-checks every shipped sample against the public client",
     { timeout: 120_000 },
     async () => {
-      expect(Object.keys(NODE_CODE_SAMPLES)).toHaveLength(110);
+      expect(Object.keys(NODE_CODE_SAMPLES)).toHaveLength(143);
 
       await expect(
         verifyPackagedJavaScript(packedSdkTarball, packedSdkChecksum),
@@ -498,8 +498,8 @@ describe("operational documentation verification", () => {
       expect(index.supportingExamples.map(({ path }) => path)).toEqual([
         "examples/next-webhook-route/create-webhook-route.mjs",
       ]);
-      expect(Object.keys(index.nodeSamples)).toHaveLength(110);
-      expect(index.profileSummary).toEqual({ operations: 110, iterators: 21 });
+      expect(Object.keys(index.nodeSamples)).toHaveLength(143);
+      expect(index.profileSummary).toEqual({ operations: 143, iterators: 26 });
       await expect(verifyDocumentationIndex(index)).resolves.toBeUndefined();
     },
   );
@@ -1053,7 +1053,7 @@ logger.error(output);`,
     ["lower webhook deployment cap", "`maxBodyBytes` is only a lower deployment cap"],
     [
       "idempotent-operation inventory",
-      "all 29 endpoints whose generated operation profile marks them idempotent",
+      "all 34 endpoints whose generated operation profile marks them idempotent",
     ],
     ["parsed webhook body behavior", "The adapters treat an already-parsed body as a setup error"],
     [

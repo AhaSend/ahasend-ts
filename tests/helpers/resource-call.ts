@@ -18,6 +18,8 @@ export const TEMPLATE_VERSION_ID = "aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa";
 export const CAMPAIGN_TEMPLATE_ID = "bbbbbbbb-bbbb-4bbb-8bbb-bbbbbbbbbbbb";
 export const CAMPAIGN_ID = "cccccccc-cccc-4ccc-8ccc-cccccccccccc";
 export const SEGMENT_ID = "dddddddd-dddd-4ddd-8ddd-dddddddddddd";
+export const AUTOMATION_ID = "eeeeeeee-eeee-4eee-8eee-eeeeeeeeeeee";
+export const AUTOMATION_RUN_ID = "ffffffff-ffff-4fff-8fff-ffffffffffff";
 export const HOSTNAME = "mail.example.test";
 
 export interface ResourceCall {

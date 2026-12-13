@@ -16,6 +16,8 @@ const document = parseOpenApi(openApiSource);
 const operations = collectOperations(document);
 // Paginated operations that accept `after` and no `before`.
 const FORWARD_ONLY_OPERATION_IDS = new Set(["getEmailStatistics"]);
+// Automation versions page by at most 20; every other paginated list takes up to 100.
+const LIMIT_MAXIMUMS: Readonly<Record<string, number>> = { getAutomationVersions: 20 };
 
 function withAPIKeysInterface(declaration: string): string {
   return clientSource
@@ -80,7 +82,7 @@ describe("generated API reference", () => {
   });
 
   it(
-    "accounts for all 110 methods and 21 iterators exactly once",
+    "accounts for all 143 methods and 26 iterators exactly once",
     { timeout: 120_000 },
     async () => {
       const reference = await apiReference();
@@ -97,8 +99,8 @@ describe("generated API reference", () => {
       expect(iteratorMarkers).toEqual(
         OPERATION_PROFILE.iterators.map(({ operationId }) => operationId),
       );
-      expect(new Set(methodMarkers)).toHaveLength(110);
-      expect(new Set(iteratorMarkers)).toHaveLength(21);
+      expect(new Set(methodMarkers)).toHaveLength(143);
+      expect(new Set(iteratorMarkers)).toHaveLength(26);
 
       for (const mapping of [...OPERATION_PROFILE.operations, ...OPERATION_PROFILE.iterators]) {
         const kind = OPERATION_PROFILE.iterators.includes(mapping) ? "iterator" : "operation";
@@ -206,7 +208,9 @@ describe("generated API reference", () => {
       const method = section(reference, "operation", mapping.operationId);
       const iterator = section(reference, "iterator", mapping.operationId);
       for (const contents of [method, iterator]) {
-        expect(contents).toContain("`limit` accepts at most 100 items");
+        expect(contents).toContain(
+          `\`limit\` accepts at most ${LIMIT_MAXIMUMS[mapping.operationId] ?? 100} items`,
+        );
         expect(contents).toContain("Pass at most one of `after` or `before`");
         expect(contents).toContain("`pagination.next_cursor` as `after`");
         expect(contents).toContain("`pagination.previous_cursor` as `before`");
@@ -392,7 +396,7 @@ describe("generated API reference", () => {
         openApiSource,
         profileSource: JSON.stringify(missingIterator),
       }),
-    ).rejects.toThrow(/must contain 21 iterator mappings/);
+    ).rejects.toThrow(/must contain 26 iterator mappings/);
 
     const duplicateAlias = structuredClone(OPERATION_PROFILE) as {
       version: 1;

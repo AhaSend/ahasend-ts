@@ -380,7 +380,11 @@ export interface TemplatesClient {
     options?: IdempotencyRequestOptions,
   ): AhaSendPromise<Template>;
 
-  /** Delete a template; sends of it fail from then on. Authorization requires `templates:delete`. */
+  /**
+   * Delete a template; sends of it fail from then on. A template that automations use answers 409
+   * (`AhaSendConflictError`), with a message that names them.
+   * Authorization requires `templates:delete`.
+   */
   delete(templateId: UUID, options?: RequestOptions): AhaSendPromise<SuccessResponse>;
 
   /**

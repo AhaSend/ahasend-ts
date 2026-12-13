@@ -24,8 +24,8 @@ import {
 } from "./run-source-gates.mjs";
 import { SECRET_PATTERNS } from "./secret-patterns.mjs";
 
-export const EXPECTED_LIVE_OPERATION_COUNT = 110;
-export const EXPECTED_LIVE_ITERATOR_COUNT = 21;
+export const EXPECTED_LIVE_OPERATION_COUNT = 143;
+export const EXPECTED_LIVE_ITERATOR_COUNT = 26;
 
 const packageName = "@ahasend/sdk";
 const domainOperationIds = Object.freeze([

@@ -124,10 +124,13 @@ export class AhaSendClient {
     get accountId(): UUID;
     get accounts(): Readonly<AccountsClient>;
     get apiKeys(): Readonly<APIKeysClient>;
+    get automations(): Readonly<AutomationsClient>;
     get campaigns(): Readonly<CampaignsClient>;
     get campaignTemplates(): Readonly<CampaignTemplatesClient>;
+    get contactFields(): Readonly<ContactFieldsClient>;
     get contacts(): Readonly<ContactsClient>;
     get domains(): Readonly<DomainsClient>;
+    get events(): Readonly<EventsClient>;
     static fromEnv(env?: ProcessEnvLike): AhaSendClient;
     get lists(): Readonly<ListsClient>;
     get messages(): Readonly<MessagesClient>;
@@ -403,6 +406,587 @@ export interface Attachment {
 }
 
 // @public
+export interface Automation {
+    active_since: ISODateTime | null;
+    // (undocumented)
+    created_at: ISODateTime;
+    draft: AutomationVersion | null;
+    // (undocumented)
+    id: UUID;
+    name: string;
+    // (undocumented)
+    object: "automation";
+    problems: AutomationProblem[] | null;
+    problems_total: number | null;
+    published: AutomationVersion | null;
+    revision: number;
+    // (undocumented)
+    state: AutomationState;
+    timezone: string;
+    // (undocumented)
+    type: AutomationType;
+    updated_at: ISODateTime;
+}
+
+// @public
+export interface AutomationAddToListConfig {
+    list_id?: string | undefined;
+}
+
+// @public
+export interface AutomationAddToListStep {
+    // (undocumented)
+    config?: AutomationAddToListConfig | undefined;
+    // (undocumented)
+    description?: AutomationStepDescription | undefined;
+    // (undocumented)
+    id: AutomationStepID;
+    // (undocumented)
+    name?: AutomationStepName | undefined;
+    next?: {
+        default?: AutomationStepID | undefined;
+    } | undefined;
+    // (undocumented)
+    type: "add_to_list";
+}
+
+// @public
+export interface AutomationCampaignCount {
+    count?: number | undefined;
+    since?: string | undefined;
+}
+
+// @public
+export interface AutomationCondition {
+    field?: string | undefined;
+    op?: string | undefined;
+    value?: AutomationConditionValue | undefined;
+}
+
+// @public
+export type AutomationConditionConfig = AutomationConditionGroup;
+
+// @public
+export interface AutomationConditionGroup {
+    // (undocumented)
+    conditions?: readonly (AutomationCondition | AutomationNestedConditionGroup)[] | undefined;
+    match?: "all" | "any" | undefined;
+}
+
+// @public
+export interface AutomationConditionStep {
+    // (undocumented)
+    config?: AutomationConditionConfig | undefined;
+    // (undocumented)
+    description?: AutomationStepDescription | undefined;
+    // (undocumented)
+    id: AutomationStepID;
+    // (undocumented)
+    name?: AutomationStepName | undefined;
+    next?: {
+        true?: AutomationStepID | undefined;
+        false?: AutomationStepID | undefined;
+    } | undefined;
+    // (undocumented)
+    type: "condition";
+}
+
+// @public
+export type AutomationConditionValue = string | number | boolean | null | AutomationCampaignCount | AutomationPathValue;
+
+// @public
+export interface AutomationContactTrigger {
+    // (undocumented)
+    on?: "created" | undefined;
+    // (undocumented)
+    type: "contact";
+}
+
+// @public
+export interface AutomationDefinition {
+    // (undocumented)
+    entry?: AutomationEntry | undefined;
+    exit_on?: readonly AutomationExitRule[] | undefined;
+    schema_version: 1;
+    start?: AutomationStepID | undefined;
+    steps?: readonly AutomationStep[] | undefined;
+    triggers?: readonly AutomationTrigger[] | undefined;
+}
+
+// @public
+export interface AutomationDelayConfig {
+    // (undocumented)
+    duration?: AutomationDuration | undefined;
+}
+
+// @public
+export interface AutomationDelayStep {
+    // (undocumented)
+    config?: AutomationDelayConfig | undefined;
+    // (undocumented)
+    description?: AutomationStepDescription | undefined;
+    // (undocumented)
+    id: AutomationStepID;
+    // (undocumented)
+    name?: AutomationStepName | undefined;
+    next?: {
+        default?: AutomationStepID | undefined;
+    } | undefined;
+    // (undocumented)
+    type: "delay";
+}
+
+// @public
+export type AutomationDuration = string;
+
+// @public
+export interface AutomationEntry {
+    // (undocumented)
+    duration?: AutomationDuration | undefined;
+    key?: string | undefined;
+    mode?: "once" | "every_time" | "after" | undefined;
+}
+
+// @public
+export interface AutomationEventExitRule {
+    // (undocumented)
+    event?: AutomationEventName | undefined;
+    // (undocumented)
+    type: "event";
+}
+
+// @public
+export type AutomationEventName = string;
+
+// @public
+export interface AutomationEventTrigger {
+    // (undocumented)
+    event?: AutomationEventName | undefined;
+    filter?: AutomationConditionGroup | null | undefined;
+    // (undocumented)
+    type: "event";
+}
+
+// @public
+export interface AutomationExitConfig {
+    reason?: string | undefined;
+}
+
+// @public
+export interface AutomationExitCount {
+    count: number;
+    exit: string | null;
+    // (undocumented)
+    outcome: AutomationStepOutcome;
+}
+
+// @public
+export type AutomationExitRule = AutomationEventExitRule | AutomationSegmentExitRule;
+
+// @public
+export interface AutomationExitStep {
+    // (undocumented)
+    config?: AutomationExitConfig | undefined;
+    // (undocumented)
+    description?: AutomationStepDescription | undefined;
+    // (undocumented)
+    id: AutomationStepID;
+    // (undocumented)
+    name?: AutomationStepName | undefined;
+    // (undocumented)
+    type: "exit";
+}
+
+// @public
+export interface AutomationListTrigger {
+    list_id?: string | undefined;
+    // (undocumented)
+    on?: "subscribed" | "unsubscribed" | "removed" | undefined;
+    // (undocumented)
+    type: "list";
+}
+
+// @public
+export interface AutomationMessageCounts {
+    bounced_count: number;
+    clicked_count: number;
+    complained_count: number;
+    delivered_count: number;
+    opened_count: number;
+    reception_count: number;
+    suppressed_count: number;
+}
+
+// @public
+export interface AutomationNestedConditionGroup {
+    // (undocumented)
+    conditions?: readonly AutomationCondition[] | undefined;
+    match?: "all" | "any" | undefined;
+}
+
+// @public
+export interface AutomationPathValue {
+    path?: string | undefined;
+}
+
+// @public
+export interface AutomationPreview {
+    from_time: ISODateTime;
+    // (undocumented)
+    object: "automation_preview";
+    to_time: ISODateTime;
+    triggers: AutomationTriggerPreview[];
+}
+
+// @public
+export interface AutomationProblem {
+    message: string;
+    path: string;
+}
+
+// @public
+export interface AutomationRemoveFromListConfig {
+    list_id?: string | undefined;
+}
+
+// @public
+export interface AutomationRemoveFromListStep {
+    // (undocumented)
+    config?: AutomationRemoveFromListConfig | undefined;
+    // (undocumented)
+    description?: AutomationStepDescription | undefined;
+    // (undocumented)
+    id: AutomationStepID;
+    // (undocumented)
+    name?: AutomationStepName | undefined;
+    next?: {
+        default?: AutomationStepID | undefined;
+    } | undefined;
+    // (undocumented)
+    type: "remove_from_list";
+}
+
+// @public
+export interface AutomationRun {
+    // (undocumented)
+    automation_id: UUID;
+    clock_at: ISODateTime | null;
+    clock_wake_at: ISODateTime | null;
+    // (undocumented)
+    contact_id: UUID;
+    created_at: ISODateTime;
+    ended_at: ISODateTime | null;
+    entered_step_at: ISODateTime;
+    id: UUID;
+    // (undocumented)
+    object: "automation_run";
+    reason: string | null;
+    sandbox: boolean;
+    // (undocumented)
+    status: AutomationRunStatus;
+    step_id: string;
+    test: boolean;
+    // (undocumented)
+    trigger: AutomationRunTrigger;
+    updated_at: ISODateTime;
+    version_id: UUID;
+    wake_at: ISODateTime | null;
+}
+
+// @public
+export interface AutomationRunDetail extends AutomationRun {
+    visits: AutomationStepVisit[];
+}
+
+// @public
+export interface AutomationRunEventRequest {
+    data?: Record<string, unknown> | null | undefined;
+    // (undocumented)
+    step_id: AutomationStepID;
+}
+
+// @public
+export interface AutomationRunsClient {
+    cancel(automationId: UUID, runId: UUID, options?: RequestOptions): AhaSendPromise<SuccessResponse>;
+    get(automationId: UUID, runId: UUID, options?: RequestOptions): AhaSendPromise<AutomationRunDetail>;
+    iterate(automationId: UUID, params?: ListAutomationRunsParams, options?: RequestOptions): AsyncGenerator<AutomationRun, void, undefined>;
+    list(automationId: UUID, params?: ListAutomationRunsParams, options?: RequestOptions): AhaSendPromise<PaginatedResponse<AutomationRun>>;
+    sendEvent(automationId: UUID, runId: UUID, body: AutomationRunEventRequest, options?: RequestOptions): AhaSendPromise<SuccessResponse>;
+    skipWait(automationId: UUID, runId: UUID, body: AutomationRunSkipWaitRequest, options?: RequestOptions): AhaSendPromise<SuccessResponse>;
+}
+
+// @public
+export interface AutomationRunSkipWaitRequest {
+    // (undocumented)
+    step_id: AutomationStepID;
+}
+
+// @public
+export type AutomationRunStatus = "active" | "paused" | "completed" | "exited" | "failed" | "cancelled";
+
+// @public
+export interface AutomationRunTrigger {
+    data: Record<string, unknown>;
+    event: string;
+    event_id: UUID | null;
+    occurred_at: ISODateTime;
+    type: AutomationTriggerType;
+}
+
+// @public
+export interface AutomationsClient {
+    cancelRuns(automationId: UUID, options?: RequestOptions): AhaSendPromise<SuccessResponse>;
+    create(body: CreateAutomationRequest, options?: IdempotencyRequestOptions): AhaSendPromise<Automation>;
+    delete(automationId: UUID, options?: RequestOptions): AhaSendPromise<SuccessResponse>;
+    get(automationId: UUID, options?: RequestOptions): AhaSendPromise<Automation>;
+    getStats(automationId: UUID, params?: AutomationStatisticsParams, options?: RequestOptions): AhaSendPromise<AutomationStatistics>;
+    iterate(params?: ListAutomationsParams, options?: RequestOptions): AsyncGenerator<Automation, void, undefined>;
+    list(params?: ListAutomationsParams, options?: RequestOptions): AhaSendPromise<PaginatedResponse<Automation>>;
+    pause(automationId: UUID, options?: RequestOptions): AhaSendPromise<Automation>;
+    preview(body: PreviewAutomationRequest, options?: RequestOptions): AhaSendPromise<AutomationPreview>;
+    publish(automationId: UUID, options?: AutomationWriteOptions): AhaSendPromise<Automation>;
+    resume(automationId: UUID, options?: RequestOptions): AhaSendPromise<Automation>;
+    readonly runs: Readonly<AutomationRunsClient>;
+    simulate(body: SimulateAutomationRequest, options?: RequestOptions): AhaSendPromise<AutomationSimulation>;
+    stop(automationId: UUID, options?: RequestOptions): AhaSendPromise<Automation>;
+    test(automationId: UUID, body: TestAutomationRequest, options?: IdempotencyRequestOptions): AhaSendPromise<AutomationRun>;
+    update(automationId: UUID, body: UpdateAutomationRequest, options?: AutomationWriteOptions): AhaSendPromise<Automation>;
+    readonly versions: Readonly<AutomationVersionsClient>;
+}
+
+// @public
+export interface AutomationSegmentExitRule {
+    // (undocumented)
+    on?: "entered" | "exited" | undefined;
+    segment_id?: string | undefined;
+    // (undocumented)
+    type: "segment";
+}
+
+// @public
+export interface AutomationSegmentTrigger {
+    // (undocumented)
+    on?: "entered" | "exited" | undefined;
+    segment_id?: string | undefined;
+    // (undocumented)
+    type: "segment";
+}
+
+// @public
+export interface AutomationSendEmailConfig {
+    domain_id?: string | undefined;
+    from?: string | undefined;
+    from_name?: string | undefined;
+    preview_text?: string | undefined;
+    reply_to?: string | undefined;
+    reply_to_name?: string | undefined;
+    subject?: string | undefined;
+    template_id?: string | undefined;
+}
+
+// @public
+export interface AutomationSendEmailStep {
+    // (undocumented)
+    config?: AutomationSendEmailConfig | undefined;
+    // (undocumented)
+    description?: AutomationStepDescription | undefined;
+    // (undocumented)
+    id: AutomationStepID;
+    // (undocumented)
+    name?: AutomationStepName | undefined;
+    next?: {
+        default?: AutomationStepID | undefined;
+        not_sent?: AutomationStepID | undefined;
+    } | undefined;
+    // (undocumented)
+    type: "send_email";
+}
+
+// @public
+export interface AutomationSimulatedStep {
+    detail: Record<string, unknown> | null;
+    entered_at: ISODateTime;
+    exit: string | null;
+    left_at: ISODateTime;
+    // (undocumented)
+    outcome: AutomationStepOutcome;
+    // (undocumented)
+    step_id: string;
+    step_type: string;
+}
+
+// @public
+export interface AutomationSimulation {
+    data: Record<string, unknown>;
+    // (undocumented)
+    object: "automation_simulation";
+    reason: string | null;
+    // (undocumented)
+    status: AutomationSimulationStatus;
+    steps: AutomationSimulatedStep[];
+}
+
+// @public
+export type AutomationSimulationStatus = "active" | "completed" | "exited" | "failed";
+
+// @public
+export type AutomationState = "draft" | "active" | "paused" | "stopped";
+
+// @public
+export interface AutomationStatistics {
+    // (undocumented)
+    automation_id: UUID;
+    // (undocumented)
+    object: "automation_statistics";
+    steps: AutomationStepStatistics[];
+}
+
+// @public
+export interface AutomationStatisticsParams {
+    from_time?: ISODateTime | undefined;
+    to_time?: ISODateTime | undefined;
+}
+
+// @public
+export type AutomationStep = AutomationSendEmailStep | AutomationDelayStep | AutomationConditionStep | AutomationWaitForEventStep | AutomationUpdateContactStep | AutomationAddToListStep | AutomationRemoveFromListStep | AutomationExitStep;
+
+// @public
+export type AutomationStepDescription = string;
+
+// @public
+export type AutomationStepID = string;
+
+// @public
+export type AutomationStepName = string;
+
+// @public
+export type AutomationStepOutcome = "done" | "skipped" | "failed" | "exited";
+
+// @public
+export interface AutomationStepStatistics {
+    entered: number | null;
+    exits: AutomationExitCount[] | null;
+    in_step: number | null;
+    messages: AutomationMessageCounts | null;
+    // (undocumented)
+    step_id: string;
+    step_type: string | null;
+}
+
+// @public
+export interface AutomationStepVisit {
+    clock_at: ISODateTime | null;
+    detail: Record<string, unknown> | null;
+    entered_at: ISODateTime;
+    exit: string | null;
+    left_at: ISODateTime;
+    message_id: UUID | null;
+    // (undocumented)
+    outcome: AutomationStepOutcome;
+    seq: number;
+    // (undocumented)
+    step_id: string;
+    step_type: string;
+}
+
+// @public
+export type AutomationTrigger = AutomationEventTrigger | AutomationListTrigger | AutomationSegmentTrigger | AutomationContactTrigger;
+
+// @public
+export interface AutomationTriggerPreview {
+    events: number | null;
+    position: number;
+    runs: number | null;
+}
+
+// @public
+export type AutomationTriggerType = "event" | "list" | "segment" | "contact";
+
+// @public
+export type AutomationType = "marketing" | "transactional";
+
+// @public
+export interface AutomationUpdateContactConfig {
+    fields?: Record<string, AutomationUpdateContactValue> | undefined;
+}
+
+// @public
+export interface AutomationUpdateContactStep {
+    // (undocumented)
+    config?: AutomationUpdateContactConfig | undefined;
+    // (undocumented)
+    description?: AutomationStepDescription | undefined;
+    // (undocumented)
+    id: AutomationStepID;
+    // (undocumented)
+    name?: AutomationStepName | undefined;
+    next?: {
+        default?: AutomationStepID | undefined;
+    } | undefined;
+    // (undocumented)
+    type: "update_contact";
+}
+
+// @public
+export type AutomationUpdateContactValue = string | number | boolean | null | AutomationPathValue;
+
+// @public
+export interface AutomationVersion {
+    check_note: string | null;
+    created_at: ISODateTime;
+    definition?: AutomationDefinition;
+    // (undocumented)
+    id: UUID;
+    number: number;
+    // (undocumented)
+    object: "automation_version";
+    published_at: ISODateTime | null;
+    // (undocumented)
+    status: AutomationVersionStatus;
+}
+
+// @public
+export interface AutomationVersionsClient {
+    iterate(automationId: UUID, params?: ListAutomationVersionsParams, options?: RequestOptions): AsyncGenerator<AutomationVersion, void, undefined>;
+    list(automationId: UUID, params?: ListAutomationVersionsParams, options?: RequestOptions): AhaSendPromise<PaginatedResponse<AutomationVersion>>;
+}
+
+// @public
+export type AutomationVersionStatus = "draft" | "validating" | "published" | "retired";
+
+// @public
+export interface AutomationWaitForEventConfig {
+    // (undocumented)
+    event?: AutomationEventName | undefined;
+    filter?: AutomationConditionGroup | null | undefined;
+    // (undocumented)
+    timeout?: AutomationDuration | undefined;
+}
+
+// @public
+export interface AutomationWaitForEventStep {
+    // (undocumented)
+    config?: AutomationWaitForEventConfig | undefined;
+    // (undocumented)
+    description?: AutomationStepDescription | undefined;
+    // (undocumented)
+    id: AutomationStepID;
+    // (undocumented)
+    name?: AutomationStepName | undefined;
+    next?: {
+        received?: AutomationStepID | undefined;
+        timeout?: AutomationStepID | undefined;
+    } | undefined;
+    // (undocumented)
+    type: "wait_for_event";
+}
+
+// @public
+export type AutomationWriteOptions = RequestOptions & {
+    ifRevision?: number | undefined;
+};
+
+// @public
 export interface BatchAddListContactInput {
     // (undocumented)
     email?: string | null | undefined;
@@ -438,6 +1022,14 @@ export interface BatchContactResult {
     // (undocumented)
     position: number;
     // (undocumented)
+    reason?: string;
+}
+
+// @public
+export interface BatchEventResult {
+    id?: UUID;
+    outcome: "stored" | "stored_not_dispatched" | "failed";
+    position: number;
     reason?: string;
 }
 
@@ -733,6 +1325,7 @@ export interface Contact {
     created_at: ISODateTime;
     // (undocumented)
     email: string;
+    external_id: string | null;
     // (undocumented)
     first_name: string;
     // (undocumented)
@@ -759,6 +1352,42 @@ export interface Contact {
 }
 
 // @public
+export interface ContactAutomationRunsClient {
+    iterate(idOrEmail: string, params?: ListContactAutomationRunsParams, options?: RequestOptions): AsyncGenerator<AutomationRun, void, undefined>;
+    list(idOrEmail: string, params?: ListContactAutomationRunsParams, options?: RequestOptions): AhaSendPromise<PaginatedResponse<AutomationRun>>;
+}
+
+// @public
+export interface ContactField {
+    key: string;
+    label: string;
+    // (undocumented)
+    object: "contact_field";
+    // (undocumented)
+    type: ContactFieldType;
+}
+
+// @public
+export interface ContactFieldsClient {
+    create(body: CreateContactFieldRequest, options?: IdempotencyRequestOptions): AhaSendPromise<ContactField>;
+    delete(key: string, options?: RequestOptions): AhaSendPromise<SuccessResponse>;
+    get(key: string, options?: RequestOptions): AhaSendPromise<ContactField>;
+    list(options?: RequestOptions): AhaSendPromise<ContactFieldsResponse>;
+    update(key: string, body: UpdateContactFieldRequest, options?: RequestOptions): AhaSendPromise<ContactField>;
+}
+
+// @public
+export interface ContactFieldsResponse {
+    // (undocumented)
+    data: ContactField[];
+    // (undocumented)
+    object: "list";
+}
+
+// @public
+export type ContactFieldType = "string" | "number" | "boolean" | "date" | "timestamp";
+
+// @public
 export type ContactJSONValue = null | boolean | number | string | ContactJSONValue[] | {
     [key: string]: ContactJSONValue;
 };
@@ -776,6 +1405,7 @@ export interface ContactListsClient {
 
 // @public
 export interface ContactsClient {
+    readonly automationRuns: Readonly<ContactAutomationRunsClient>;
     batchUpsert(body: BatchUpsertContactsRequest, options?: IdempotencyRequestOptions): AhaSendPromise<BatchUpsertContactsResponse>;
     create(body: CreateContactRequest, options?: IdempotencyRequestOptions): AhaSendPromise<Contact>;
     delete(idOrEmail: string, options?: RequestOptions): AhaSendPromise<SuccessResponse>;
@@ -803,6 +1433,15 @@ export interface CreateAPIKeyRequest {
 }
 
 // @public
+export interface CreateAutomationRequest {
+    definition?: AutomationDefinition | null | undefined;
+    name: string;
+    timezone?: string | null | undefined;
+    // (undocumented)
+    type: AutomationType;
+}
+
+// @public
 export interface CreateCampaignRequest {
     content?: TemplateContentInput | undefined;
     editor?: TemplateEditor | undefined;
@@ -826,6 +1465,14 @@ export interface CreateCampaignTemplateRequest {
 }
 
 // @public
+export interface CreateContactFieldRequest {
+    key: string;
+    label?: string | null | undefined;
+    // (undocumented)
+    type: ContactFieldType;
+}
+
+// @public
 export interface CreateContactListRequest {
     description?: string | null | undefined;
     name: string;
@@ -838,6 +1485,7 @@ export interface CreateContactRequest {
     attributes?: Record<string, CanonicalContactAttributeValue> | null | undefined;
     // (undocumented)
     email: string;
+    external_id?: string | null | undefined;
     // (undocumented)
     first_name?: string | null | undefined;
     language?: string | null | undefined;
@@ -1330,6 +1978,57 @@ export interface ErrorEvent extends RequestEvent {
 }
 
 // @public
+export type EventFieldType = "string" | "number" | "boolean" | "date";
+
+// @public
+export interface EventName {
+    // (undocumented)
+    fields: EventNameFields;
+    last_event_on: string | null;
+    // (undocumented)
+    name: string;
+    // (undocumented)
+    object: "event_name";
+}
+
+// @public
+export type EventNameFields = Record<string, EventFieldType>;
+
+// @public
+export interface EventNamesClient {
+    delete(name: string, options?: RequestOptions): AhaSendPromise<SuccessResponse>;
+    get(name: string, options?: RequestOptions): AhaSendPromise<EventName>;
+    list(options?: RequestOptions): AhaSendPromise<EventNamesResponse>;
+    save(name: string, body: SaveEventNameRequest, options?: RequestOptions): AhaSendPromise<EventName>;
+}
+
+// @public
+export interface EventNamesResponse {
+    // (undocumented)
+    data: EventName[];
+    // (undocumented)
+    object: "list";
+}
+
+// @public
+export interface EventReceipt {
+    contact_id: UUID;
+    dispatched: boolean;
+    id: UUID;
+    // (undocumented)
+    object: "event_receipt";
+}
+
+// @public
+export interface EventsClient {
+    iterate(params: ListEventsParams, options?: RequestOptions): AsyncGenerator<StoredEvent, void, undefined>;
+    list(params: ListEventsParams, options?: RequestOptions): AhaSendPromise<PaginatedResponse<StoredEvent>>;
+    readonly names: Readonly<EventNamesClient>;
+    send(body: SendEventRequest, options?: IdempotencyRequestOptions): AhaSendPromise<EventReceipt>;
+    sendBatch(body: SendEventBatchRequest, options?: IdempotencyRequestOptions): AhaSendPromise<SendEventBatchResponse>;
+}
+
+// @public
 export function generateIdempotencyKey(prefix?: string): string;
 
 // @public (undocumented)
@@ -1370,6 +2069,17 @@ export interface ListAccountMembersResponse {
 }
 
 // @public
+export type ListAutomationRunsParams = PaginationParams & {
+    status?: AutomationRunStatus | undefined;
+};
+
+// @public
+export type ListAutomationsParams = PaginationParams;
+
+// @public
+export type ListAutomationVersionsParams = PaginationParams;
+
+// @public
 export type ListCampaignRecipientsParams = PaginationParams & ({
     status: string;
     bounce_classification?: never;
@@ -1408,6 +2118,9 @@ export interface ListContact {
 }
 
 // @public
+export type ListContactAutomationRunsParams = PaginationParams;
+
+// @public
 export type ListContactListsParams = PaginationParams & {
     subscription_status?: ListContactSubscriptionStatus | undefined;
 };
@@ -1427,6 +2140,7 @@ export type ListContactSegmentsParams = PaginationParams;
 // @public
 export type ListContactsParams = PaginationParams & {
     email?: string | undefined;
+    external_id?: string | undefined;
     status?: "enabled" | "disabled" | "blocked" | undefined;
     subscribed?: boolean | undefined;
     from_time?: ISODateTime | undefined;
@@ -1440,6 +2154,16 @@ export type ListContactSubscriptionStatus = "unconfirmed" | "confirmed" | "unsub
 export type ListDomainsParams = PaginationParams & {
     dns_valid?: boolean | null | undefined;
     sending_type?: DomainSendingType | undefined;
+};
+
+// @public
+export type ListEventsParams = PaginationParams & {
+    contact_id?: UUID | undefined;
+    email?: string | undefined;
+    external_id?: string | undefined;
+    event?: string | undefined;
+    from_time?: ISODateTime | undefined;
+    to_time?: ISODateTime | undefined;
 };
 
 // @public
@@ -1698,6 +2422,16 @@ export interface PingResponse {
 }
 
 // @public
+export interface PreviewAutomationRequest {
+    // (undocumented)
+    definition: AutomationDefinition;
+    from_time?: ISODateTime | null | undefined;
+    timezone?: string | null | undefined;
+    to_time?: ISODateTime | null | undefined;
+    type: AutomationType;
+}
+
+// @public
 export interface PreviewSegmentRequest {
     // (undocumented)
     definition: SegmentDefinition;
@@ -1879,6 +2613,12 @@ export interface RoutesClient {
 // @public
 export type SandboxResult = "deliver" | "bounce" | "defer" | "fail" | "suppress";
 
+// @public
+export interface SaveEventNameRequest {
+    // (undocumented)
+    fields: EventNameFields;
+}
+
 // @public (undocumented)
 export const SDK_VERSION = "0.8.0";
 
@@ -1998,6 +2738,31 @@ export interface SendCampaignRequest {
     send_at?: ISODateTime | undefined;
 }
 
+// @public
+export interface SendEventBatchRequest {
+    data: readonly SendEventRequest[];
+}
+
+// @public
+export interface SendEventBatchResponse {
+    // (undocumented)
+    data: BatchEventResult[];
+    failed: number;
+    // (undocumented)
+    object: "list";
+    stored: number;
+}
+
+// @public
+export interface SendEventRequest {
+    contact_id?: UUID | null | undefined;
+    data?: Record<string, unknown> | null | undefined;
+    email?: string | null | undefined;
+    event: string;
+    external_id?: string | null | undefined;
+    occurred_at?: ISODateTime | null | undefined;
+}
+
 // @public (undocumented)
 export interface SendMessageResponse {
     // (undocumented)
@@ -2057,6 +2822,20 @@ export interface SerializedAhaSendError {
     status?: number;
 }
 
+// @public
+export interface SimulateAutomationRequest {
+    contact_id?: UUID | null | undefined;
+    data?: Record<string, unknown> | null | undefined;
+    // (undocumented)
+    definition: AutomationDefinition;
+    email?: string | null | undefined;
+    event_id?: UUID | null | undefined;
+    external_id?: string | null | undefined;
+    timezone?: string | null | undefined;
+    trigger_position?: number | null | undefined;
+    type: AutomationType;
+}
+
 // @public (undocumented)
 export interface SMTPCredential {
     // (undocumented)
@@ -2114,6 +2893,21 @@ export interface StatisticsParams {
     // (undocumented)
     tags?: string | undefined;
     to_time?: ISODateTime | undefined;
+}
+
+// @public
+export interface StoredEvent {
+    // (undocumented)
+    contact_id: UUID;
+    data: Record<string, unknown> | null;
+    event: string;
+    // (undocumented)
+    id: UUID;
+    // (undocumented)
+    object: "event";
+    occurred_at: ISODateTime;
+    received_at: ISODateTime;
+    source: "api" | "system";
 }
 
 // @public (undocumented)
@@ -2372,6 +3166,17 @@ export interface TemplateVersionDetail extends TemplateVersion {
 }
 
 // @public
+export interface TestAutomationRequest {
+    contact_id?: UUID | null | undefined;
+    data?: Record<string, unknown> | null | undefined;
+    email?: string | null | undefined;
+    external_id?: string | null | undefined;
+    sandbox?: boolean | null | undefined;
+    trigger_position?: number | null | undefined;
+    version: "draft" | "published";
+}
+
+// @public
 export interface TestCampaignRequest {
     to: readonly string[];
 }
@@ -2417,6 +3222,14 @@ export type UpdateAPIKeyRequest = {
 });
 
 // @public
+export interface UpdateAutomationRequest {
+    definition?: AutomationDefinition | null | undefined;
+    name?: string | null | undefined;
+    timezone?: string | null | undefined;
+    type?: AutomationType | null | undefined;
+}
+
+// @public
 export interface UpdateCampaignRequest {
     content?: TemplateContentInput | undefined;
     exclude_list_ids?: readonly UUID[] | undefined;
@@ -2437,6 +3250,11 @@ export interface UpdateCampaignTemplateRequest {
 }
 
 // @public
+export interface UpdateContactFieldRequest {
+    label: string;
+}
+
+// @public
 export interface UpdateContactListRequest {
     // (undocumented)
     description?: string | null | undefined;
@@ -2452,6 +3270,7 @@ export interface UpdateContactRequest {
     attributes?: Record<string, CanonicalContactAttributeValue | null> | null | undefined;
     // (undocumented)
     email?: string | null | undefined;
+    external_id?: string | null | undefined;
     // (undocumented)
     first_name?: string | null | undefined;
     language?: string | null | undefined;

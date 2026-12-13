@@ -171,31 +171,31 @@ const SYNTHETIC_BODY_DIGESTS = new Map<string, string>([
   ],
   [
     "contact-created-nested-attributes",
-    "e5cbaa27557e0fea108c6f795daa7708cc980fba74f8a6fae5df4c2cc7d1dd68",
+    "fada3eb104cb0d479b2ec332ff1ce6c8faeef5d8380baed1202d850d8f07bc67",
   ],
   [
     "contact-updated-unknown-changed-field",
-    "f7966d8a10347cb532fa149913a000a318d8c4c7277d0c2c0d9f931cad091175",
+    "933c3ff89184dc3f1f065752858826e16eebaa48de0238843171e1543cb11a30",
   ],
   [
     "contact-updated-unknown-contact-field",
-    "2885bd0870fa9f0f8111066fd7d0a59fd6a88dd02e6894fa4d36576530987dcf",
+    "d603ba2d2ae4f33f20f92cc44e7b4f8428a465354d740b94953935e091b59f36",
   ],
-  ["contact-deleted", "02815670360707910eb35e77613aa9eb55bf51fe616667f48967f42358caf892"],
-  ["contact-added-to-list", "e8c4bd2c72776ac88fb8caeb8a0afe84f88823c400a0961adb00b5086132be98"],
-  ["contact-removed-from-list", "03378eca73cd6d6ce7144bf583be7267e7c2f5162fa2031c4d280b97bc360a45"],
+  ["contact-deleted", "b2d2b4441156ffda2f85a62c33995706771f3ce501caa980e2008484984e62b1"],
+  ["contact-added-to-list", "64d795bd1da113c38caaa6e301d209f4744c1cad9c52ae87d71aa6cb8dfc823a"],
+  ["contact-removed-from-list", "e08d4d0a25a8587086a08234284e70f275e68ac64a9afaca9afd9b0437740131"],
   [
     "contact-subscribed-all-lists",
-    "33d299827cb10caa69e9c920d7d53cf1bd944044ac20077d3b5fdfadc325934e",
+    "3925227261140f99ded0445f7458d6849d6c69fa275f43cc2e914d7fccaaaae4",
   ],
   [
     "contact-unsubscribed-segment-campaign",
-    "738933b99e9ca0a46cf580e38c4bd40a9db356d99b0e520278f1f714924aec40",
+    "2dc54a38bdf51af3943c8f09f2443437151753c681136d60267252fdd1e97bb1",
   ],
-  ["contact-complained-list", "139b985e60f6149d1ea91a1a8f7796d419b7af93e57f4f109aa564739ee9295c"],
+  ["contact-complained-list", "96e1d41e6001b07145ce9c6d454f8fa2e117e2a025be11090c7f3287fc7e5485"],
   [
     "contact-created-unknown-origin",
-    "68f114392912ac94dd298adef5181ccdb3a04e51f5dfeeec9490fdb38d0ee4e5",
+    "40ace1d3f98b0dde01f9b3da2fe7bbb583cffd728990fcffe0af3c741944620f",
   ],
 ]);
 
@@ -361,6 +361,7 @@ const EVENT_FIXTURE_EXPECTATIONS = new Map<
       data: {
         origin: "api",
         contact: {
+          external_id: "user_1042",
           attributes: {
             plan: "pro",
             seats: 3,
@@ -1248,6 +1249,7 @@ describe("campaign, suppression, and contact events", () => {
       [key: string]: WebhookJSONValue;
     }>();
     expectTypeOf<WebhookContact["unsubscribed_at"]>().toEqualTypeOf<string | null>();
+    expectTypeOf<WebhookContact["external_id"]>().toEqualTypeOf<string | null>();
 
     // Open sets are plain strings; the known values are a narrowing, not a
     // constraint on what a delivery can carry.
@@ -1257,9 +1259,18 @@ describe("campaign, suppression, and contact events", () => {
       "recipient" | "api" | "dashboard" | "system"
     >();
     expectTypeOf<ContactUpdatedEventData["changed_fields"]>().toEqualTypeOf<Array<string>>();
-    expectTypeOf<KnownComplaintReporter>().toEqualTypeOf<"yahoo" | "microsoft" | "comcast">();
+    expectTypeOf<KnownComplaintReporter>().toEqualTypeOf<
+      "yahoo" | "microsoft" | "comcast" | "telenet" | "validity"
+    >();
     expectTypeOf<KnownContactChangedField>().toEqualTypeOf<
-      "email" | "first_name" | "last_name" | "language" | "status" | "status_reason" | "attributes"
+      | "email"
+      | "external_id"
+      | "first_name"
+      | "last_name"
+      | "language"
+      | "status"
+      | "status_reason"
+      | "attributes"
     >();
   });
 

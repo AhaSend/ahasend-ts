@@ -352,6 +352,31 @@
       "method": "delete"
     },
     {
+      "operationId": "getContactFields",
+      "facade": "contactFields",
+      "method": "list"
+    },
+    {
+      "operationId": "createContactField",
+      "facade": "contactFields",
+      "method": "create"
+    },
+    {
+      "operationId": "getContactField",
+      "facade": "contactFields",
+      "method": "get"
+    },
+    {
+      "operationId": "updateContactField",
+      "facade": "contactFields",
+      "method": "update"
+    },
+    {
+      "operationId": "deleteContactField",
+      "facade": "contactFields",
+      "method": "delete"
+    },
+    {
       "operationId": "getLists",
       "facade": "lists",
       "method": "list"
@@ -439,6 +464,146 @@
     {
       "operationId": "getContactSegments",
       "facade": "contacts.segments",
+      "method": "list"
+    },
+    {
+      "operationId": "getEvents",
+      "facade": "events",
+      "method": "list"
+    },
+    {
+      "operationId": "sendEvent",
+      "facade": "events",
+      "method": "send"
+    },
+    {
+      "operationId": "sendEventBatch",
+      "facade": "events",
+      "method": "sendBatch"
+    },
+    {
+      "operationId": "getEventNames",
+      "facade": "events.names",
+      "method": "list"
+    },
+    {
+      "operationId": "getEventName",
+      "facade": "events.names",
+      "method": "get"
+    },
+    {
+      "operationId": "saveEventName",
+      "facade": "events.names",
+      "method": "save"
+    },
+    {
+      "operationId": "deleteEventName",
+      "facade": "events.names",
+      "method": "delete"
+    },
+    {
+      "operationId": "getAutomations",
+      "facade": "automations",
+      "method": "list"
+    },
+    {
+      "operationId": "createAutomation",
+      "facade": "automations",
+      "method": "create"
+    },
+    {
+      "operationId": "previewAutomation",
+      "facade": "automations",
+      "method": "preview"
+    },
+    {
+      "operationId": "simulateAutomation",
+      "facade": "automations",
+      "method": "simulate"
+    },
+    {
+      "operationId": "getAutomation",
+      "facade": "automations",
+      "method": "get"
+    },
+    {
+      "operationId": "updateAutomation",
+      "facade": "automations",
+      "method": "update"
+    },
+    {
+      "operationId": "deleteAutomation",
+      "facade": "automations",
+      "method": "delete"
+    },
+    {
+      "operationId": "publishAutomation",
+      "facade": "automations",
+      "method": "publish"
+    },
+    {
+      "operationId": "pauseAutomation",
+      "facade": "automations",
+      "method": "pause"
+    },
+    {
+      "operationId": "resumeAutomation",
+      "facade": "automations",
+      "method": "resume"
+    },
+    {
+      "operationId": "stopAutomation",
+      "facade": "automations",
+      "method": "stop"
+    },
+    {
+      "operationId": "cancelAutomationRuns",
+      "facade": "automations",
+      "method": "cancelRuns"
+    },
+    {
+      "operationId": "getAutomationVersions",
+      "facade": "automations.versions",
+      "method": "list"
+    },
+    {
+      "operationId": "getAutomationStatistics",
+      "facade": "automations",
+      "method": "getStats"
+    },
+    {
+      "operationId": "testAutomation",
+      "facade": "automations",
+      "method": "test"
+    },
+    {
+      "operationId": "getAutomationRuns",
+      "facade": "automations.runs",
+      "method": "list"
+    },
+    {
+      "operationId": "getAutomationRun",
+      "facade": "automations.runs",
+      "method": "get"
+    },
+    {
+      "operationId": "cancelAutomationRun",
+      "facade": "automations.runs",
+      "method": "cancel"
+    },
+    {
+      "operationId": "skipAutomationRunWait",
+      "facade": "automations.runs",
+      "method": "skipWait"
+    },
+    {
+      "operationId": "sendAutomationRunEvent",
+      "facade": "automations.runs",
+      "method": "sendEvent"
+    },
+    {
+      "operationId": "getContactAutomationRuns",
+      "facade": "contacts.automationRuns",
       "method": "list"
     },
     {
@@ -631,6 +796,31 @@
     {
       "operationId": "getContactSegments",
       "facade": "contacts.segments",
+      "method": "iterate"
+    },
+    {
+      "operationId": "getEvents",
+      "facade": "events",
+      "method": "iterate"
+    },
+    {
+      "operationId": "getAutomations",
+      "facade": "automations",
+      "method": "iterate"
+    },
+    {
+      "operationId": "getAutomationVersions",
+      "facade": "automations.versions",
+      "method": "iterate"
+    },
+    {
+      "operationId": "getAutomationRuns",
+      "facade": "automations.runs",
+      "method": "iterate"
+    },
+    {
+      "operationId": "getContactAutomationRuns",
+      "facade": "contacts.automationRuns",
       "method": "iterate"
     },
     {

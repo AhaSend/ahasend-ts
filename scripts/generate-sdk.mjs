@@ -12,12 +12,12 @@ import {
 } from "./generate-contracts.mjs";
 import { digestJsonArtifact, digestYamlArtifact } from "./digest-artifact.mjs";
 
-const EXPECTED_OPERATION_COUNT = 110;
-const EXPECTED_SCHEMA_COUNT = 149;
-const EXPECTED_ITERATOR_COUNT = 21;
+const EXPECTED_OPERATION_COUNT = 143;
+const EXPECTED_SCHEMA_COUNT = 226;
+const EXPECTED_ITERATOR_COUNT = 26;
 const EXPECTED_WEBHOOK_COUNT = 23;
 const EXPECTED_WEBHOOK_SCHEMA_COUNT = 43;
-const IDEMPOTENCY_PARAMETER = "#/components/parameters/IdempotencyKey";
+const PARAMETER_REFERENCE_PREFIX = "#/components/parameters/";
 const JSON_CONTENT_TYPE = "application/json";
 
 /**
@@ -167,6 +167,11 @@ export const PRIMARY_OPERATION_MAPPINGS = Object.freeze([
   ["getContact", "contacts", "get"],
   ["updateContact", "contacts", "update"],
   ["deleteContact", "contacts", "delete"],
+  ["getContactFields", "contactFields", "list"],
+  ["createContactField", "contactFields", "create"],
+  ["getContactField", "contactFields", "get"],
+  ["updateContactField", "contactFields", "update"],
+  ["deleteContactField", "contactFields", "delete"],
   ["getLists", "lists", "list"],
   ["createList", "lists", "create"],
   ["getList", "lists", "get"],
@@ -185,6 +190,34 @@ export const PRIMARY_OPERATION_MAPPINGS = Object.freeze([
   ["deleteSegment", "segments", "delete"],
   ["getSegmentContacts", "segments.contacts", "list"],
   ["getContactSegments", "contacts.segments", "list"],
+  ["getEvents", "events", "list"],
+  ["sendEvent", "events", "send"],
+  ["sendEventBatch", "events", "sendBatch"],
+  ["getEventNames", "events.names", "list"],
+  ["getEventName", "events.names", "get"],
+  ["saveEventName", "events.names", "save"],
+  ["deleteEventName", "events.names", "delete"],
+  ["getAutomations", "automations", "list"],
+  ["createAutomation", "automations", "create"],
+  ["previewAutomation", "automations", "preview"],
+  ["simulateAutomation", "automations", "simulate"],
+  ["getAutomation", "automations", "get"],
+  ["updateAutomation", "automations", "update"],
+  ["deleteAutomation", "automations", "delete"],
+  ["publishAutomation", "automations", "publish"],
+  ["pauseAutomation", "automations", "pause"],
+  ["resumeAutomation", "automations", "resume"],
+  ["stopAutomation", "automations", "stop"],
+  ["cancelAutomationRuns", "automations", "cancelRuns"],
+  ["getAutomationVersions", "automations.versions", "list"],
+  ["getAutomationStatistics", "automations", "getStats"],
+  ["testAutomation", "automations", "test"],
+  ["getAutomationRuns", "automations.runs", "list"],
+  ["getAutomationRun", "automations.runs", "get"],
+  ["cancelAutomationRun", "automations.runs", "cancel"],
+  ["skipAutomationRunWait", "automations.runs", "skipWait"],
+  ["sendAutomationRunEvent", "automations.runs", "sendEvent"],
+  ["getContactAutomationRuns", "contacts.automationRuns", "list"],
   ["getSuppressions", "suppressions", "list"],
   ["createSuppression", "suppressions", "create"],
   ["deleteSuppression", "suppressions", "delete"],
@@ -226,6 +259,11 @@ export const ITERATOR_MAPPINGS = Object.freeze([
   ["getSegments", "segments", "iterate"],
   ["getSegmentContacts", "segments.contacts", "iterate"],
   ["getContactSegments", "contacts.segments", "iterate"],
+  ["getEvents", "events", "iterate"],
+  ["getAutomations", "automations", "iterate"],
+  ["getAutomationVersions", "automations.versions", "iterate"],
+  ["getAutomationRuns", "automations.runs", "iterate"],
+  ["getContactAutomationRuns", "contacts.automationRuns", "iterate"],
   ["getSuppressions", "suppressions", "iterate"],
   ["getRoutes", "routes", "iterate"],
   ["getWebhooks", "webhooks", "iterate"],
@@ -531,14 +569,23 @@ function operationParameters(pathItem, operation) {
 function dereferenceParameter(document, value) {
   const parameter = assertRecord(value, "operation parameter");
   if (parameter.$ref === undefined) return parameter;
-  if (parameter.$ref === IDEMPOTENCY_PARAMETER) {
-    return assertRecord(
-      assertRecord(assertRecord(document.components, "components").parameters, "parameters")
-        .IdempotencyKey,
-      "IdempotencyKey",
-    );
+  const reference = parameter.$ref;
+  const name =
+    typeof reference === "string" && reference.startsWith(PARAMETER_REFERENCE_PREFIX)
+      ? reference.slice(PARAMETER_REFERENCE_PREFIX.length)
+      : undefined;
+  const components = document.components;
+  const parameters =
+    components !== null && typeof components === "object" ? components.parameters : undefined;
+  if (
+    name === undefined ||
+    parameters === null ||
+    typeof parameters !== "object" ||
+    !Object.hasOwn(parameters, name)
+  ) {
+    throw new TypeError(`Unsupported parameter reference ${JSON.stringify(reference)}`);
   }
-  throw new TypeError(`Unsupported parameter reference ${JSON.stringify(parameter.$ref)}`);
+  return assertRecord(parameters[name], name);
 }
 
 function schemaAtBodyPath(document, operation, path) {
@@ -1758,12 +1805,16 @@ function generateOperations(document, operations) {
       .filter((parameter) => parameter.in === "path")
       .map(parameterFact);
     const query = parameters.filter((parameter) => parameter.in === "query").map(parameterFact);
+    const headers = parameters
+      .filter((parameter) => parameter.in === "header" && parameter.name !== "Idempotency-Key")
+      .map(parameterFact);
     const idempotency = parameters.some((parameter) => parameter.name === "Idempotency-Key");
     descriptors[entry.operationId] = {
       method: entry.method.toUpperCase(),
       path: entry.path,
       pathParameters,
       query,
+      headers,
       body: bodyFact(entry.operation),
       success: successFacts(document, entry.operation),
       idempotency,
@@ -1853,6 +1904,7 @@ export interface OperationDescriptor {
   readonly path: string;
   readonly pathParameters: readonly ParameterDescriptor[];
   readonly query: readonly ParameterDescriptor[];
+  readonly headers: readonly ParameterDescriptor[];
   readonly body: { readonly required: boolean; readonly schema: string } | null;
   readonly success: readonly { readonly status: number; readonly schema: string | null }[];
   readonly idempotency: boolean;

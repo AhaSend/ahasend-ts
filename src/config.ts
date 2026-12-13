@@ -124,6 +124,7 @@ const CONTROLLED_REQUEST_HEADERS = new Set([
   "expect",
   "host",
   "idempotency-key",
+  "if-match",
   "keep-alive",
   "origin",
   "proxy-authenticate",
@@ -332,6 +333,26 @@ export function assertHeaders(
   headers: unknown,
   name: string,
 ): Readonly<Record<string, string>> | undefined {
+  return snapshotHeaders(headers, name, true);
+}
+
+/**
+ * @internal Validate the header parameters that a generated operation declares, such as
+ * `If-Match`, and return a plain snapshot of them. They get the name and value checks of a caller
+ * header; the controlled-name rule does not apply, because the SDK itself sets them.
+ */
+export function assertParameterHeaders(
+  headers: unknown,
+  name: string,
+): Readonly<Record<string, string>> | undefined {
+  return snapshotHeaders(headers, name, false);
+}
+
+function snapshotHeaders(
+  headers: unknown,
+  name: string,
+  refuseControlled: boolean,
+): Readonly<Record<string, string>> | undefined {
   if (headers === undefined) return undefined;
   assertPlainRecord(headers, name);
   const snapshot: Record<string, string> = {};
@@ -345,7 +366,7 @@ export function assertHeaders(
       throw new AhaSendConfigurationError(`AhaSend: \`${name}.${headerName}\` must be a string.`);
     }
     assertHeaderValue(value, `${name}.${headerName}`);
-    if (isControlledRequestHeader(headerName, value)) {
+    if (refuseControlled && isControlledRequestHeader(headerName, value)) {
       throw new AhaSendConfigurationError(
         `AhaSend: \`${name}.${headerName}\` is controlled by the SDK transport or Fetch and cannot be overridden.`,
       );

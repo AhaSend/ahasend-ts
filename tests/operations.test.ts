@@ -238,6 +238,99 @@ describe("OperationExecutor", () => {
     expect(transport).not.toHaveBeenCalled();
   });
 
+  it("passes a declared header parameter to the transport apart from caller headers", async () => {
+    let seenInit: RequestInit | undefined;
+    const http = makeHttp(
+      mockFetch((_url, init) => {
+        seenInit = init;
+        return new Response("{}", { status: 200 });
+      }),
+    );
+    const request = vi.spyOn(http, "request");
+    const executor = new OperationExecutor(http);
+    const automationId = "eeeeeeee-eeee-4eee-8eee-eeeeeeeeeeee";
+    const body = { name: "Renamed" };
+
+    await executor.execute(
+      "updateAutomation",
+      {
+        path: { account_id: ACCOUNT_ID, automation_id: automationId },
+        header: { "If-Match": '"7"' },
+        body,
+      },
+      { headers: { "x-trace-id": "trace-1" } },
+    );
+
+    expect(request).toHaveBeenCalledWith({
+      method: "PUT",
+      path: `/v2/accounts/${ACCOUNT_ID}/automations/${automationId}`,
+      body,
+      headers: { "x-trace-id": "trace-1" },
+      parameterHeaders: { "If-Match": '"7"' },
+      execution: {
+        operationId: "updateAutomation",
+        retryMode: "idempotent",
+        idempotency: null,
+      },
+    });
+    const headers = seenInit?.headers as Record<string, string>;
+    expect(headers["if-match"]).toBe('"7"');
+    expect(headers["x-trace-id"]).toBe("trace-1");
+  });
+
+  it.each([
+    ["an empty header object", {}],
+    ["an undefined header value", { "If-Match": undefined }],
+  ])("sends no header parameter for %s", async (_label, header) => {
+    let seenInit: RequestInit | undefined;
+    const http = makeHttp(
+      mockFetch((_url, init) => {
+        seenInit = init;
+        return new Response("{}", { status: 200 });
+      }),
+    );
+    const request = vi.spyOn(http, "request");
+    const executor = new OperationExecutor(http);
+    const automationId = "eeeeeeee-eeee-4eee-8eee-eeeeeeeeeeee";
+
+    await executor.execute("updateAutomation", {
+      path: { account_id: ACCOUNT_ID, automation_id: automationId },
+      header,
+      body: {},
+    });
+
+    expect(request.mock.calls[0]![0]).not.toHaveProperty("parameterHeaders");
+    expect(seenInit?.headers as Record<string, string>).not.toHaveProperty("if-match");
+  });
+
+  it("rejects an undeclared header parameter and a value that is not a string before dispatch", () => {
+    const transport = mockFetch(() => new Response("{}", { status: 200 }));
+    const http = makeHttp(transport);
+    const request = vi.spyOn(http, "request");
+    const executor = new OperationExecutor(http);
+    const automationId = "eeeeeeee-eeee-4eee-8eee-eeeeeeeeeeee";
+
+    expect(() =>
+      executor.execute("updateAutomation", {
+        path: { account_id: ACCOUNT_ID, automation_id: automationId },
+        // @ts-expect-error Exercise the runtime boundary used by JavaScript consumers.
+        header: { "If-None-Match": '"7"' },
+        body: {},
+      }),
+    ).toThrow(new TypeError('Unknown header parameter "If-None-Match" for updateAutomation'));
+    expect(() =>
+      executor.execute("publishAutomation", {
+        path: { account_id: ACCOUNT_ID, automation_id: automationId },
+        // @ts-expect-error Exercise the runtime boundary used by JavaScript consumers.
+        header: { "If-Match": 7 },
+      }),
+    ).toThrow(
+      new TypeError('Invalid header parameter "If-Match" for publishAutomation: expected a string'),
+    );
+    expect(request).not.toHaveBeenCalled();
+    expect(transport).not.toHaveBeenCalled();
+  });
+
   it("prevents retries for operations generated as unsafe", async () => {
     const transport = mockFetch(() => new Response("server error", { status: 500 }));
     const http = new HttpClient(

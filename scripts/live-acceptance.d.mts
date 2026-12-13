@@ -1,7 +1,7 @@
 /// <reference types="node" />
 
-export const EXPECTED_LIVE_OPERATION_COUNT: 110;
-export const EXPECTED_LIVE_ITERATOR_COUNT: 21;
+export const EXPECTED_LIVE_OPERATION_COUNT: 143;
+export const EXPECTED_LIVE_ITERATOR_COUNT: 26;
 
 export interface LiveMapping {
   readonly operationId: string;

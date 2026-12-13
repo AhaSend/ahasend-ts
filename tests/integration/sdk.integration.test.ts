@@ -158,6 +158,16 @@ interface SignedWebhookDelivery {
 }
 
 const PAGINATION = { limit: 5 };
+const AUTOMATION_DEFINITION = {
+  schema_version: 1,
+  triggers: [{ type: "event", event: "order.created" }],
+  entry: { mode: "every_time" },
+  start: "wait",
+  steps: [
+    { id: "wait", type: "delay", config: { duration: "1d" }, next: { default: "done" } },
+    { id: "done", type: "exit", config: { reason: "Integration" } },
+  ],
+};
 const STATISTICS = {
   from_time: "2026-04-01T00:00:00Z",
   to_time: "2026-04-30T00:00:00Z",
@@ -455,6 +465,16 @@ const OPERATION_CASES = [
     { unsubscribed: false, attributes: { obsolete: null } },
   ]),
   operation("deleteContact", ["contacts"], "delete", [RESOURCE_ID]),
+  operation("getContactFields", ["contactFields"], "list"),
+  operation("createContactField", ["contactFields"], "create", [
+    { key: "plan_tier", label: "Plan tier", type: "string" },
+  ]),
+  operation("getContactField", ["contactFields"], "get", ["plan_tier"]),
+  operation("updateContactField", ["contactFields"], "update", [
+    "plan_tier",
+    { label: "Subscription plan" },
+  ]),
+  operation("deleteContactField", ["contactFields"], "delete", ["plan_tier"]),
   operation("getLists", ["lists"], "list", [{ name: "Integration", ...PAGINATION }]),
   operation("createList", ["lists"], "create", [
     { name: "Integration list", description: "Packed SDK", tags: ["integration"] },
@@ -522,6 +542,91 @@ const OPERATION_CASES = [
   operation("deleteSegment", ["segments"], "delete", [RESOURCE_ID]),
   operation("getSegmentContacts", ["segments", "contacts"], "list", [RESOURCE_ID, PAGINATION]),
   operation("getContactSegments", ["contacts", "segments"], "list", [
+    `member+tag@${DOMAIN}`,
+    PAGINATION,
+  ]),
+  operation("getEvents", ["events"], "list", [
+    { email: `member+tag@${DOMAIN}`, event: "order.created", ...PAGINATION },
+  ]),
+  operation("sendEvent", ["events"], "send", [
+    { event: "order.created", email: `person@${DOMAIN}`, data: { order_id: "A-1001" } },
+  ]),
+  operation("sendEventBatch", ["events"], "sendBatch", [
+    {
+      data: [
+        { event: "order.created", email: `person@${DOMAIN}` },
+        { event: "order.created", external_id: "crm-1042", email: `other@${DOMAIN}` },
+      ],
+    },
+  ]),
+  operation("getEventNames", ["events", "names"], "list"),
+  operation("getEventName", ["events", "names"], "get", ["order.created"]),
+  operation("saveEventName", ["events", "names"], "save", [
+    "order.created",
+    { fields: { order_id: "string", total: "number" } },
+  ]),
+  operation("deleteEventName", ["events", "names"], "delete", ["order.created"]),
+  operation("getAutomations", ["automations"], "list", [PAGINATION]),
+  operation("createAutomation", ["automations"], "create", [
+    {
+      name: "Integration automation",
+      type: "transactional",
+      timezone: "Europe/Berlin",
+      definition: AUTOMATION_DEFINITION,
+    },
+  ]),
+  operation("previewAutomation", ["automations"], "preview", [
+    { type: "transactional", definition: AUTOMATION_DEFINITION },
+  ]),
+  operation("simulateAutomation", ["automations"], "simulate", [
+    {
+      type: "transactional",
+      definition: AUTOMATION_DEFINITION,
+      email: `person@${DOMAIN}`,
+      data: { order_id: "A-1001" },
+    },
+  ]),
+  operation("getAutomation", ["automations"], "get", [RESOURCE_ID]),
+  operation("updateAutomation", ["automations"], "update", [
+    RESOURCE_ID,
+    { name: "Renamed automation" },
+    { ifRevision: 3 },
+  ]),
+  operation("deleteAutomation", ["automations"], "delete", [RESOURCE_ID]),
+  operation("publishAutomation", ["automations"], "publish", [RESOURCE_ID, { ifRevision: 4 }]),
+  operation("pauseAutomation", ["automations"], "pause", [RESOURCE_ID]),
+  operation("resumeAutomation", ["automations"], "resume", [RESOURCE_ID]),
+  operation("stopAutomation", ["automations"], "stop", [RESOURCE_ID]),
+  operation("cancelAutomationRuns", ["automations"], "cancelRuns", [RESOURCE_ID]),
+  operation("getAutomationVersions", ["automations", "versions"], "list", [
+    RESOURCE_ID,
+    { limit: 10 },
+  ]),
+  operation("getAutomationStatistics", ["automations"], "getStats", [
+    RESOURCE_ID,
+    { from_time: "2026-01-01T00:00:00Z", to_time: "2026-02-01T00:00:00Z" },
+  ]),
+  operation("testAutomation", ["automations"], "test", [
+    RESOURCE_ID,
+    { version: "draft", email: `person@${DOMAIN}`, sandbox: true },
+  ]),
+  operation("getAutomationRuns", ["automations", "runs"], "list", [
+    RESOURCE_ID,
+    { status: "active", ...PAGINATION },
+  ]),
+  operation("getAutomationRun", ["automations", "runs"], "get", [RESOURCE_ID, RESOURCE_ID]),
+  operation("cancelAutomationRun", ["automations", "runs"], "cancel", [RESOURCE_ID, RESOURCE_ID]),
+  operation("skipAutomationRunWait", ["automations", "runs"], "skipWait", [
+    RESOURCE_ID,
+    RESOURCE_ID,
+    { step_id: "wait" },
+  ]),
+  operation("sendAutomationRunEvent", ["automations", "runs"], "sendEvent", [
+    RESOURCE_ID,
+    RESOURCE_ID,
+    { step_id: "wait", data: { order_id: "A-1001" } },
+  ]),
+  operation("getContactAutomationRuns", ["contacts", "automationRuns"], "list", [
     `member+tag@${DOMAIN}`,
     PAGINATION,
   ]),
@@ -1079,8 +1184,8 @@ describe("packed SDK operation contract", () => {
     const operationIds = [...SPEC_OPERATIONS.keys()];
     const implementedOperationIds = OPERATION_CASES.map(({ operationId }) => operationId);
 
-    expect(OPERATION_CASES).toHaveLength(110);
-    expect(new Set(implementedOperationIds).size).toBe(110);
+    expect(OPERATION_CASES).toHaveLength(143);
+    expect(new Set(implementedOperationIds).size).toBe(143);
     expect([...implementedOperationIds].sort()).toEqual(operationIds.sort());
   });
 

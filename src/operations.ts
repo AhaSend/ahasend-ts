@@ -56,6 +56,11 @@ export class OperationExecutor {
       "query" in parameters ? parameters.query : undefined,
       descriptor.query,
     );
+    const parameterHeaders = validateAndSelectDeclaredHeaders(
+      operationId,
+      "header" in parameters ? parameters.header : undefined,
+      descriptor.headers,
+    );
     const execution = createOperationExecutionRecord(operationId);
     return this.http.request<OperationSuccessById[K]>({
       method: descriptor.method,
@@ -66,6 +71,7 @@ export class OperationExecutor {
         : {}),
       ...(options.signal ? { signal: options.signal } : {}),
       ...(options.headers ? { headers: options.headers } : {}),
+      ...(parameterHeaders ? { parameterHeaders } : {}),
       ...(options.timeoutMs !== undefined ? { timeoutMs: options.timeoutMs } : {}),
       ...(options.retry !== undefined ? { retry: options.retry } : {}),
       ...(options.idempotencyKey !== undefined ? { idempotencyKey: options.idempotencyKey } : {}),
@@ -180,4 +186,32 @@ function validateAndSelectDeclaredQuery(
     if (Object.hasOwn(values, name)) query[name] = values[name];
   }
   return Object.keys(query).length > 0 ? query : undefined;
+}
+
+/**
+ * Select the header parameters that the operation declares, such as `If-Match`. A header whose
+ * value is `undefined` is not given, and the request options leave the field out when no declared
+ * header has a value.
+ */
+function validateAndSelectDeclaredHeaders(
+  operationId: OperationId,
+  values: Readonly<Record<string, unknown>> | undefined,
+  declarations: readonly { readonly name: string }[],
+): Record<string, string> | undefined {
+  if (values === undefined) return undefined;
+  const declaredNames = new Set(declarations.map(({ name }) => name));
+  const headers: Record<string, string> = {};
+  for (const [name, value] of Object.entries(values)) {
+    if (!declaredNames.has(name)) {
+      throw new TypeError(`Unknown header parameter ${JSON.stringify(name)} for ${operationId}`);
+    }
+    if (value === undefined) continue;
+    if (typeof value !== "string") {
+      throw new TypeError(
+        `Invalid header parameter ${JSON.stringify(name)} for ${operationId}: expected a string`,
+      );
+    }
+    headers[name] = value;
+  }
+  return Object.keys(headers).length > 0 ? headers : undefined;
 }

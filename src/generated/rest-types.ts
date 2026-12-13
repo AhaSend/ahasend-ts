@@ -143,6 +143,15 @@ export interface paths {
     put: operations["updateContact"];
     delete: operations["deleteContact"];
   };
+  "/v2/accounts/{account_id}/contact-fields": {
+    get: operations["getContactFields"];
+    post: operations["createContactField"];
+  };
+  "/v2/accounts/{account_id}/contact-fields/{key}": {
+    get: operations["getContactField"];
+    put: operations["updateContactField"];
+    delete: operations["deleteContactField"];
+  };
   "/v2/accounts/{account_id}/lists": {
     get: operations["getLists"];
     post: operations["createList"];
@@ -176,6 +185,70 @@ export interface paths {
   };
   "/v2/accounts/{account_id}/contacts/{id_or_email}/segments": {
     get: operations["getContactSegments"];
+  };
+  "/v2/accounts/{account_id}/events": {
+    get: operations["getEvents"];
+    post: operations["sendEvent"];
+  };
+  "/v2/accounts/{account_id}/events/batch": { post: operations["sendEventBatch"] };
+  "/v2/accounts/{account_id}/events/names": { get: operations["getEventNames"] };
+  "/v2/accounts/{account_id}/events/names/{name}": {
+    get: operations["getEventName"];
+    put: operations["saveEventName"];
+    delete: operations["deleteEventName"];
+  };
+  "/v2/accounts/{account_id}/automations": {
+    get: operations["getAutomations"];
+    post: operations["createAutomation"];
+  };
+  "/v2/accounts/{account_id}/automations/preview": { post: operations["previewAutomation"] };
+  "/v2/accounts/{account_id}/automations/simulate": { post: operations["simulateAutomation"] };
+  "/v2/accounts/{account_id}/automations/{automation_id}": {
+    get: operations["getAutomation"];
+    put: operations["updateAutomation"];
+    delete: operations["deleteAutomation"];
+  };
+  "/v2/accounts/{account_id}/automations/{automation_id}/publish": {
+    post: operations["publishAutomation"];
+  };
+  "/v2/accounts/{account_id}/automations/{automation_id}/pause": {
+    post: operations["pauseAutomation"];
+  };
+  "/v2/accounts/{account_id}/automations/{automation_id}/resume": {
+    post: operations["resumeAutomation"];
+  };
+  "/v2/accounts/{account_id}/automations/{automation_id}/stop": {
+    post: operations["stopAutomation"];
+  };
+  "/v2/accounts/{account_id}/automations/{automation_id}/cancel-runs": {
+    post: operations["cancelAutomationRuns"];
+  };
+  "/v2/accounts/{account_id}/automations/{automation_id}/versions": {
+    get: operations["getAutomationVersions"];
+  };
+  "/v2/accounts/{account_id}/automations/{automation_id}/statistics": {
+    get: operations["getAutomationStatistics"];
+  };
+  "/v2/accounts/{account_id}/automations/{automation_id}/test": {
+    post: operations["testAutomation"];
+  };
+  "/v2/accounts/{account_id}/automations/{automation_id}/runs": {
+    get: operations["getAutomationRuns"];
+  };
+  "/v2/accounts/{account_id}/automations/{automation_id}/runs/{run_id}": {
+    get: operations["getAutomationRun"];
+  };
+  "/v2/accounts/{account_id}/automations/{automation_id}/runs/{run_id}/cancel": {
+    post: operations["cancelAutomationRun"];
+  };
+  "/v2/accounts/{account_id}/automations/{automation_id}/runs/{run_id}/skip-wait": {
+    post: operations["skipAutomationRunWait"];
+  };
+  "/v2/accounts/{account_id}/automations/{automation_id}/runs/{run_id}/event": {
+    post: operations["sendAutomationRunEvent"];
+  };
+  "/v2/accounts/{account_id}/contacts/{id_or_email}/automation-runs": {
+    get: operations["getContactAutomationRuns"];
   };
   "/v2/accounts/{account_id}/suppressions": {
     get: operations["getSuppressions"];
@@ -921,6 +994,7 @@ export interface components {
     CanonicalContactAttributeValue: string | number | boolean;
     CreateContactRequest: {
       email: string;
+      external_id?: string | null | undefined;
       first_name?: string | null | undefined;
       last_name?: string | null | undefined;
       language?: string | null | undefined;
@@ -936,6 +1010,7 @@ export interface components {
     };
     BatchUpsertContactInput: {
       email: string;
+      external_id?: string | null | undefined;
       first_name?: string | null | undefined;
       last_name?: string | null | undefined;
       language?: string | null | undefined;
@@ -972,6 +1047,7 @@ export interface components {
       created_at: string;
       updated_at: string;
       email: string;
+      external_id: string | null;
       first_name: string;
       last_name: string;
       language: string | null;
@@ -987,6 +1063,7 @@ export interface components {
     };
     UpdateContactRequest: {
       email?: string | null | undefined;
+      external_id?: string | null | undefined;
       first_name?: string | null | undefined;
       last_name?: string | null | undefined;
       language?: string | null | undefined;
@@ -1009,6 +1086,24 @@ export interface components {
       object: "list";
       data: Array<components["schemas"]["Contact"]>;
       pagination: components["schemas"]["ContactPagination"];
+    };
+    ContactField: {
+      object: "contact_field";
+      key: string;
+      label: string;
+      type: "string" | "number" | "boolean" | "date" | "timestamp";
+    };
+    ContactFieldsResponse: {
+      object: "list";
+      data: Array<components["schemas"]["ContactField"]>;
+    };
+    CreateContactFieldRequest: {
+      key: string;
+      label?: string | null | undefined;
+      type: "string" | "number" | "boolean" | "date" | "timestamp";
+    };
+    UpdateContactFieldRequest: {
+      label: string;
     };
     ContactList: {
       object: "contact_list";
@@ -1206,6 +1301,524 @@ export interface components {
       object: "list";
       data: Array<components["schemas"]["SegmentContact"]>;
       pagination: components["schemas"]["ContactPagination"];
+    };
+    SendEventRequest: {
+      event: string;
+      contact_id?: string | null | undefined;
+      email?: string | null | undefined;
+      external_id?: string | null | undefined;
+      data?:
+        | {
+            [key: string]: unknown;
+          }
+        | null
+        | undefined;
+      occurred_at?: string | null | undefined;
+    };
+    SendEventBatchRequest: {
+      data: ReadonlyArray<components["schemas"]["SendEventRequest"]>;
+    };
+    EventReceipt: {
+      object: "event_receipt";
+      id: string;
+      contact_id: string;
+      dispatched: boolean;
+    };
+    BatchEventResult: {
+      position: number;
+      outcome: "stored" | "stored_not_dispatched" | "failed";
+      id?: string;
+      reason?: string;
+    };
+    SendEventBatchResponse: {
+      object: "list";
+      stored: number;
+      failed: number;
+      data: Array<components["schemas"]["BatchEventResult"]>;
+    };
+    Event: {
+      object: "event";
+      id: string;
+      event: string;
+      contact_id: string;
+      source: "api" | "system";
+      occurred_at: string;
+      received_at: string;
+      data: {
+        [key: string]: unknown;
+      } | null;
+    };
+    PaginatedEventsResponse: {
+      object: "list";
+      data: Array<components["schemas"]["Event"]>;
+      pagination: components["schemas"]["ContactPagination"];
+    };
+    EventNameFields: {
+      [key: string]: "string" | "number" | "boolean" | "date";
+    };
+    EventName: {
+      object: "event_name";
+      name: string;
+      fields: components["schemas"]["EventNameFields"];
+      last_event_on: string | null;
+    };
+    SaveEventNameRequest: {
+      fields: components["schemas"]["EventNameFields"];
+    };
+    EventNamesResponse: {
+      object: "list";
+      data: Array<components["schemas"]["EventName"]>;
+    };
+    Automation: {
+      object: "automation";
+      id: string;
+      created_at: string;
+      updated_at: string;
+      name: string;
+      type: "marketing" | "transactional";
+      state: "draft" | "active" | "paused" | "stopped";
+      timezone: string;
+      revision: number;
+      active_since: string | null;
+      published: components["schemas"]["AutomationVersion"] | null;
+      draft: components["schemas"]["AutomationVersion"] | null;
+      problems: Array<components["schemas"]["AutomationProblem"]> | null;
+      problems_total: number | null;
+    };
+    AutomationProblem: {
+      path: string;
+      message: string;
+    };
+    AutomationVersion: {
+      object: "automation_version";
+      id: string;
+      number: number;
+      status: "draft" | "validating" | "published" | "retired";
+      definition?: components["schemas"]["AutomationDefinition"];
+      check_note: string | null;
+      created_at: string;
+      published_at: string | null;
+    };
+    PaginatedAutomationsResponse: {
+      object: "list";
+      data: Array<components["schemas"]["Automation"]>;
+      pagination: components["schemas"]["ContactPagination"];
+    };
+    PaginatedAutomationVersionsResponse: {
+      object: "list";
+      data: Array<components["schemas"]["AutomationVersion"]>;
+      pagination: components["schemas"]["ContactPagination"];
+    };
+    CreateAutomationRequest: {
+      name: string;
+      type: "marketing" | "transactional";
+      timezone?: string | null | undefined;
+      definition?: components["schemas"]["AutomationDefinition"] | null | undefined;
+    };
+    UpdateAutomationRequest: {
+      name?: string | null | undefined;
+      type?: "marketing" | "transactional" | null | undefined;
+      timezone?: string | null | undefined;
+      definition?: components["schemas"]["AutomationDefinition"] | null | undefined;
+    };
+    TestAutomationRequest: {
+      version: "draft" | "published";
+      contact_id?: string | null | undefined;
+      email?: string | null | undefined;
+      external_id?: string | null | undefined;
+      trigger_position?: number | null | undefined;
+      data?:
+        | {
+            [key: string]: unknown;
+          }
+        | null
+        | undefined;
+      sandbox?: boolean | null | undefined;
+    };
+    AutomationRunSkipWaitRequest: {
+      step_id: components["schemas"]["AutomationStepID"];
+    };
+    AutomationRunEventRequest: {
+      step_id: components["schemas"]["AutomationStepID"];
+      data?:
+        | {
+            [key: string]: unknown;
+          }
+        | null
+        | undefined;
+    };
+    PreviewAutomationRequest: {
+      type: "marketing" | "transactional";
+      timezone?: string | null | undefined;
+      definition: components["schemas"]["AutomationDefinition"];
+      from_time?: string | null | undefined;
+      to_time?: string | null | undefined;
+    };
+    SimulateAutomationRequest: {
+      type: "marketing" | "transactional";
+      timezone?: string | null | undefined;
+      definition: components["schemas"]["AutomationDefinition"];
+      contact_id?: string | null | undefined;
+      email?: string | null | undefined;
+      external_id?: string | null | undefined;
+      event_id?: string | null | undefined;
+      trigger_position?: number | null | undefined;
+      data?:
+        | {
+            [key: string]: unknown;
+          }
+        | null
+        | undefined;
+    };
+    AutomationRun: {
+      object: "automation_run";
+      id: string;
+      automation_id: string;
+      version_id: string;
+      contact_id: string;
+      status: "active" | "paused" | "completed" | "exited" | "failed" | "cancelled";
+      reason: string | null;
+      step_id: string;
+      test: boolean;
+      sandbox: boolean;
+      created_at: string;
+      updated_at: string;
+      entered_step_at: string;
+      wake_at: string | null;
+      clock_at: string | null;
+      clock_wake_at: string | null;
+      ended_at: string | null;
+      trigger: components["schemas"]["AutomationRunTrigger"];
+    };
+    AutomationRunTrigger: {
+      type: "event" | "list" | "segment" | "contact";
+      event: string;
+      event_id: string | null;
+      occurred_at: string;
+      data: {
+        [key: string]: unknown;
+      };
+    };
+    AutomationRunDetail: {
+      object: "automation_run";
+      id: string;
+      automation_id: string;
+      version_id: string;
+      contact_id: string;
+      status: "active" | "paused" | "completed" | "exited" | "failed" | "cancelled";
+      reason: string | null;
+      step_id: string;
+      test: boolean;
+      sandbox: boolean;
+      created_at: string;
+      updated_at: string;
+      entered_step_at: string;
+      wake_at: string | null;
+      clock_at: string | null;
+      clock_wake_at: string | null;
+      ended_at: string | null;
+      trigger: components["schemas"]["AutomationRunTrigger"];
+      visits: Array<components["schemas"]["AutomationStepVisit"]>;
+    };
+    AutomationStepVisit: {
+      step_id: string;
+      step_type: string;
+      seq: number;
+      entered_at: string;
+      left_at: string;
+      clock_at: string | null;
+      exit: string | null;
+      outcome: "done" | "skipped" | "failed" | "exited";
+      detail: {
+        [key: string]: unknown;
+      } | null;
+      message_id: string | null;
+    };
+    PaginatedAutomationRunsResponse: {
+      object: "list";
+      data: Array<components["schemas"]["AutomationRun"]>;
+      pagination: components["schemas"]["ContactPagination"];
+    };
+    AutomationPreview: {
+      object: "automation_preview";
+      from_time: string;
+      to_time: string;
+      triggers: Array<components["schemas"]["AutomationTriggerPreview"]>;
+    };
+    AutomationTriggerPreview: {
+      position: number;
+      events: number | null;
+      runs: number | null;
+    };
+    AutomationSimulation: {
+      object: "automation_simulation";
+      status: "active" | "completed" | "exited" | "failed";
+      reason: string | null;
+      steps: Array<components["schemas"]["AutomationSimulatedStep"]>;
+      data: {
+        [key: string]: unknown;
+      };
+    };
+    AutomationSimulatedStep: {
+      step_id: string;
+      step_type: string;
+      entered_at: string;
+      left_at: string;
+      exit: string | null;
+      outcome: "done" | "skipped" | "failed" | "exited";
+      detail: {
+        [key: string]: unknown;
+      } | null;
+    };
+    AutomationStatistics: {
+      object: "automation_statistics";
+      automation_id: string;
+      steps: Array<components["schemas"]["AutomationStepStatistics"]>;
+    };
+    AutomationStepStatistics: {
+      step_id: string;
+      step_type: string | null;
+      entered: number | null;
+      in_step: number | null;
+      exits: Array<components["schemas"]["AutomationExitCount"]> | null;
+      messages: components["schemas"]["AutomationMessageCounts"] | null;
+    };
+    AutomationExitCount: {
+      exit: string | null;
+      outcome: "done" | "skipped" | "failed" | "exited";
+      count: number;
+    };
+    AutomationMessageCounts: {
+      reception_count: number;
+      delivered_count: number;
+      bounced_count: number;
+      suppressed_count: number;
+      complained_count: number;
+      opened_count: number;
+      clicked_count: number;
+    };
+    AutomationDefinition: {
+      schema_version: 1;
+      triggers?: Array<components["schemas"]["AutomationTrigger"]> | undefined;
+      entry?: components["schemas"]["AutomationEntry"] | undefined;
+      exit_on?: Array<components["schemas"]["AutomationExitRule"]> | undefined;
+      start?: components["schemas"]["AutomationStepID"] | undefined;
+      steps?: Array<components["schemas"]["AutomationStep"]> | undefined;
+    };
+    AutomationStepID: string;
+    AutomationStepName: string;
+    AutomationStepDescription: string;
+    AutomationDuration: string;
+    AutomationEventName: string;
+    AutomationTrigger:
+      | components["schemas"]["AutomationEventTrigger"]
+      | components["schemas"]["AutomationListTrigger"]
+      | components["schemas"]["AutomationSegmentTrigger"]
+      | components["schemas"]["AutomationContactTrigger"];
+    AutomationEventTrigger: {
+      type: "event";
+      event?: components["schemas"]["AutomationEventName"] | undefined;
+      filter?: components["schemas"]["AutomationConditionGroup"] | null | undefined;
+    };
+    AutomationListTrigger: {
+      type: "list";
+      list_id?: string | undefined;
+      on?: "subscribed" | "unsubscribed" | "removed" | undefined;
+    };
+    AutomationSegmentTrigger: {
+      type: "segment";
+      segment_id?: string | undefined;
+      on?: "entered" | "exited" | undefined;
+    };
+    AutomationContactTrigger: {
+      type: "contact";
+      on?: "created" | undefined;
+    };
+    AutomationEntry: {
+      mode?: "once" | "every_time" | "after" | undefined;
+      duration?: components["schemas"]["AutomationDuration"] | undefined;
+      key?: string | undefined;
+    };
+    AutomationExitRule:
+      | components["schemas"]["AutomationEventExitRule"]
+      | components["schemas"]["AutomationSegmentExitRule"];
+    AutomationEventExitRule: {
+      type: "event";
+      event?: components["schemas"]["AutomationEventName"] | undefined;
+    };
+    AutomationSegmentExitRule: {
+      type: "segment";
+      segment_id?: string | undefined;
+      on?: "entered" | "exited" | undefined;
+    };
+    AutomationConditionGroup: {
+      match?: "all" | "any" | undefined;
+      conditions?:
+        | Array<
+            | components["schemas"]["AutomationCondition"]
+            | components["schemas"]["AutomationNestedConditionGroup"]
+          >
+        | undefined;
+    };
+    AutomationNestedConditionGroup: {
+      match?: "all" | "any" | undefined;
+      conditions?: Array<components["schemas"]["AutomationCondition"]> | undefined;
+    };
+    AutomationCondition: {
+      field?: string | undefined;
+      op?: string | undefined;
+      value?:
+        | (string | number | boolean | null)
+        | components["schemas"]["AutomationCampaignCount"]
+        | components["schemas"]["AutomationPathValue"]
+        | undefined;
+    };
+    AutomationPathValue: {
+      path?: string | undefined;
+    };
+    AutomationCampaignCount: {
+      count?: number | undefined;
+      since?: string | undefined;
+    };
+    AutomationStep:
+      | components["schemas"]["AutomationSendEmailStep"]
+      | components["schemas"]["AutomationDelayStep"]
+      | components["schemas"]["AutomationConditionStep"]
+      | components["schemas"]["AutomationWaitForEventStep"]
+      | components["schemas"]["AutomationUpdateContactStep"]
+      | components["schemas"]["AutomationAddToListStep"]
+      | components["schemas"]["AutomationRemoveFromListStep"]
+      | components["schemas"]["AutomationExitStep"];
+    AutomationSendEmailStep: {
+      id: components["schemas"]["AutomationStepID"];
+      name?: components["schemas"]["AutomationStepName"] | undefined;
+      description?: components["schemas"]["AutomationStepDescription"] | undefined;
+      type: "send_email";
+      config?: components["schemas"]["AutomationSendEmailConfig"] | undefined;
+      next?:
+        | {
+            default?: components["schemas"]["AutomationStepID"] | undefined;
+            not_sent?: components["schemas"]["AutomationStepID"] | undefined;
+          }
+        | undefined;
+    };
+    AutomationSendEmailConfig: {
+      template_id?: string | undefined;
+      domain_id?: string | undefined;
+      from?: string | undefined;
+      from_name?: string | undefined;
+      reply_to?: string | undefined;
+      reply_to_name?: string | undefined;
+      subject?: string | undefined;
+      preview_text?: string | undefined;
+    };
+    AutomationDelayStep: {
+      id: components["schemas"]["AutomationStepID"];
+      name?: components["schemas"]["AutomationStepName"] | undefined;
+      description?: components["schemas"]["AutomationStepDescription"] | undefined;
+      type: "delay";
+      config?: components["schemas"]["AutomationDelayConfig"] | undefined;
+      next?:
+        | {
+            default?: components["schemas"]["AutomationStepID"] | undefined;
+          }
+        | undefined;
+    };
+    AutomationDelayConfig: {
+      duration?: components["schemas"]["AutomationDuration"] | undefined;
+    };
+    AutomationConditionStep: {
+      id: components["schemas"]["AutomationStepID"];
+      name?: components["schemas"]["AutomationStepName"] | undefined;
+      description?: components["schemas"]["AutomationStepDescription"] | undefined;
+      type: "condition";
+      config?: components["schemas"]["AutomationConditionConfig"] | undefined;
+      next?:
+        | {
+            true?: components["schemas"]["AutomationStepID"] | undefined;
+            false?: components["schemas"]["AutomationStepID"] | undefined;
+          }
+        | undefined;
+    };
+    AutomationConditionConfig: components["schemas"]["AutomationConditionGroup"];
+    AutomationWaitForEventStep: {
+      id: components["schemas"]["AutomationStepID"];
+      name?: components["schemas"]["AutomationStepName"] | undefined;
+      description?: components["schemas"]["AutomationStepDescription"] | undefined;
+      type: "wait_for_event";
+      config?: components["schemas"]["AutomationWaitForEventConfig"] | undefined;
+      next?:
+        | {
+            received?: components["schemas"]["AutomationStepID"] | undefined;
+            timeout?: components["schemas"]["AutomationStepID"] | undefined;
+          }
+        | undefined;
+    };
+    AutomationWaitForEventConfig: {
+      event?: components["schemas"]["AutomationEventName"] | undefined;
+      timeout?: components["schemas"]["AutomationDuration"] | undefined;
+      filter?: components["schemas"]["AutomationConditionGroup"] | null | undefined;
+    };
+    AutomationUpdateContactStep: {
+      id: components["schemas"]["AutomationStepID"];
+      name?: components["schemas"]["AutomationStepName"] | undefined;
+      description?: components["schemas"]["AutomationStepDescription"] | undefined;
+      type: "update_contact";
+      config?: components["schemas"]["AutomationUpdateContactConfig"] | undefined;
+      next?:
+        | {
+            default?: components["schemas"]["AutomationStepID"] | undefined;
+          }
+        | undefined;
+    };
+    AutomationUpdateContactConfig: {
+      fields?:
+        | {
+            [key: string]:
+              | (string | number | boolean | null)
+              | components["schemas"]["AutomationPathValue"];
+          }
+        | undefined;
+    };
+    AutomationAddToListStep: {
+      id: components["schemas"]["AutomationStepID"];
+      name?: components["schemas"]["AutomationStepName"] | undefined;
+      description?: components["schemas"]["AutomationStepDescription"] | undefined;
+      type: "add_to_list";
+      config?: components["schemas"]["AutomationAddToListConfig"] | undefined;
+      next?:
+        | {
+            default?: components["schemas"]["AutomationStepID"] | undefined;
+          }
+        | undefined;
+    };
+    AutomationAddToListConfig: {
+      list_id?: string | undefined;
+    };
+    AutomationRemoveFromListStep: {
+      id: components["schemas"]["AutomationStepID"];
+      name?: components["schemas"]["AutomationStepName"] | undefined;
+      description?: components["schemas"]["AutomationStepDescription"] | undefined;
+      type: "remove_from_list";
+      config?: components["schemas"]["AutomationRemoveFromListConfig"] | undefined;
+      next?:
+        | {
+            default?: components["schemas"]["AutomationStepID"] | undefined;
+          }
+        | undefined;
+    };
+    AutomationRemoveFromListConfig: {
+      list_id?: string | undefined;
+    };
+    AutomationExitStep: {
+      id: components["schemas"]["AutomationStepID"];
+      name?: components["schemas"]["AutomationStepName"] | undefined;
+      description?: components["schemas"]["AutomationStepDescription"] | undefined;
+      type: "exit";
+      config?: components["schemas"]["AutomationExitConfig"] | undefined;
+    };
+    AutomationExitConfig: {
+      reason?: string | undefined;
     };
     Suppression: {
       object: "suppression";
@@ -1690,6 +2303,7 @@ export interface operations {
       "401": { content: { "application/json": components["schemas"]["ErrorResponse"] } };
       "403": { content: { "application/json": components["schemas"]["ErrorResponse"] } };
       "404": { content: { "application/json": components["schemas"]["ErrorResponse"] } };
+      "409": { content: { "application/json": components["schemas"]["ErrorResponse"] } };
       "500": { content: { "application/json": components["schemas"]["ErrorResponse"] } };
     };
   };
@@ -1925,6 +2539,7 @@ export interface operations {
       "401": { content: { "application/json": components["schemas"]["ErrorResponse"] } };
       "403": { content: { "application/json": components["schemas"]["ErrorResponse"] } };
       "404": { content: { "application/json": components["schemas"]["ErrorResponse"] } };
+      "409": { content: { "application/json": components["schemas"]["ErrorResponse"] } };
       "429": { content: { "application/json": components["schemas"]["ErrorResponse"] } };
       "500": { content: { "application/json": components["schemas"]["ErrorResponse"] } };
     };
@@ -2141,6 +2756,7 @@ export interface operations {
       "401": { content: { "application/json": components["schemas"]["ErrorResponse"] } };
       "403": { content: { "application/json": components["schemas"]["ErrorResponse"] } };
       "404": { content: { "application/json": components["schemas"]["ErrorResponse"] } };
+      "409": { content: { "application/json": components["schemas"]["ErrorResponse"] } };
       "429": { content: { "application/json": components["schemas"]["ErrorResponse"] } };
       "500": { content: { "application/json": components["schemas"]["ErrorResponse"] } };
     };
@@ -2721,6 +3337,7 @@ export interface operations {
         after?: string | undefined;
         before?: string | undefined;
         email?: string | undefined;
+        external_id?: string | undefined;
         status?: "enabled" | "disabled" | "blocked" | undefined;
         subscribed?: boolean | undefined;
         from_time?: string | undefined;
@@ -2825,6 +3442,97 @@ export interface operations {
       "401": { content: { "application/json": components["schemas"]["ErrorResponse"] } };
       "403": { content: { "application/json": components["schemas"]["ErrorResponse"] } };
       "404": { content: { "application/json": components["schemas"]["ErrorResponse"] } };
+      "429": { content: { "application/json": components["schemas"]["ErrorResponse"] } };
+      "500": { content: { "application/json": components["schemas"]["ErrorResponse"] } };
+    };
+  };
+  getContactFields: {
+    parameters: {
+      path: {
+        account_id: string;
+      };
+    };
+    responses: {
+      "200": { content: { "application/json": components["schemas"]["ContactFieldsResponse"] } };
+      "400": { content: { "application/json": components["schemas"]["ErrorResponse"] } };
+      "401": { content: { "application/json": components["schemas"]["ErrorResponse"] } };
+      "403": { content: { "application/json": components["schemas"]["ErrorResponse"] } };
+      "429": { content: { "application/json": components["schemas"]["ErrorResponse"] } };
+      "500": { content: { "application/json": components["schemas"]["ErrorResponse"] } };
+    };
+  };
+  createContactField: {
+    parameters: {
+      path: {
+        account_id: string;
+      };
+    };
+    requestBody: {
+      content: { "application/json": components["schemas"]["CreateContactFieldRequest"] };
+    };
+    responses: {
+      "201": { content: { "application/json": components["schemas"]["ContactField"] } };
+      "400": { content: { "application/json": components["schemas"]["ErrorResponse"] } };
+      "401": { content: { "application/json": components["schemas"]["ErrorResponse"] } };
+      "403": { content: { "application/json": components["schemas"]["ErrorResponse"] } };
+      "409": { content: { "application/json": components["schemas"]["ErrorResponse"] } };
+      "422": { content: { "application/json": components["schemas"]["ErrorResponse"] } };
+      "429": { content: { "application/json": components["schemas"]["ErrorResponse"] } };
+      "500": { content: { "application/json": components["schemas"]["ErrorResponse"] } };
+    };
+  };
+  getContactField: {
+    parameters: {
+      path: {
+        account_id: string;
+        key: string;
+      };
+    };
+    responses: {
+      "200": { content: { "application/json": components["schemas"]["ContactField"] } };
+      "400": { content: { "application/json": components["schemas"]["ErrorResponse"] } };
+      "401": { content: { "application/json": components["schemas"]["ErrorResponse"] } };
+      "403": { content: { "application/json": components["schemas"]["ErrorResponse"] } };
+      "404": { content: { "application/json": components["schemas"]["ErrorResponse"] } };
+      "429": { content: { "application/json": components["schemas"]["ErrorResponse"] } };
+      "500": { content: { "application/json": components["schemas"]["ErrorResponse"] } };
+    };
+  };
+  updateContactField: {
+    parameters: {
+      path: {
+        account_id: string;
+        key: string;
+      };
+    };
+    requestBody: {
+      content: { "application/json": components["schemas"]["UpdateContactFieldRequest"] };
+    };
+    responses: {
+      "200": { content: { "application/json": components["schemas"]["ContactField"] } };
+      "400": { content: { "application/json": components["schemas"]["ErrorResponse"] } };
+      "401": { content: { "application/json": components["schemas"]["ErrorResponse"] } };
+      "403": { content: { "application/json": components["schemas"]["ErrorResponse"] } };
+      "404": { content: { "application/json": components["schemas"]["ErrorResponse"] } };
+      "409": { content: { "application/json": components["schemas"]["ErrorResponse"] } };
+      "429": { content: { "application/json": components["schemas"]["ErrorResponse"] } };
+      "500": { content: { "application/json": components["schemas"]["ErrorResponse"] } };
+    };
+  };
+  deleteContactField: {
+    parameters: {
+      path: {
+        account_id: string;
+        key: string;
+      };
+    };
+    responses: {
+      "200": { content: { "application/json": components["schemas"]["SuccessResponse"] } };
+      "400": { content: { "application/json": components["schemas"]["ErrorResponse"] } };
+      "401": { content: { "application/json": components["schemas"]["ErrorResponse"] } };
+      "403": { content: { "application/json": components["schemas"]["ErrorResponse"] } };
+      "404": { content: { "application/json": components["schemas"]["ErrorResponse"] } };
+      "409": { content: { "application/json": components["schemas"]["ErrorResponse"] } };
       "429": { content: { "application/json": components["schemas"]["ErrorResponse"] } };
       "500": { content: { "application/json": components["schemas"]["ErrorResponse"] } };
     };
@@ -3205,6 +3913,576 @@ export interface operations {
     responses: {
       "200": {
         content: { "application/json": components["schemas"]["PaginatedSegmentsResponse"] };
+      };
+      "400": { content: { "application/json": components["schemas"]["ErrorResponse"] } };
+      "401": { content: { "application/json": components["schemas"]["ErrorResponse"] } };
+      "403": { content: { "application/json": components["schemas"]["ErrorResponse"] } };
+      "404": { content: { "application/json": components["schemas"]["ErrorResponse"] } };
+      "429": { content: { "application/json": components["schemas"]["ErrorResponse"] } };
+      "500": { content: { "application/json": components["schemas"]["ErrorResponse"] } };
+    };
+  };
+  getEvents: {
+    parameters: {
+      path: {
+        account_id: string;
+      };
+      query: {
+        contact_id?: string | undefined;
+        email?: string | undefined;
+        external_id?: string | undefined;
+        event?: string | undefined;
+        from_time?: string | undefined;
+        to_time?: string | undefined;
+        limit?: number | undefined;
+        after?: string | undefined;
+        before?: string | undefined;
+      };
+    };
+    responses: {
+      "200": { content: { "application/json": components["schemas"]["PaginatedEventsResponse"] } };
+      "400": { content: { "application/json": components["schemas"]["ErrorResponse"] } };
+      "401": { content: { "application/json": components["schemas"]["ErrorResponse"] } };
+      "403": { content: { "application/json": components["schemas"]["ErrorResponse"] } };
+      "404": { content: { "application/json": components["schemas"]["ErrorResponse"] } };
+      "429": { content: { "application/json": components["schemas"]["ErrorResponse"] } };
+      "500": { content: { "application/json": components["schemas"]["ErrorResponse"] } };
+      "503": { content: { "application/json": components["schemas"]["ErrorResponse"] } };
+    };
+  };
+  sendEvent: {
+    parameters: {
+      path: {
+        account_id: string;
+      };
+    };
+    requestBody: { content: { "application/json": components["schemas"]["SendEventRequest"] } };
+    responses: {
+      "202": { content: { "application/json": components["schemas"]["EventReceipt"] } };
+      "400": { content: { "application/json": components["schemas"]["ErrorResponse"] } };
+      "401": { content: { "application/json": components["schemas"]["ErrorResponse"] } };
+      "403": { content: { "application/json": components["schemas"]["ErrorResponse"] } };
+      "409": { content: { "application/json": components["schemas"]["ErrorResponse"] } };
+      "413": { content: { "application/json": components["schemas"]["ErrorResponse"] } };
+      "422": { content: { "application/json": components["schemas"]["ErrorResponse"] } };
+      "429": { content: { "application/json": components["schemas"]["ErrorResponse"] } };
+      "500": { content: { "application/json": components["schemas"]["ErrorResponse"] } };
+    };
+  };
+  sendEventBatch: {
+    parameters: {
+      path: {
+        account_id: string;
+      };
+    };
+    requestBody: {
+      content: { "application/json": components["schemas"]["SendEventBatchRequest"] };
+    };
+    responses: {
+      "202": { content: { "application/json": components["schemas"]["SendEventBatchResponse"] } };
+      "400": { content: { "application/json": components["schemas"]["ErrorResponse"] } };
+      "401": { content: { "application/json": components["schemas"]["ErrorResponse"] } };
+      "403": { content: { "application/json": components["schemas"]["ErrorResponse"] } };
+      "409": { content: { "application/json": components["schemas"]["ErrorResponse"] } };
+      "413": { content: { "application/json": components["schemas"]["ErrorResponse"] } };
+      "422": { content: { "application/json": components["schemas"]["ErrorResponse"] } };
+      "429": { content: { "application/json": components["schemas"]["ErrorResponse"] } };
+      "500": { content: { "application/json": components["schemas"]["ErrorResponse"] } };
+    };
+  };
+  getEventNames: {
+    parameters: {
+      path: {
+        account_id: string;
+      };
+    };
+    responses: {
+      "200": { content: { "application/json": components["schemas"]["EventNamesResponse"] } };
+      "400": { content: { "application/json": components["schemas"]["ErrorResponse"] } };
+      "401": { content: { "application/json": components["schemas"]["ErrorResponse"] } };
+      "403": { content: { "application/json": components["schemas"]["ErrorResponse"] } };
+      "429": { content: { "application/json": components["schemas"]["ErrorResponse"] } };
+      "500": { content: { "application/json": components["schemas"]["ErrorResponse"] } };
+    };
+  };
+  getEventName: {
+    parameters: {
+      path: {
+        account_id: string;
+        name: string;
+      };
+    };
+    responses: {
+      "200": { content: { "application/json": components["schemas"]["EventName"] } };
+      "400": { content: { "application/json": components["schemas"]["ErrorResponse"] } };
+      "401": { content: { "application/json": components["schemas"]["ErrorResponse"] } };
+      "403": { content: { "application/json": components["schemas"]["ErrorResponse"] } };
+      "404": { content: { "application/json": components["schemas"]["ErrorResponse"] } };
+      "429": { content: { "application/json": components["schemas"]["ErrorResponse"] } };
+      "500": { content: { "application/json": components["schemas"]["ErrorResponse"] } };
+    };
+  };
+  saveEventName: {
+    parameters: {
+      path: {
+        account_id: string;
+        name: string;
+      };
+    };
+    requestBody: { content: { "application/json": components["schemas"]["SaveEventNameRequest"] } };
+    responses: {
+      "200": { content: { "application/json": components["schemas"]["EventName"] } };
+      "400": { content: { "application/json": components["schemas"]["ErrorResponse"] } };
+      "401": { content: { "application/json": components["schemas"]["ErrorResponse"] } };
+      "403": { content: { "application/json": components["schemas"]["ErrorResponse"] } };
+      "413": { content: { "application/json": components["schemas"]["ErrorResponse"] } };
+      "429": { content: { "application/json": components["schemas"]["ErrorResponse"] } };
+      "500": { content: { "application/json": components["schemas"]["ErrorResponse"] } };
+    };
+  };
+  deleteEventName: {
+    parameters: {
+      path: {
+        account_id: string;
+        name: string;
+      };
+    };
+    responses: {
+      "200": { content: { "application/json": components["schemas"]["SuccessResponse"] } };
+      "400": { content: { "application/json": components["schemas"]["ErrorResponse"] } };
+      "401": { content: { "application/json": components["schemas"]["ErrorResponse"] } };
+      "403": { content: { "application/json": components["schemas"]["ErrorResponse"] } };
+      "404": { content: { "application/json": components["schemas"]["ErrorResponse"] } };
+      "409": { content: { "application/json": components["schemas"]["ErrorResponse"] } };
+      "429": { content: { "application/json": components["schemas"]["ErrorResponse"] } };
+      "500": { content: { "application/json": components["schemas"]["ErrorResponse"] } };
+    };
+  };
+  getAutomations: {
+    parameters: {
+      path: {
+        account_id: string;
+      };
+      query: {
+        limit?: number | undefined;
+        after?: string | undefined;
+        before?: string | undefined;
+      };
+    };
+    responses: {
+      "200": {
+        content: { "application/json": components["schemas"]["PaginatedAutomationsResponse"] };
+      };
+      "400": { content: { "application/json": components["schemas"]["ErrorResponse"] } };
+      "401": { content: { "application/json": components["schemas"]["ErrorResponse"] } };
+      "403": { content: { "application/json": components["schemas"]["ErrorResponse"] } };
+      "429": { content: { "application/json": components["schemas"]["ErrorResponse"] } };
+      "500": { content: { "application/json": components["schemas"]["ErrorResponse"] } };
+    };
+  };
+  createAutomation: {
+    parameters: {
+      path: {
+        account_id: string;
+      };
+    };
+    requestBody: {
+      content: { "application/json": components["schemas"]["CreateAutomationRequest"] };
+    };
+    responses: {
+      "201": { content: { "application/json": components["schemas"]["Automation"] } };
+      "400": { content: { "application/json": components["schemas"]["ErrorResponse"] } };
+      "401": { content: { "application/json": components["schemas"]["ErrorResponse"] } };
+      "403": { content: { "application/json": components["schemas"]["ErrorResponse"] } };
+      "409": { content: { "application/json": components["schemas"]["ErrorResponse"] } };
+      "422": { content: { "application/json": components["schemas"]["ErrorResponse"] } };
+      "429": { content: { "application/json": components["schemas"]["ErrorResponse"] } };
+      "500": { content: { "application/json": components["schemas"]["ErrorResponse"] } };
+    };
+  };
+  previewAutomation: {
+    parameters: {
+      path: {
+        account_id: string;
+      };
+    };
+    requestBody: {
+      content: { "application/json": components["schemas"]["PreviewAutomationRequest"] };
+    };
+    responses: {
+      "200": { content: { "application/json": components["schemas"]["AutomationPreview"] } };
+      "400": { content: { "application/json": components["schemas"]["ErrorResponse"] } };
+      "401": { content: { "application/json": components["schemas"]["ErrorResponse"] } };
+      "403": { content: { "application/json": components["schemas"]["ErrorResponse"] } };
+      "429": { content: { "application/json": components["schemas"]["ErrorResponse"] } };
+      "500": { content: { "application/json": components["schemas"]["ErrorResponse"] } };
+    };
+  };
+  simulateAutomation: {
+    parameters: {
+      path: {
+        account_id: string;
+      };
+    };
+    requestBody: {
+      content: { "application/json": components["schemas"]["SimulateAutomationRequest"] };
+    };
+    responses: {
+      "200": { content: { "application/json": components["schemas"]["AutomationSimulation"] } };
+      "400": { content: { "application/json": components["schemas"]["ErrorResponse"] } };
+      "401": { content: { "application/json": components["schemas"]["ErrorResponse"] } };
+      "403": { content: { "application/json": components["schemas"]["ErrorResponse"] } };
+      "404": { content: { "application/json": components["schemas"]["ErrorResponse"] } };
+      "429": { content: { "application/json": components["schemas"]["ErrorResponse"] } };
+      "500": { content: { "application/json": components["schemas"]["ErrorResponse"] } };
+      "503": { content: { "application/json": components["schemas"]["ErrorResponse"] } };
+    };
+  };
+  getAutomation: {
+    parameters: {
+      path: {
+        account_id: string;
+        automation_id: string;
+      };
+    };
+    responses: {
+      "200": { content: { "application/json": components["schemas"]["Automation"] } };
+      "400": { content: { "application/json": components["schemas"]["ErrorResponse"] } };
+      "401": { content: { "application/json": components["schemas"]["ErrorResponse"] } };
+      "403": { content: { "application/json": components["schemas"]["ErrorResponse"] } };
+      "404": { content: { "application/json": components["schemas"]["ErrorResponse"] } };
+      "429": { content: { "application/json": components["schemas"]["ErrorResponse"] } };
+      "500": { content: { "application/json": components["schemas"]["ErrorResponse"] } };
+    };
+  };
+  updateAutomation: {
+    parameters: {
+      path: {
+        account_id: string;
+        automation_id: string;
+      };
+      header: {
+        "If-Match"?: string | undefined;
+      };
+    };
+    requestBody: {
+      content: { "application/json": components["schemas"]["UpdateAutomationRequest"] };
+    };
+    responses: {
+      "200": { content: { "application/json": components["schemas"]["Automation"] } };
+      "400": { content: { "application/json": components["schemas"]["ErrorResponse"] } };
+      "401": { content: { "application/json": components["schemas"]["ErrorResponse"] } };
+      "403": { content: { "application/json": components["schemas"]["ErrorResponse"] } };
+      "404": { content: { "application/json": components["schemas"]["ErrorResponse"] } };
+      "409": { content: { "application/json": components["schemas"]["ErrorResponse"] } };
+      "412": { content: { "application/json": components["schemas"]["ErrorResponse"] } };
+      "429": { content: { "application/json": components["schemas"]["ErrorResponse"] } };
+      "500": { content: { "application/json": components["schemas"]["ErrorResponse"] } };
+    };
+  };
+  deleteAutomation: {
+    parameters: {
+      path: {
+        account_id: string;
+        automation_id: string;
+      };
+    };
+    responses: {
+      "200": { content: { "application/json": components["schemas"]["SuccessResponse"] } };
+      "400": { content: { "application/json": components["schemas"]["ErrorResponse"] } };
+      "401": { content: { "application/json": components["schemas"]["ErrorResponse"] } };
+      "403": { content: { "application/json": components["schemas"]["ErrorResponse"] } };
+      "404": { content: { "application/json": components["schemas"]["ErrorResponse"] } };
+      "409": { content: { "application/json": components["schemas"]["ErrorResponse"] } };
+      "429": { content: { "application/json": components["schemas"]["ErrorResponse"] } };
+      "500": { content: { "application/json": components["schemas"]["ErrorResponse"] } };
+    };
+  };
+  publishAutomation: {
+    parameters: {
+      path: {
+        account_id: string;
+        automation_id: string;
+      };
+      header: {
+        "If-Match"?: string | undefined;
+      };
+    };
+    responses: {
+      "200": { content: { "application/json": components["schemas"]["Automation"] } };
+      "202": { content: { "application/json": components["schemas"]["Automation"] } };
+      "400": { content: { "application/json": components["schemas"]["ErrorResponse"] } };
+      "401": { content: { "application/json": components["schemas"]["ErrorResponse"] } };
+      "403": { content: { "application/json": components["schemas"]["ErrorResponse"] } };
+      "404": { content: { "application/json": components["schemas"]["ErrorResponse"] } };
+      "409": { content: { "application/json": components["schemas"]["ErrorResponse"] } };
+      "412": { content: { "application/json": components["schemas"]["ErrorResponse"] } };
+      "429": { content: { "application/json": components["schemas"]["ErrorResponse"] } };
+      "500": { content: { "application/json": components["schemas"]["ErrorResponse"] } };
+    };
+  };
+  pauseAutomation: {
+    parameters: {
+      path: {
+        account_id: string;
+        automation_id: string;
+      };
+    };
+    responses: {
+      "200": { content: { "application/json": components["schemas"]["Automation"] } };
+      "400": { content: { "application/json": components["schemas"]["ErrorResponse"] } };
+      "401": { content: { "application/json": components["schemas"]["ErrorResponse"] } };
+      "403": { content: { "application/json": components["schemas"]["ErrorResponse"] } };
+      "404": { content: { "application/json": components["schemas"]["ErrorResponse"] } };
+      "409": { content: { "application/json": components["schemas"]["ErrorResponse"] } };
+      "429": { content: { "application/json": components["schemas"]["ErrorResponse"] } };
+      "500": { content: { "application/json": components["schemas"]["ErrorResponse"] } };
+    };
+  };
+  resumeAutomation: {
+    parameters: {
+      path: {
+        account_id: string;
+        automation_id: string;
+      };
+    };
+    responses: {
+      "200": { content: { "application/json": components["schemas"]["Automation"] } };
+      "400": { content: { "application/json": components["schemas"]["ErrorResponse"] } };
+      "401": { content: { "application/json": components["schemas"]["ErrorResponse"] } };
+      "403": { content: { "application/json": components["schemas"]["ErrorResponse"] } };
+      "404": { content: { "application/json": components["schemas"]["ErrorResponse"] } };
+      "409": { content: { "application/json": components["schemas"]["ErrorResponse"] } };
+      "429": { content: { "application/json": components["schemas"]["ErrorResponse"] } };
+      "500": { content: { "application/json": components["schemas"]["ErrorResponse"] } };
+    };
+  };
+  stopAutomation: {
+    parameters: {
+      path: {
+        account_id: string;
+        automation_id: string;
+      };
+    };
+    responses: {
+      "200": { content: { "application/json": components["schemas"]["Automation"] } };
+      "400": { content: { "application/json": components["schemas"]["ErrorResponse"] } };
+      "401": { content: { "application/json": components["schemas"]["ErrorResponse"] } };
+      "403": { content: { "application/json": components["schemas"]["ErrorResponse"] } };
+      "404": { content: { "application/json": components["schemas"]["ErrorResponse"] } };
+      "409": { content: { "application/json": components["schemas"]["ErrorResponse"] } };
+      "429": { content: { "application/json": components["schemas"]["ErrorResponse"] } };
+      "500": { content: { "application/json": components["schemas"]["ErrorResponse"] } };
+    };
+  };
+  cancelAutomationRuns: {
+    parameters: {
+      path: {
+        account_id: string;
+        automation_id: string;
+      };
+    };
+    responses: {
+      "202": { content: { "application/json": components["schemas"]["SuccessResponse"] } };
+      "400": { content: { "application/json": components["schemas"]["ErrorResponse"] } };
+      "401": { content: { "application/json": components["schemas"]["ErrorResponse"] } };
+      "403": { content: { "application/json": components["schemas"]["ErrorResponse"] } };
+      "404": { content: { "application/json": components["schemas"]["ErrorResponse"] } };
+      "409": { content: { "application/json": components["schemas"]["ErrorResponse"] } };
+      "429": { content: { "application/json": components["schemas"]["ErrorResponse"] } };
+      "500": { content: { "application/json": components["schemas"]["ErrorResponse"] } };
+    };
+  };
+  getAutomationVersions: {
+    parameters: {
+      path: {
+        account_id: string;
+        automation_id: string;
+      };
+      query: {
+        limit?: number | undefined;
+        after?: string | undefined;
+        before?: string | undefined;
+      };
+    };
+    responses: {
+      "200": {
+        content: {
+          "application/json": components["schemas"]["PaginatedAutomationVersionsResponse"];
+        };
+      };
+      "400": { content: { "application/json": components["schemas"]["ErrorResponse"] } };
+      "401": { content: { "application/json": components["schemas"]["ErrorResponse"] } };
+      "403": { content: { "application/json": components["schemas"]["ErrorResponse"] } };
+      "404": { content: { "application/json": components["schemas"]["ErrorResponse"] } };
+      "429": { content: { "application/json": components["schemas"]["ErrorResponse"] } };
+      "500": { content: { "application/json": components["schemas"]["ErrorResponse"] } };
+    };
+  };
+  getAutomationStatistics: {
+    parameters: {
+      path: {
+        account_id: string;
+        automation_id: string;
+      };
+      query: {
+        from_time?: string | undefined;
+        to_time?: string | undefined;
+      };
+    };
+    responses: {
+      "200": { content: { "application/json": components["schemas"]["AutomationStatistics"] } };
+      "400": { content: { "application/json": components["schemas"]["ErrorResponse"] } };
+      "401": { content: { "application/json": components["schemas"]["ErrorResponse"] } };
+      "403": { content: { "application/json": components["schemas"]["ErrorResponse"] } };
+      "404": { content: { "application/json": components["schemas"]["ErrorResponse"] } };
+      "429": { content: { "application/json": components["schemas"]["ErrorResponse"] } };
+      "500": { content: { "application/json": components["schemas"]["ErrorResponse"] } };
+    };
+  };
+  testAutomation: {
+    parameters: {
+      path: {
+        account_id: string;
+        automation_id: string;
+      };
+    };
+    requestBody: {
+      content: { "application/json": components["schemas"]["TestAutomationRequest"] };
+    };
+    responses: {
+      "201": { content: { "application/json": components["schemas"]["AutomationRun"] } };
+      "400": { content: { "application/json": components["schemas"]["ErrorResponse"] } };
+      "401": { content: { "application/json": components["schemas"]["ErrorResponse"] } };
+      "403": { content: { "application/json": components["schemas"]["ErrorResponse"] } };
+      "404": { content: { "application/json": components["schemas"]["ErrorResponse"] } };
+      "409": { content: { "application/json": components["schemas"]["ErrorResponse"] } };
+      "422": { content: { "application/json": components["schemas"]["ErrorResponse"] } };
+      "429": { content: { "application/json": components["schemas"]["ErrorResponse"] } };
+      "500": { content: { "application/json": components["schemas"]["ErrorResponse"] } };
+    };
+  };
+  getAutomationRuns: {
+    parameters: {
+      path: {
+        account_id: string;
+        automation_id: string;
+      };
+      query: {
+        status?: "active" | "paused" | "completed" | "exited" | "failed" | "cancelled" | undefined;
+        limit?: number | undefined;
+        after?: string | undefined;
+        before?: string | undefined;
+      };
+    };
+    responses: {
+      "200": {
+        content: { "application/json": components["schemas"]["PaginatedAutomationRunsResponse"] };
+      };
+      "400": { content: { "application/json": components["schemas"]["ErrorResponse"] } };
+      "401": { content: { "application/json": components["schemas"]["ErrorResponse"] } };
+      "403": { content: { "application/json": components["schemas"]["ErrorResponse"] } };
+      "404": { content: { "application/json": components["schemas"]["ErrorResponse"] } };
+      "429": { content: { "application/json": components["schemas"]["ErrorResponse"] } };
+      "500": { content: { "application/json": components["schemas"]["ErrorResponse"] } };
+    };
+  };
+  getAutomationRun: {
+    parameters: {
+      path: {
+        account_id: string;
+        automation_id: string;
+        run_id: string;
+      };
+    };
+    responses: {
+      "200": { content: { "application/json": components["schemas"]["AutomationRunDetail"] } };
+      "400": { content: { "application/json": components["schemas"]["ErrorResponse"] } };
+      "401": { content: { "application/json": components["schemas"]["ErrorResponse"] } };
+      "403": { content: { "application/json": components["schemas"]["ErrorResponse"] } };
+      "404": { content: { "application/json": components["schemas"]["ErrorResponse"] } };
+      "429": { content: { "application/json": components["schemas"]["ErrorResponse"] } };
+      "500": { content: { "application/json": components["schemas"]["ErrorResponse"] } };
+    };
+  };
+  cancelAutomationRun: {
+    parameters: {
+      path: {
+        account_id: string;
+        automation_id: string;
+        run_id: string;
+      };
+    };
+    responses: {
+      "200": { content: { "application/json": components["schemas"]["SuccessResponse"] } };
+      "400": { content: { "application/json": components["schemas"]["ErrorResponse"] } };
+      "401": { content: { "application/json": components["schemas"]["ErrorResponse"] } };
+      "403": { content: { "application/json": components["schemas"]["ErrorResponse"] } };
+      "404": { content: { "application/json": components["schemas"]["ErrorResponse"] } };
+      "409": { content: { "application/json": components["schemas"]["ErrorResponse"] } };
+      "429": { content: { "application/json": components["schemas"]["ErrorResponse"] } };
+      "500": { content: { "application/json": components["schemas"]["ErrorResponse"] } };
+    };
+  };
+  skipAutomationRunWait: {
+    parameters: {
+      path: {
+        account_id: string;
+        automation_id: string;
+        run_id: string;
+      };
+    };
+    requestBody: {
+      content: { "application/json": components["schemas"]["AutomationRunSkipWaitRequest"] };
+    };
+    responses: {
+      "200": { content: { "application/json": components["schemas"]["SuccessResponse"] } };
+      "400": { content: { "application/json": components["schemas"]["ErrorResponse"] } };
+      "401": { content: { "application/json": components["schemas"]["ErrorResponse"] } };
+      "403": { content: { "application/json": components["schemas"]["ErrorResponse"] } };
+      "404": { content: { "application/json": components["schemas"]["ErrorResponse"] } };
+      "409": { content: { "application/json": components["schemas"]["ErrorResponse"] } };
+      "429": { content: { "application/json": components["schemas"]["ErrorResponse"] } };
+      "500": { content: { "application/json": components["schemas"]["ErrorResponse"] } };
+    };
+  };
+  sendAutomationRunEvent: {
+    parameters: {
+      path: {
+        account_id: string;
+        automation_id: string;
+        run_id: string;
+      };
+    };
+    requestBody: {
+      content: { "application/json": components["schemas"]["AutomationRunEventRequest"] };
+    };
+    responses: {
+      "200": { content: { "application/json": components["schemas"]["SuccessResponse"] } };
+      "400": { content: { "application/json": components["schemas"]["ErrorResponse"] } };
+      "401": { content: { "application/json": components["schemas"]["ErrorResponse"] } };
+      "403": { content: { "application/json": components["schemas"]["ErrorResponse"] } };
+      "404": { content: { "application/json": components["schemas"]["ErrorResponse"] } };
+      "409": { content: { "application/json": components["schemas"]["ErrorResponse"] } };
+      "429": { content: { "application/json": components["schemas"]["ErrorResponse"] } };
+      "500": { content: { "application/json": components["schemas"]["ErrorResponse"] } };
+    };
+  };
+  getContactAutomationRuns: {
+    parameters: {
+      path: {
+        account_id: string;
+        id_or_email: string;
+      };
+      query: {
+        limit?: number | undefined;
+        after?: string | undefined;
+        before?: string | undefined;
+      };
+    };
+    responses: {
+      "200": {
+        content: { "application/json": components["schemas"]["PaginatedAutomationRunsResponse"] };
       };
       "400": { content: { "application/json": components["schemas"]["ErrorResponse"] } };
       "401": { content: { "application/json": components["schemas"]["ErrorResponse"] } };
