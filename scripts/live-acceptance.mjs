@@ -105,6 +105,100 @@ const segmentBusyRetries = 5;
 const segmentBusyRetryDelayMs = 10_000;
 // An account holds at most 100 segments, so one page of 100 lists them all.
 const segmentPageLimit = 100;
+// The contact field scenarios create, read, list, relabel and delete one
+// disposable field, in this order.
+const contactFieldOperationIds = Object.freeze([
+  "createContactField",
+  "getContactField",
+  "getContactFields",
+  "updateContactField",
+  "deleteContactField",
+]);
+const contactFieldMethods = Object.freeze({
+  getContactFields: "list",
+  createContactField: "create",
+  getContactField: "get",
+  updateContactField: "update",
+  deleteContactField: "delete",
+});
+const contactFieldTypes = Object.freeze(["string", "number", "boolean", "date", "timestamp"]);
+// The event scenarios send events of one disposable contact under one fixed
+// name, and save, read and delete one run-unique name, in this order.
+const eventOperationIds = Object.freeze([
+  "sendEvent",
+  "sendEventBatch",
+  "getEvents",
+  "getEventNames",
+  "saveEventName",
+  "getEventName",
+  "deleteEventName",
+]);
+const eventIteratorOperationIds = Object.freeze(["getEvents"]);
+const eventNameMethods = Object.freeze({
+  getEventNames: "list",
+  getEventName: "get",
+  saveEventName: "save",
+  deleteEventName: "delete",
+});
+// A new event can take a few seconds to show in the event list, so the list is
+// read again until it holds the sent events, this many times, this far apart.
+const eventReads = 12;
+const eventReadDelayMs = 5_000;
+// The automation scenarios act on one disposable contact and one disposable
+// transactional automation without an email step, in this order.
+const automationOperationIds = Object.freeze([
+  "createAutomation",
+  "getAutomation",
+  "getAutomations",
+  "updateAutomation",
+  "getAutomationVersions",
+  "previewAutomation",
+  "simulateAutomation",
+  "publishAutomation",
+  "pauseAutomation",
+  "resumeAutomation",
+  "testAutomation",
+  "getAutomationRuns",
+  "getContactAutomationRuns",
+  "getAutomationRun",
+  "skipAutomationRunWait",
+  "sendAutomationRunEvent",
+  "cancelAutomationRun",
+  "cancelAutomationRuns",
+  "getAutomationStatistics",
+  "stopAutomation",
+  "deleteAutomation",
+]);
+const automationIteratorOperationIds = Object.freeze([
+  "getAutomations",
+  "getAutomationVersions",
+  "getAutomationRuns",
+  "getContactAutomationRuns",
+]);
+const automationTypes = Object.freeze(["marketing", "transactional"]);
+const automationStates = Object.freeze(["draft", "active", "paused", "stopped"]);
+const automationVersionStatuses = Object.freeze(["draft", "validating", "published", "retired"]);
+const automationRunStatuses = Object.freeze([
+  "active",
+  "paused",
+  "completed",
+  "exited",
+  "failed",
+  "cancelled",
+]);
+const automationSimulationStatuses = Object.freeze(["active", "completed", "exited", "failed"]);
+const automationStepIds = Object.freeze(["wait", "await", "hold", "done"]);
+// The automation runner moves a test run shortly after its wait ends, so the
+// scenarios read the run again until it reaches its next step, this many
+// times, this far apart.
+const automationRunReads = 12;
+const automationRunReadDelayMs = 5_000;
+// An automation that is being changed answers a write with 409 and changes
+// nothing. The scenarios try such a write again this many times, this far apart.
+const automationBusyRetries = 5;
+const automationBusyRetryDelayMs = 10_000;
+// An account holds at most 100 automations, so one page of 100 lists them all.
+const automationPageLimit = 100;
 const templateReadOperationIds = Object.freeze(["listTemplates", "getTemplate"]);
 // The template send is a messages method, but it needs the template the read
 // scenarios create and check, so the template scenarios own it and run it after them.
@@ -3229,6 +3323,1365 @@ export function createSegmentScenarioRegistry({
 /** Execute segment scenarios in lifecycle order and always drain cleanup. */
 export function runSegmentLiveScenarios(registry) {
   return runLiveScenarios(registry, segmentOperationIds, segmentIteratorOperationIds, "Segment");
+}
+
+/**
+ * Check the packaged mappings of a facade without an iterator. `methods` maps
+ * each operationId of the facade to its method name; a missing or orphaned
+ * operation, another method name, or an iterator on the facade throws.
+ */
+function requireIteratorFreeMappings(profile, methods, facade, resourceLabel) {
+  const operationIds = Object.keys(methods);
+  const actual = profile.operations.filter((mapping) => mapping.facade === facade);
+  const actualIds = new Set(actual.map(({ operationId }) => operationId));
+  const missing = operationIds.filter((operationId) => !actualIds.has(operationId));
+  const orphaned = actual
+    .map(({ operationId }) => operationId)
+    .filter((operationId) => !Object.hasOwn(methods, operationId));
+  const renamed = actual
+    .filter(
+      ({ operationId, method }) =>
+        Object.hasOwn(methods, operationId) && methods[operationId] !== method,
+    )
+    .map(({ operationId }) => operationId);
+  const iterators = profile.iterators.filter((mapping) => mapping.facade === facade);
+  if (
+    actual.length !== operationIds.length ||
+    missing.length > 0 ||
+    orphaned.length > 0 ||
+    renamed.length > 0 ||
+    iterators.length > 0
+  ) {
+    throw new TypeError(
+      `Packaged ${resourceLabel} operation mismatch: missing ${JSON.stringify(missing)}, orphaned ${JSON.stringify(orphaned)}, renamed ${JSON.stringify(renamed)}, iterators ${iterators.length}.`,
+    );
+  }
+  return Object.freeze({
+    operations: new Map(actual.map((mapping) => [mapping.operationId, mapping])),
+  });
+}
+
+function requireUnpagedList(value, label, validateEntry) {
+  const page = requireObject(value, label);
+  if (page.object !== "list" || !Array.isArray(page.data)) {
+    throw new TypeError(`${label} must be a list with a data array.`);
+  }
+  page.data.forEach((entry, index) => validateEntry(entry, `${label} item ${index}`));
+  return page;
+}
+
+function requireExpectedFields(value, expected, label) {
+  for (const [field, expectedValue] of Object.entries(expected)) {
+    if (expectedValue !== undefined && value[field] !== expectedValue) {
+      throw new TypeError(`${label} ${field} must be ${JSON.stringify(expectedValue)}.`);
+    }
+  }
+}
+
+function requireSuccessMessage(value, label) {
+  return requireString(requireObject(value, label).message, `${label} message`);
+}
+
+function requireContactFieldResult(value, label, expected = {}) {
+  const field = requireObject(value, label);
+  if (field.object !== "contact_field") {
+    throw new TypeError(`${label} object must be contact_field.`);
+  }
+  requireString(field.key, `${label} key`);
+  requireString(field.label, `${label} label`);
+  if (!contactFieldTypes.includes(field.type)) {
+    throw new TypeError(`${label} type must be one of ${contactFieldTypes.join(", ")}.`);
+  }
+  requireExpectedFields(field, expected, label);
+  return field;
+}
+
+/**
+ * Build the contact field lifecycle over one disposable field: create, read,
+ * list, relabel and delete. The key is known before the create, so the
+ * cleanup deletes the field by its key even when the create answer is lost.
+ */
+export function createContactFieldScenarioRegistry({ profile, client, key, label, updatedLabel }) {
+  const mappings = requireIteratorFreeMappings(
+    profile,
+    contactFieldMethods,
+    "contactFields",
+    "contact field",
+  );
+  const mapped = (operationId) =>
+    requireMappedClientMethod(
+      client,
+      mappings.operations.get(operationId),
+      `Contact field ${operationId} scenario`,
+    );
+  const methods = Object.freeze({
+    list: mapped("getContactFields"),
+    create: mapped("createContactField"),
+    get: mapped("getContactField"),
+    update: mapped("updateContactField"),
+    delete: mapped("deleteContactField"),
+  });
+  const fieldKey = requireString(key, "Contact field live key");
+  const fieldLabel = requireString(label, "Contact field live label");
+  const renamedLabel = requireString(updatedLabel, "Contact field live updated label");
+  if (fieldLabel === renamedLabel) {
+    throw new TypeError("Contact field live updated label must differ from the created label.");
+  }
+  const type = "string";
+  const deleteFieldByKey = async () => {
+    try {
+      await methods.delete(fieldKey);
+    } catch (error) {
+      if (!isNotFoundError(error)) throw error;
+    }
+    await requireResourceAbsent(
+      methods.get,
+      fieldKey,
+      "Contact field cleanup verification",
+      "contact field",
+    );
+  };
+
+  const scenarios = new Map([
+    [
+      "createContactField",
+      {
+        operationId: "createContactField",
+        async run({ cleanup }) {
+          cleanup.register("delete and verify disposable contact field", deleteFieldByKey);
+          requireContactFieldResult(
+            await methods.create({ key: fieldKey, label: fieldLabel, type }),
+            "Contact field create scenario response",
+            { key: fieldKey, label: fieldLabel, type },
+          );
+          return Object.freeze({ evidence: Object.freeze({ cleanupRegistered: true, type }) });
+        },
+      },
+    ],
+    [
+      "getContactField",
+      {
+        operationId: "getContactField",
+        async run() {
+          requireContactFieldResult(
+            await methods.get(fieldKey),
+            "Contact field get scenario response",
+            { key: fieldKey, label: fieldLabel, type },
+          );
+          return Object.freeze({ evidence: Object.freeze({ matched: true }) });
+        },
+      },
+    ],
+    [
+      "getContactFields",
+      {
+        operationId: "getContactFields",
+        async run() {
+          const page = requireUnpagedList(
+            await methods.list(),
+            "Contact field list scenario response",
+            (entry, entryLabel) => requireContactFieldResult(entry, entryLabel),
+          );
+          if (!page.data.some((entry) => entry.key === fieldKey)) {
+            throw new TypeError("Contact field list scenario must list the disposable field.");
+          }
+          return Object.freeze({ evidence: Object.freeze({ listed: true }) });
+        },
+      },
+    ],
+    [
+      "updateContactField",
+      {
+        operationId: "updateContactField",
+        async run() {
+          requireContactFieldResult(
+            await methods.update(fieldKey, { label: renamedLabel }),
+            "Contact field update scenario response",
+            { key: fieldKey, label: renamedLabel, type },
+          );
+          return Object.freeze({ evidence: Object.freeze({ relabelled: true }) });
+        },
+      },
+    ],
+    [
+      "deleteContactField",
+      {
+        operationId: "deleteContactField",
+        async run() {
+          requireSuccessMessage(
+            await methods.delete(fieldKey),
+            "Contact field delete scenario response",
+          );
+          await requireResourceAbsent(
+            methods.get,
+            fieldKey,
+            "Contact field delete scenario verification",
+            "contact field",
+          );
+          return Object.freeze({
+            evidence: Object.freeze({ cleanupVerified: true, deleted: true }),
+          });
+        },
+      },
+    ],
+  ]);
+  return createScenarioRegistry(
+    profile,
+    profile.operations.map(({ operationId }) => scenarios.get(operationId) ?? { operationId }),
+  );
+}
+
+/** Execute contact field scenarios in lifecycle order and always drain cleanup. */
+export function runContactFieldLiveScenarios(registry) {
+  return runLiveScenarios(registry, contactFieldOperationIds, null, "Contact field");
+}
+
+function requireEventReceipt(value, label) {
+  const receipt = requireObject(value, label);
+  if (receipt.object !== "event_receipt") {
+    throw new TypeError(`${label} object must be event_receipt.`);
+  }
+  requireString(receipt.id, `${label} id`);
+  requireString(receipt.contact_id, `${label} contact_id`);
+  if (receipt.dispatched !== true) {
+    throw new TypeError(`${label} must report the event as dispatched.`);
+  }
+  return receipt;
+}
+
+function requireStoredEvent(value, label, expected) {
+  const event = requireObject(value, label);
+  if (event.object !== "event") throw new TypeError(`${label} object must be event.`);
+  requireString(event.id, `${label} id`);
+  for (const field of ["occurred_at", "received_at"]) {
+    requireString(event[field], `${label} ${field}`);
+  }
+  if (event.source !== "api") throw new TypeError(`${label} source must be api.`);
+  requireExpectedFields(event, expected, label);
+  return event;
+}
+
+function requireEventNameResult(value, label, expected = {}) {
+  const eventName = requireObject(value, label);
+  if (eventName.object !== "event_name") {
+    throw new TypeError(`${label} object must be event_name.`);
+  }
+  requireString(eventName.name, `${label} name`);
+  requireObject(eventName.fields, `${label} fields`);
+  if (!Object.hasOwn(eventName, "last_event_on")) {
+    throw new TypeError(`${label} must carry last_event_on.`);
+  }
+  requireNullableString(eventName.last_event_on, `${label} last_event_on`);
+  requireExpectedFields(eventName, expected, label);
+  return eventName;
+}
+
+/**
+ * Build the event lifecycle over one disposable contact. The sends use one
+ * fixed event name, because a name with events cannot be deleted until 180
+ * days after its last event; the save, read and delete use a run-unique name
+ * that never gets an event. So a run leaves the fixed name on the account, and
+ * every run reuses it. A new event can take a few seconds to show in the event
+ * list, so the list is read again after `sleep(ms)` until it holds all the
+ * sent events. Nothing sends mail.
+ */
+export function createEventScenarioRegistry({
+  profile,
+  client,
+  contactEmail,
+  eventName,
+  savedEventName,
+  pagination = { limit: 1 },
+  sleep = defaultSleep,
+}) {
+  const events = requireLifecycleMappings(
+    profile,
+    ["getEvents", "sendEvent", "sendEventBatch"],
+    "events",
+    "getEvents",
+    "event",
+  );
+  const names = requireIteratorFreeMappings(
+    profile,
+    eventNameMethods,
+    "events.names",
+    "event name",
+  );
+  const mapped = (mappings, operationId) =>
+    requireMappedClientMethod(
+      client,
+      mappings.operations.get(operationId),
+      `Event ${operationId} scenario`,
+    );
+  const methods = Object.freeze({
+    list: mapped(events, "getEvents"),
+    iterate: requireMappedClientMethod(client, events.iterator, "Event iterator scenario"),
+    send: mapped(events, "sendEvent"),
+    sendBatch: mapped(events, "sendEventBatch"),
+    listNames: mapped(names, "getEventNames"),
+    getName: mapped(names, "getEventName"),
+    saveName: mapped(names, "saveEventName"),
+    deleteName: mapped(names, "deleteEventName"),
+    getContact: requireMappedOperation(profile, client, "getContact", "Event contact fixture"),
+    deleteContact: requireMappedOperation(
+      profile,
+      client,
+      "deleteContact",
+      "Event contact fixture",
+    ),
+  });
+  const email = requireString(contactEmail, "Event live contact email");
+  const name = requireString(eventName, "Event live name");
+  const savedName = requireString(savedEventName, "Event live saved name");
+  if (name === savedName) {
+    throw new TypeError("Event live saved name must differ from the sent event name.");
+  }
+  const pageParams = requireLivePagination(pagination, "Event");
+  if (typeof sleep !== "function") throw new TypeError("Event live sleep must be a function.");
+  const savedFields = Object.freeze({ total: "number" });
+  const state = { contactId: null, eventIds: [] };
+  const requireContactId = () => {
+    if (state.contactId === null) {
+      throw new TypeError("Event scenarios require the contact of the first event.");
+    }
+    return state.contactId;
+  };
+  const deleteContactByEmail = async () => {
+    try {
+      await methods.deleteContact(email);
+    } catch (error) {
+      if (!isNotFoundError(error)) throw error;
+    }
+    await requireResourceAbsent(
+      methods.getContact,
+      email,
+      "Event contact fixture cleanup verification",
+      "contact",
+    );
+  };
+  const deleteSavedName = async () => {
+    try {
+      await methods.deleteName(savedName);
+    } catch (error) {
+      if (!isNotFoundError(error)) throw error;
+    }
+    await requireResourceAbsent(
+      methods.getName,
+      savedName,
+      "Event name cleanup verification",
+      "event name",
+    );
+  };
+
+  const scenarios = new Map([
+    [
+      "sendEvent",
+      {
+        operationId: "sendEvent",
+        async run({ cleanup }) {
+          // Registered first: the send makes the contact, and the contact's
+          // delete removes its events in the background.
+          cleanup.register("delete and verify event contact fixture", deleteContactByEmail);
+          const receipt = requireEventReceipt(
+            await methods.send({ event: name, email }),
+            "Event send scenario response",
+          );
+          state.contactId = receipt.contact_id;
+          state.eventIds.push(receipt.id);
+          return Object.freeze({
+            evidence: Object.freeze({ cleanupRegistered: true, dispatched: true }),
+          });
+        },
+      },
+    ],
+    [
+      "sendEventBatch",
+      {
+        operationId: "sendEventBatch",
+        async run() {
+          const result = requireObject(
+            await methods.sendBatch({
+              data: [
+                { event: name, contact_id: requireContactId() },
+                { event: name, email },
+              ],
+            }),
+            "Event batch scenario response",
+          );
+          if (
+            result.object !== "list" ||
+            result.stored !== 2 ||
+            result.failed !== 0 ||
+            !Array.isArray(result.data) ||
+            result.data.length !== 2
+          ) {
+            throw new TypeError("Event batch scenario must store both events and fail none.");
+          }
+          result.data.forEach((entry, position) => {
+            const outcome = requireObject(entry, `Event batch scenario result ${position}`);
+            if (outcome.position !== position || outcome.outcome !== "stored") {
+              throw new TypeError(
+                `Event batch scenario result ${position} must be stored at position ${position}.`,
+              );
+            }
+            state.eventIds.push(
+              requireString(outcome.id, `Event batch scenario result ${position} id`),
+            );
+          });
+          return Object.freeze({ evidence: Object.freeze({ failed: 0, stored: 2 }) });
+        },
+      },
+    ],
+    [
+      "getEvents",
+      {
+        operationId: "getEvents",
+        async run() {
+          const contactId = requireContactId();
+          const filter = Object.freeze({ email, event: name });
+          const validate = (entry, entryLabel) =>
+            requireStoredEvent(entry, entryLabel, { event: name, contact_id: contactId });
+          let reads = 0;
+          for (;;) {
+            reads += 1;
+            const page = requireSegmentPage(
+              await methods.list(filter),
+              `Event list read ${reads}`,
+              validate,
+            );
+            const listed = new Set(page.data.map((entry) => entry.id));
+            if (state.eventIds.every((id) => listed.has(id))) break;
+            if (reads >= eventReads) {
+              throw new TypeError(
+                `Event list scenario did not list the ${state.eventIds.length} sent events after ${eventReads} reads.`,
+              );
+            }
+            await sleep(eventReadDelayMs);
+          }
+          const result = await runListIteratorScenario(
+            methods.list,
+            methods.iterate,
+            Object.freeze({ ...filter, ...pageParams }),
+            "Event",
+            validate,
+          );
+          return Object.freeze({
+            evidence: Object.freeze({ ...result.evidence, listed: true, reads }),
+            iteratorEvidence: result.iteratorEvidence,
+          });
+        },
+      },
+    ],
+    [
+      "getEventNames",
+      {
+        operationId: "getEventNames",
+        async run() {
+          const page = requireUnpagedList(
+            await methods.listNames(),
+            "Event name list scenario response",
+            (entry, entryLabel) => requireEventNameResult(entry, entryLabel),
+          );
+          if (!page.data.some((entry) => entry.name === name)) {
+            throw new TypeError("Event name list scenario must list the sent event name.");
+          }
+          return Object.freeze({ evidence: Object.freeze({ listed: true }) });
+        },
+      },
+    ],
+    [
+      "saveEventName",
+      {
+        operationId: "saveEventName",
+        async run({ cleanup }) {
+          cleanup.register("delete and verify disposable event name", deleteSavedName);
+          const saved = requireEventNameResult(
+            await methods.saveName(savedName, { fields: savedFields }),
+            "Event name save scenario response",
+            { name: savedName, last_event_on: null },
+          );
+          if (saved.fields.total !== "number") {
+            throw new TypeError("Event name save scenario must return the saved field types.");
+          }
+          return Object.freeze({
+            evidence: Object.freeze({ cleanupRegistered: true, saved: true }),
+          });
+        },
+      },
+    ],
+    [
+      "getEventName",
+      {
+        operationId: "getEventName",
+        async run() {
+          const read = requireEventNameResult(
+            await methods.getName(savedName),
+            "Event name get scenario response",
+            { name: savedName, last_event_on: null },
+          );
+          if (read.fields.total !== "number") {
+            throw new TypeError("Event name get scenario must return the saved field types.");
+          }
+          return Object.freeze({ evidence: Object.freeze({ matched: true }) });
+        },
+      },
+    ],
+    [
+      "deleteEventName",
+      {
+        operationId: "deleteEventName",
+        async run() {
+          requireSuccessMessage(
+            await methods.deleteName(savedName),
+            "Event name delete scenario response",
+          );
+          await requireResourceAbsent(
+            methods.getName,
+            savedName,
+            "Event name delete scenario verification",
+            "event name",
+          );
+          return Object.freeze({
+            evidence: Object.freeze({ cleanupVerified: true, deleted: true }),
+          });
+        },
+      },
+    ],
+  ]);
+  return createScenarioRegistry(
+    profile,
+    profile.operations.map(({ operationId }) => scenarios.get(operationId) ?? { operationId }),
+  );
+}
+
+/** Execute event scenarios in lifecycle order and always drain cleanup. */
+export function runEventLiveScenarios(registry) {
+  return runLiveScenarios(registry, eventOperationIds, eventIteratorOperationIds, "Event");
+}
+
+/**
+ * The definition of the disposable automation: a delay, a wait for an event,
+ * a second delay and an exit. It has no email step, so a publish answers at
+ * once and nothing is delivered.
+ */
+function automationLiveDefinition(triggerEvent, waitEvent, holdDuration) {
+  return {
+    schema_version: 1,
+    triggers: [{ type: "event", event: triggerEvent }],
+    entry: { mode: "every_time" },
+    start: "wait",
+    steps: [
+      { id: "wait", type: "delay", config: { duration: "1d" }, next: { default: "await" } },
+      {
+        id: "await",
+        type: "wait_for_event",
+        config: { event: waitEvent, timeout: "1d" },
+        next: { received: "hold", timeout: "done" },
+      },
+      { id: "hold", type: "delay", config: { duration: holdDuration }, next: { default: "done" } },
+      { id: "done", type: "exit", config: { reason: "SDK live acceptance" } },
+    ],
+  };
+}
+
+function requireAutomationVersion(value, label, expectedStatus) {
+  const version = requireObject(value, label);
+  if (version.object !== "automation_version") {
+    throw new TypeError(`${label} object must be automation_version.`);
+  }
+  requireString(version.id, `${label} id`);
+  if (!Number.isSafeInteger(version.number) || version.number < 1) {
+    throw new TypeError(`${label} number must be a positive integer.`);
+  }
+  if (!automationVersionStatuses.includes(version.status)) {
+    throw new TypeError(`${label} status must be one of ${automationVersionStatuses.join(", ")}.`);
+  }
+  if (expectedStatus !== undefined && version.status !== expectedStatus) {
+    throw new TypeError(`${label} status must be ${expectedStatus}.`);
+  }
+  return version;
+}
+
+function requireAutomationResult(value, label, expected = {}) {
+  const automation = requireObject(value, label);
+  if (automation.object !== "automation") {
+    throw new TypeError(`${label} object must be automation.`);
+  }
+  for (const field of ["id", "created_at", "updated_at", "name", "timezone"]) {
+    requireString(automation[field], `${label} ${field}`);
+  }
+  if (!automationTypes.includes(automation.type)) {
+    throw new TypeError(`${label} type must be one of ${automationTypes.join(", ")}.`);
+  }
+  if (!automationStates.includes(automation.state)) {
+    throw new TypeError(`${label} state must be one of ${automationStates.join(", ")}.`);
+  }
+  if (!Number.isSafeInteger(automation.revision) || automation.revision < 1) {
+    throw new TypeError(`${label} revision must be a positive integer.`);
+  }
+  for (const field of ["published", "draft"]) {
+    if (!Object.hasOwn(automation, field)) throw new TypeError(`${label} must carry ${field}.`);
+    if (automation[field] !== null) {
+      requireAutomationVersion(automation[field], `${label} ${field}`);
+    }
+  }
+  requireExpectedFields(automation, expected, label);
+  return automation;
+}
+
+function requireAutomationRun(value, label, expected = {}) {
+  const run = requireObject(value, label);
+  if (run.object !== "automation_run") {
+    throw new TypeError(`${label} object must be automation_run.`);
+  }
+  for (const field of ["id", "automation_id", "contact_id", "step_id"]) {
+    requireString(run[field], `${label} ${field}`);
+  }
+  if (!automationRunStatuses.includes(run.status)) {
+    throw new TypeError(`${label} status must be one of ${automationRunStatuses.join(", ")}.`);
+  }
+  if (typeof run.test !== "boolean" || typeof run.sandbox !== "boolean") {
+    throw new TypeError(`${label} test and sandbox must be booleans.`);
+  }
+  requireExpectedFields(run, expected, label);
+  return run;
+}
+
+/**
+ * Build the automation lifecycle over one disposable contact and one
+ * disposable transactional automation without an email step. No event of the
+ * trigger or wait names is ever sent, so no real run starts: one sandbox test
+ * run of the published version moves through the steps. The automation
+ * runner moves a test run shortly after its wait ends or is skipped, so the
+ * scenarios read the run again after `sleep(ms)` until it reaches each step.
+ * The writes that a busy automation refuses with 409 (update, publish, pause,
+ * resume, stop, cancelRuns and delete) try again after `sleep(ms)`; the check
+ * is on the status. The create, the test and the run controls are sent once.
+ * Nothing sends mail.
+ */
+export function createAutomationScenarioRegistry({
+  profile,
+  client,
+  contactEmail,
+  automationName,
+  updatedAutomationName,
+  triggerEvent,
+  waitEvent,
+  pagination = { limit: 1 },
+  sleep = defaultSleep,
+}) {
+  const automations = requireLifecycleMappings(
+    profile,
+    [
+      "getAutomations",
+      "createAutomation",
+      "previewAutomation",
+      "simulateAutomation",
+      "getAutomation",
+      "updateAutomation",
+      "deleteAutomation",
+      "publishAutomation",
+      "pauseAutomation",
+      "resumeAutomation",
+      "stopAutomation",
+      "cancelAutomationRuns",
+      "getAutomationStatistics",
+      "testAutomation",
+    ],
+    "automations",
+    "getAutomations",
+    "automation",
+  );
+  const versions = requireLifecycleMappings(
+    profile,
+    ["getAutomationVersions"],
+    "automations.versions",
+    "getAutomationVersions",
+    "automation version",
+  );
+  const runs = requireLifecycleMappings(
+    profile,
+    [
+      "getAutomationRuns",
+      "getAutomationRun",
+      "cancelAutomationRun",
+      "skipAutomationRunWait",
+      "sendAutomationRunEvent",
+    ],
+    "automations.runs",
+    "getAutomationRuns",
+    "automation run",
+  );
+  const contactRuns = requireLifecycleMappings(
+    profile,
+    ["getContactAutomationRuns"],
+    "contacts.automationRuns",
+    "getContactAutomationRuns",
+    "contact automation run",
+  );
+  const mapped = (mappings, operationId) =>
+    requireMappedClientMethod(
+      client,
+      mappings.operations.get(operationId),
+      `Automation ${operationId} scenario`,
+    );
+  const methods = Object.freeze({
+    list: mapped(automations, "getAutomations"),
+    iterate: requireMappedClientMethod(
+      client,
+      automations.iterator,
+      "Automation iterator scenario",
+    ),
+    create: mapped(automations, "createAutomation"),
+    preview: mapped(automations, "previewAutomation"),
+    simulate: mapped(automations, "simulateAutomation"),
+    get: mapped(automations, "getAutomation"),
+    update: mapped(automations, "updateAutomation"),
+    delete: mapped(automations, "deleteAutomation"),
+    publish: mapped(automations, "publishAutomation"),
+    pause: mapped(automations, "pauseAutomation"),
+    resume: mapped(automations, "resumeAutomation"),
+    stop: mapped(automations, "stopAutomation"),
+    cancelRuns: mapped(automations, "cancelAutomationRuns"),
+    getStats: mapped(automations, "getAutomationStatistics"),
+    test: mapped(automations, "testAutomation"),
+    listVersions: mapped(versions, "getAutomationVersions"),
+    iterateVersions: requireMappedClientMethod(
+      client,
+      versions.iterator,
+      "Automation version iterator scenario",
+    ),
+    listRuns: mapped(runs, "getAutomationRuns"),
+    iterateRuns: requireMappedClientMethod(
+      client,
+      runs.iterator,
+      "Automation run iterator scenario",
+    ),
+    getRun: mapped(runs, "getAutomationRun"),
+    cancelRun: mapped(runs, "cancelAutomationRun"),
+    skipWait: mapped(runs, "skipAutomationRunWait"),
+    sendRunEvent: mapped(runs, "sendAutomationRunEvent"),
+    listForContact: mapped(contactRuns, "getContactAutomationRuns"),
+    iterateForContact: requireMappedClientMethod(
+      client,
+      contactRuns.iterator,
+      "Contact automation run iterator scenario",
+    ),
+    createContact: requireMappedOperation(
+      profile,
+      client,
+      "createContact",
+      "Automation contact fixture",
+    ),
+    getContact: requireMappedOperation(profile, client, "getContact", "Automation contact fixture"),
+    deleteContact: requireMappedOperation(
+      profile,
+      client,
+      "deleteContact",
+      "Automation contact fixture",
+    ),
+  });
+  const email = requireString(contactEmail, "Automation live contact email");
+  const name = requireString(automationName, "Automation live name");
+  const updatedName = requireString(updatedAutomationName, "Automation live updated name");
+  if (name === updatedName) {
+    throw new TypeError("Automation live updated name must differ from the created name.");
+  }
+  const trigger = requireString(triggerEvent, "Automation live trigger event");
+  const awaited = requireString(waitEvent, "Automation live wait event");
+  if (trigger === awaited) {
+    throw new TypeError("Automation live wait event must differ from the trigger event.");
+  }
+  const pageParams = requireLivePagination(pagination, "Automation");
+  if (typeof sleep !== "function") {
+    throw new TypeError("Automation live sleep must be a function.");
+  }
+  const timezone = "UTC";
+  const type = "transactional";
+  const createdDefinition = automationLiveDefinition(trigger, awaited, "1d");
+  const updatedDefinition = automationLiveDefinition(trigger, awaited, "2d");
+  const state = { contactEmail: null, automationId: null, runId: null };
+  const requireContactEmail = () => {
+    if (state.contactEmail === null) {
+      throw new TypeError("Automation scenarios require the disposable contact fixture.");
+    }
+    return state.contactEmail;
+  };
+  const requireAutomationId = () => {
+    if (state.automationId === null) {
+      throw new TypeError("Automation scenarios require the created automation.");
+    }
+    return state.automationId;
+  };
+  const requireRunId = () => {
+    if (state.runId === null) {
+      throw new TypeError("Automation run scenarios require the test run.");
+    }
+    return state.runId;
+  };
+  // Try a write again while the automation is being changed, and count the tries.
+  const whileBusy = async (action) => {
+    for (let retries = 0; ; retries += 1) {
+      try {
+        return { result: await action(), retries };
+      } catch (error) {
+        if (!isConflictError(error) || retries >= automationBusyRetries) throw error;
+      }
+      await sleep(automationBusyRetryDelayMs);
+    }
+  };
+  const ignoreNotFound = async (action) => {
+    try {
+      await action();
+    } catch (error) {
+      if (!isNotFoundError(error)) throw error;
+    }
+  };
+  const deleteAutomationById = async (automationId) => {
+    await ignoreNotFound(() => whileBusy(() => methods.cancelRuns(automationId)));
+    await ignoreNotFound(() => whileBusy(() => methods.delete(automationId)));
+    await requireResourceAbsent(
+      methods.get,
+      automationId,
+      "Automation cleanup verification",
+      "automation",
+    );
+  };
+  const deleteContactByEmail = async () => {
+    await ignoreNotFound(() => methods.deleteContact(email));
+    await requireResourceAbsent(
+      methods.getContact,
+      email,
+      "Automation contact fixture cleanup verification",
+      "contact",
+    );
+  };
+  const requireOwnAutomation = (entry, label) => requireAutomationResult(entry, label);
+  const requireOwnRun = (entry, label) =>
+    requireAutomationRun(entry, label, { automation_id: requireAutomationId() });
+  // Read the test run until it waits on its clock at `stepId`.
+  const readRunUntil = async (stepId) => {
+    const automationId = requireAutomationId();
+    const runId = requireRunId();
+    for (let reads = 1; ; reads += 1) {
+      const run = requireAutomationRun(
+        await methods.getRun(automationId, runId),
+        `Automation run read ${reads}`,
+        { id: runId, automation_id: automationId },
+      );
+      if (!Array.isArray(run.visits)) {
+        throw new TypeError(`Automation run read ${reads} visits must be an array.`);
+      }
+      if (run.status !== "active") {
+        throw new TypeError(
+          `Automation test run must stay active until step ${stepId}; it is ${run.status}.`,
+        );
+      }
+      if (run.step_id === stepId && typeof run.clock_wake_at === "string") {
+        return { run, reads };
+      }
+      if (reads >= automationRunReads) {
+        throw new TypeError(
+          `Automation test run did not wait on its clock at step ${stepId} after ${automationRunReads} reads.`,
+        );
+      }
+      await sleep(automationRunReadDelayMs);
+    }
+  };
+  const listIteratorWithItem = async (list, iterate, label, validateEntry, expectedId) => {
+    const seen = new Set();
+    const result = await runListIteratorScenario(list, iterate, pageParams, label, (entry, l) => {
+      const checked = validateEntry(entry, l);
+      seen.add(checked.id);
+    });
+    if (!seen.has(expectedId)) {
+      throw new TypeError(`${label} list and iterator must return the disposable item.`);
+    }
+    return Object.freeze({
+      evidence: Object.freeze({ ...result.evidence, listed: true }),
+      iteratorEvidence: result.iteratorEvidence,
+    });
+  };
+
+  const scenarios = new Map([
+    [
+      "createAutomation",
+      {
+        operationId: "createAutomation",
+        async run({ cleanup }) {
+          cleanup.register("delete and verify automation contact fixture", deleteContactByEmail);
+          const contact = requireObject(
+            await methods.createContact({ email }),
+            "Automation contact fixture response",
+          );
+          state.contactEmail = requireString(contact.email, "Automation contact fixture email");
+          // Registered before the write: a create whose answer is lost is
+          // still found by its unique name and removed.
+          cleanup.register("delete and verify disposable automation", async () => {
+            const automationIds = new Set(state.automationId === null ? [] : [state.automationId]);
+            if (state.automationId === null) {
+              const page = requireObject(
+                await methods.list({ limit: automationPageLimit }),
+                "Automation cleanup lookup",
+              );
+              for (const entry of Array.isArray(page.data) ? page.data : []) {
+                if (entry?.name === name || entry?.name === updatedName) {
+                  automationIds.add(entry.id);
+                }
+              }
+            }
+            for (const automationId of automationIds) await deleteAutomationById(automationId);
+          });
+          const automation = requireAutomationResult(
+            await methods.create({ name, type, timezone, definition: createdDefinition }),
+            "Automation create scenario response",
+            { name, type, state: "draft", revision: 1, timezone },
+          );
+          state.automationId = automation.id;
+          return Object.freeze({
+            evidence: Object.freeze({ cleanupRegistered: true, revision: 1, state: "draft" }),
+          });
+        },
+      },
+    ],
+    [
+      "getAutomation",
+      {
+        operationId: "getAutomation",
+        async run() {
+          const automation = requireAutomationResult(
+            await methods.get(requireAutomationId()),
+            "Automation get scenario response",
+            { id: requireAutomationId(), name, state: "draft" },
+          );
+          requireAutomationVersion(automation.draft, "Automation get scenario draft", "draft");
+          if (!Array.isArray(automation.problems) || automation.problems.length !== 0) {
+            throw new TypeError("Automation get scenario must report no problems.");
+          }
+          return Object.freeze({ evidence: Object.freeze({ matched: true, problems: 0 }) });
+        },
+      },
+    ],
+    [
+      "getAutomations",
+      {
+        operationId: "getAutomations",
+        async run() {
+          const result = await runListIteratorScenario(
+            methods.list,
+            methods.iterate,
+            pageParams,
+            "Automation",
+            requireOwnAutomation,
+          );
+          const page = requireSegmentPage(
+            await methods.list({ limit: automationPageLimit }),
+            "Automation lookup response",
+            requireOwnAutomation,
+          );
+          if (!page.data.some((entry) => entry.id === requireAutomationId())) {
+            throw new TypeError("Automation list scenario must list the disposable automation.");
+          }
+          return Object.freeze({
+            evidence: Object.freeze({ ...result.evidence, listed: true }),
+            iteratorEvidence: result.iteratorEvidence,
+          });
+        },
+      },
+    ],
+    [
+      "updateAutomation",
+      {
+        operationId: "updateAutomation",
+        async run() {
+          const automationId = requireAutomationId();
+          const { result, retries } = await whileBusy(() =>
+            methods.update(
+              automationId,
+              { name: updatedName, definition: updatedDefinition },
+              { ifRevision: 1 },
+            ),
+          );
+          const automation = requireAutomationResult(
+            result,
+            "Automation update scenario response",
+            {
+              id: automationId,
+              name: updatedName,
+              revision: 2,
+            },
+          );
+          requireAutomationVersion(automation.draft, "Automation update scenario draft", "draft");
+          return Object.freeze({
+            evidence: Object.freeze({ busyRetries: retries, renamed: true, revision: 2 }),
+          });
+        },
+      },
+    ],
+    [
+      "getAutomationVersions",
+      {
+        operationId: "getAutomationVersions",
+        async run() {
+          const automationId = requireAutomationId();
+          const statuses = new Set();
+          const result = await runListIteratorScenario(
+            (params) => methods.listVersions(automationId, params),
+            (params) => methods.iterateVersions(automationId, params),
+            pageParams,
+            "Automation version",
+            (entry, label) => statuses.add(requireAutomationVersion(entry, label).status),
+          );
+          if (!statuses.has("draft")) {
+            throw new TypeError("Automation version scenario must list the draft.");
+          }
+          return Object.freeze({
+            evidence: Object.freeze({ ...result.evidence, draftListed: true }),
+            iteratorEvidence: result.iteratorEvidence,
+          });
+        },
+      },
+    ],
+    [
+      "previewAutomation",
+      {
+        operationId: "previewAutomation",
+        async run() {
+          const preview = requireObject(
+            await methods.preview({ type, timezone, definition: updatedDefinition }),
+            "Automation preview scenario response",
+          );
+          if (preview.object !== "automation_preview") {
+            throw new TypeError("Automation preview scenario object must be automation_preview.");
+          }
+          if (
+            !Array.isArray(preview.triggers) ||
+            preview.triggers.length !== 1 ||
+            requireObject(preview.triggers[0], "Automation preview scenario trigger").position !== 0
+          ) {
+            throw new TypeError(
+              "Automation preview scenario must preview one trigger at position 0.",
+            );
+          }
+          requireNullableCount(preview.triggers[0].events, "Automation preview scenario events");
+          requireNullableCount(preview.triggers[0].runs, "Automation preview scenario runs");
+          return Object.freeze({ evidence: Object.freeze({ triggers: 1 }) });
+        },
+      },
+    ],
+    [
+      "simulateAutomation",
+      {
+        operationId: "simulateAutomation",
+        async run() {
+          const simulation = requireObject(
+            await methods.simulate({
+              type,
+              timezone,
+              definition: updatedDefinition,
+              email: requireContactEmail(),
+              data: { source: "sdk-live" },
+            }),
+            "Automation simulate scenario response",
+          );
+          if (simulation.object !== "automation_simulation") {
+            throw new TypeError(
+              "Automation simulate scenario object must be automation_simulation.",
+            );
+          }
+          if (!automationSimulationStatuses.includes(simulation.status)) {
+            throw new TypeError(
+              `Automation simulate scenario status must be one of ${automationSimulationStatuses.join(", ")}.`,
+            );
+          }
+          if (
+            !Array.isArray(simulation.steps) ||
+            requireObject(simulation.steps[0], "Automation simulate scenario first step")
+              .step_id !== "wait"
+          ) {
+            throw new TypeError("Automation simulate scenario must start at step wait.");
+          }
+          return Object.freeze({
+            evidence: Object.freeze({ status: simulation.status, steps: simulation.steps.length }),
+          });
+        },
+      },
+    ],
+    [
+      "publishAutomation",
+      {
+        operationId: "publishAutomation",
+        async run() {
+          const automationId = requireAutomationId();
+          const { result, retries } = await whileBusy(() =>
+            methods.publish(automationId, { ifRevision: 2 }),
+          );
+          const automation = requireAutomationResult(
+            result,
+            "Automation publish scenario response",
+            { id: automationId, state: "active", draft: null },
+          );
+          requireAutomationVersion(
+            automation.published,
+            "Automation publish scenario published version",
+            "published",
+          );
+          return Object.freeze({
+            evidence: Object.freeze({ busyRetries: retries, published: true, state: "active" }),
+          });
+        },
+      },
+    ],
+    ...[
+      ["pauseAutomation", "pause", "paused"],
+      ["resumeAutomation", "resume", "active"],
+    ].map(([operationId, method, expectedState]) => [
+      operationId,
+      {
+        operationId,
+        async run() {
+          const automationId = requireAutomationId();
+          const { result, retries } = await whileBusy(() => methods[method](automationId));
+          requireAutomationResult(result, `Automation ${method} scenario response`, {
+            id: automationId,
+            state: expectedState,
+          });
+          return Object.freeze({
+            evidence: Object.freeze({ busyRetries: retries, state: expectedState }),
+          });
+        },
+      },
+    ]),
+    [
+      "testAutomation",
+      {
+        operationId: "testAutomation",
+        async run() {
+          const automationId = requireAutomationId();
+          const run = requireAutomationRun(
+            await methods.test(automationId, {
+              version: "published",
+              email: requireContactEmail(),
+              sandbox: true,
+            }),
+            "Automation test scenario response",
+            { automation_id: automationId, test: true, sandbox: true },
+          );
+          state.runId = run.id;
+          return Object.freeze({ evidence: Object.freeze({ sandbox: true, test: true }) });
+        },
+      },
+    ],
+    [
+      "getAutomationRuns",
+      {
+        operationId: "getAutomationRuns",
+        async run() {
+          const automationId = requireAutomationId();
+          return listIteratorWithItem(
+            (params) => methods.listRuns(automationId, params),
+            (params) => methods.iterateRuns(automationId, params),
+            "Automation run",
+            requireOwnRun,
+            requireRunId(),
+          );
+        },
+      },
+    ],
+    [
+      "getContactAutomationRuns",
+      {
+        operationId: "getContactAutomationRuns",
+        async run() {
+          const address = requireContactEmail();
+          return listIteratorWithItem(
+            (params) => methods.listForContact(address, params),
+            (params) => methods.iterateForContact(address, params),
+            "Contact automation run",
+            requireOwnRun,
+            requireRunId(),
+          );
+        },
+      },
+    ],
+    [
+      "getAutomationRun",
+      {
+        operationId: "getAutomationRun",
+        async run() {
+          const { run, reads } = await readRunUntil("wait");
+          return Object.freeze({
+            evidence: Object.freeze({ reads, stepId: run.step_id, visits: run.visits.length }),
+          });
+        },
+      },
+    ],
+    [
+      "skipAutomationRunWait",
+      {
+        operationId: "skipAutomationRunWait",
+        async run() {
+          requireSuccessMessage(
+            await methods.skipWait(requireAutomationId(), requireRunId(), { step_id: "wait" }),
+            "Automation run skip-wait scenario response",
+          );
+          const { run, reads } = await readRunUntil("await");
+          return Object.freeze({ evidence: Object.freeze({ reads, stepId: run.step_id }) });
+        },
+      },
+    ],
+    [
+      "sendAutomationRunEvent",
+      {
+        operationId: "sendAutomationRunEvent",
+        async run() {
+          requireSuccessMessage(
+            await methods.sendRunEvent(requireAutomationId(), requireRunId(), {
+              step_id: "await",
+            }),
+            "Automation run event scenario response",
+          );
+          const { run, reads } = await readRunUntil("hold");
+          return Object.freeze({ evidence: Object.freeze({ reads, stepId: run.step_id }) });
+        },
+      },
+    ],
+    [
+      "cancelAutomationRun",
+      {
+        operationId: "cancelAutomationRun",
+        async run() {
+          const automationId = requireAutomationId();
+          const runId = requireRunId();
+          requireSuccessMessage(
+            await methods.cancelRun(automationId, runId),
+            "Automation run cancel scenario response",
+          );
+          requireAutomationRun(
+            await methods.getRun(automationId, runId),
+            "Automation run cancel scenario verification",
+            { id: runId, status: "cancelled" },
+          );
+          return Object.freeze({ evidence: Object.freeze({ cancelled: true }) });
+        },
+      },
+    ],
+    [
+      "cancelAutomationRuns",
+      {
+        operationId: "cancelAutomationRuns",
+        async run() {
+          const automationId = requireAutomationId();
+          const { result, retries } = await whileBusy(() => {
+            const call = requireObject(
+              methods.cancelRuns(automationId),
+              "Automation cancel-runs scenario call",
+            );
+            if (typeof call.withResponse !== "function") {
+              throw new TypeError("Automation cancel-runs scenario call must offer withResponse.");
+            }
+            return call.withResponse();
+          });
+          const answer = requireObject(result, "Automation cancel-runs scenario answer");
+          requireSuccessMessage(answer.data, "Automation cancel-runs scenario response");
+          if (
+            requireObject(answer.response, "Automation cancel-runs scenario HTTP response")
+              .status !== 202
+          ) {
+            throw new TypeError("Automation cancel-runs scenario must answer 202.");
+          }
+          return Object.freeze({
+            evidence: Object.freeze({ accepted: true, busyRetries: retries, status: 202 }),
+          });
+        },
+      },
+    ],
+    [
+      "getAutomationStatistics",
+      {
+        operationId: "getAutomationStatistics",
+        async run() {
+          const automationId = requireAutomationId();
+          const statistics = requireObject(
+            await methods.getStats(automationId),
+            "Automation statistics scenario response",
+          );
+          if (
+            statistics.object !== "automation_statistics" ||
+            statistics.automation_id !== automationId ||
+            !Array.isArray(statistics.steps)
+          ) {
+            throw new TypeError(
+              "Automation statistics scenario must return the statistics of the automation.",
+            );
+          }
+          const stepIds = new Set(
+            statistics.steps.map(
+              (entry, index) =>
+                requireObject(entry, `Automation statistics scenario step ${index}`).step_id,
+            ),
+          );
+          if (automationStepIds.some((stepId) => !stepIds.has(stepId))) {
+            throw new TypeError(
+              "Automation statistics scenario must hold every step of the published version.",
+            );
+          }
+          return Object.freeze({ evidence: Object.freeze({ steps: statistics.steps.length }) });
+        },
+      },
+    ],
+    [
+      "stopAutomation",
+      {
+        operationId: "stopAutomation",
+        async run() {
+          const automationId = requireAutomationId();
+          const { result, retries } = await whileBusy(() => methods.stop(automationId));
+          requireAutomationResult(result, "Automation stop scenario response", {
+            id: automationId,
+            state: "stopped",
+          });
+          return Object.freeze({
+            evidence: Object.freeze({ busyRetries: retries, state: "stopped" }),
+          });
+        },
+      },
+    ],
+    [
+      "deleteAutomation",
+      {
+        operationId: "deleteAutomation",
+        async run() {
+          const automationId = requireAutomationId();
+          const { result, retries } = await whileBusy(() => methods.delete(automationId));
+          requireSuccessMessage(result, "Automation delete scenario response");
+          await requireResourceAbsent(
+            methods.get,
+            automationId,
+            "Automation delete scenario verification",
+            "automation",
+          );
+          return Object.freeze({
+            evidence: Object.freeze({ busyRetries: retries, cleanupVerified: true, deleted: true }),
+          });
+        },
+      },
+    ],
+  ]);
+  return createScenarioRegistry(
+    profile,
+    profile.operations.map(({ operationId }) => scenarios.get(operationId) ?? { operationId }),
+  );
+}
+
+/** Execute automation scenarios in lifecycle order and always drain cleanup. */
+export function runAutomationLiveScenarios(registry) {
+  return runLiveScenarios(
+    registry,
+    automationOperationIds,
+    automationIteratorOperationIds,
+    "Automation",
+  );
 }
 
 function requireTemplateResult(value, label, expectedId) {
