@@ -605,7 +605,7 @@ webhooks:
 
         Triggered when the recipient's mailbox provider reports your campaign email as spam through its feedback loop. This event is sent for campaign email.
 
-        `data.complaint.feedback_type` is the feedback type of the report, `abuse` or `fraud`. `data.complaint.reporter` is the feedback loop that sent the report.
+        `data.complaint.feedback_type` is the feedback type of the report, `abuse` or `fraud`. `data.complaint.reporter` is the mailbox provider that reported the complaint.
 
         **Repeats**: This event is sent for every complaint report that AhaSend matches to the message, also when the recipient is already unsubscribed or suppressed. Drop the repeats by `type` and `data.id`. The contact events and the `suppression.created` event of the same report are sent only when the report changes something, with one exception: a complaint about a campaign sent to a segment sends `contact.complained` when AhaSend records the complaint for the campaign's recipient, also when the contact is already unsubscribed.
 

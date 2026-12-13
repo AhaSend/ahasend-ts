@@ -3,7 +3,7 @@
 export const OPENAPI_SHA256 =
   "6dda5fd2401beb94bc946116e929f6cf58ef868de64cc5471fd7a01c61e76536" as const;
 export const WEBHOOK_SHA256 =
-  "02c0db6d6e6f45787fd47e42dfd5f93e09c36a8397007c308fae249d9dba5ef1" as const;
+  "d299940f48d7900695ab188cf2a25e17093bca87b603a61968139903ef3e6be8" as const;
 export const OPERATION_PROFILE_SHA256 =
   "fc839dc15038796a57c9a5e397bbd4d1648f641de6384f0a55c44dc8a62758cd" as const;
 
