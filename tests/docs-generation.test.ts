@@ -241,8 +241,7 @@ describe("generated API reference", () => {
 
     for (const phrase of [
       "`contacts:read`, `contacts:write`, and `contacts:delete` permissions",
-      "definitions managed in the AhaSend dashboard",
-      "this API exposes no definition CRUD",
+      "contact fields, which `client.contactFields` manages, set the writable attribute keys",
       "joins no list on its own",
       "percent-encodes the value exactly once",
       "Prefer unsubscribe over delete",

@@ -8,7 +8,7 @@ It contains exactly 143 API methods and 26 async iterators.
 
 ## Contact management
 
-Contact operations use the `contacts:read`, `contacts:write`, and `contacts:delete` permissions shown below. Writable attribute keys and canonical types come from definitions managed in the AhaSend dashboard, and this API exposes no definition CRUD. A contact created here joins no list on its own; add it to one with the list methods before a campaign can reach it.
+Contact operations use the `contacts:read`, `contacts:write`, and `contacts:delete` permissions shown below. The account's contact fields, which `client.contactFields` manages, set the writable attribute keys and canonical types. A contact created here joins no list on its own; add it to one with the list methods before a campaign can reach it.
 
 Pass a UUID or raw email to lookup, update, and delete methods. The SDK percent-encodes the value exactly once as a path segment, so callers must not pre-encode it. Prefer unsubscribe over delete when the goal is to stop marketing mail: unsubscribe is reversible and preserves history, while hard delete permanently removes contact history. Suppressions remain independent.
 

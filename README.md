@@ -190,30 +190,37 @@ to compose with your own overrides (see `examples/telemetry.mjs`).
 
 ## Resources
 
-| Resource                      | Methods                                                                                                                                           |
-| ----------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------- |
-| `client.messages`             | `send`, `sendTemplate`, `sendConversation`, `list`, `iterate`, `get`, `cancel`                                                                    |
-| `client.templates`            | `list`, `iterate`, `create`, `get`, `update`, `delete`, `getPublished`, `discardDraft`, `publish`, `listVersions`, `getVersion`, `restoreVersion` |
-| `client.campaignTemplates`    | `list`, `iterate`, `create`, `get`, `update`, `delete`                                                                                            |
-| `client.campaigns`            | `list`, `iterate`, `create`, `get`, `update`, `delete`, `duplicate`, `send`, `unschedule`, `test`, `getStats`, plus nested `recipients`           |
-| `client.campaigns.recipients` | `list`, `iterate` (a campaign's recipients in one status or bounce classification)                                                                |
-| `client.domains`              | `list`, `iterate`, `create`, `get`, `update`, `delete`, `checkDns`                                                                                |
-| `client.apiKeys`              | `list`, `iterate`, `create`, `get`, `update`, `delete`                                                                                            |
-| `client.webhooks`             | `list`, `iterate`, `create`, `get`, `update`, `delete` (account-scoped; limit to domains via `scope: "scoped"`)                                   |
-| `client.statistics`           | `deliverability`, `bounces`, `deliveryTimes`, `emails`, `emailsPages` (email counts of any period, also per domain)                               |
-| `client.contacts`             | `list`, `iterate`, `create`, `batchUpsert`, `get`, `update`, `delete`, plus nested `lists` and `segments`                                         |
-| `client.contacts.lists`       | `list`, `iterate` (the lists one contact is on)                                                                                                   |
-| `client.contacts.segments`    | `list`, `iterate` (the segments one contact is a member of)                                                                                       |
-| `client.lists`                | `list`, `iterate`, `create`, `get`, `update`, `delete`, plus nested `contacts`                                                                    |
-| `client.lists.contacts`       | `list`, `iterate`, `upsert`, `delete`, `batchAdd` (a list's members)                                                                              |
-| `client.segments`             | `list`, `iterate`, `create`, `preview`, `get`, `update`, `delete`, plus nested `contacts`                                                         |
-| `client.segments.contacts`    | `list`, `iterate` (a segment's members)                                                                                                           |
-| `client.suppressions`         | `list`, `iterate`, `create`, `delete`, `wipe`                                                                                                     |
-| `client.routes`               | `list`, `iterate`, `create`, `get`, `update`, `delete` (inbound routing)                                                                          |
-| `client.accounts`             | `get`, `update`, `listMembers`, `addMember`, `removeMember`                                                                                       |
-| `client.smtpCredentials`      | `list`, `iterate`, `create`, `get`, `delete`                                                                                                      |
-| `client.subAccounts`          | `list`, `iterate`, `create`, `usage`, `get`, `update`, `delete`, `suspend`, `unsuspend`, `unpauseDomain`, plus nested `apiKeys`                   |
-| `client.ping()`               | Health check (`GET /v2/ping`)                                                                                                                     |
+| Resource                         | Methods                                                                                                                                                                                  |
+| -------------------------------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `client.messages`                | `send`, `sendTemplate`, `sendConversation`, `list`, `iterate`, `get`, `cancel`                                                                                                           |
+| `client.templates`               | `list`, `iterate`, `create`, `get`, `update`, `delete`, `getPublished`, `discardDraft`, `publish`, `listVersions`, `getVersion`, `restoreVersion`                                        |
+| `client.campaignTemplates`       | `list`, `iterate`, `create`, `get`, `update`, `delete`                                                                                                                                   |
+| `client.campaigns`               | `list`, `iterate`, `create`, `get`, `update`, `delete`, `duplicate`, `send`, `unschedule`, `test`, `getStats`, plus nested `recipients`                                                  |
+| `client.campaigns.recipients`    | `list`, `iterate` (a campaign's recipients in one status or bounce classification)                                                                                                       |
+| `client.domains`                 | `list`, `iterate`, `create`, `get`, `update`, `delete`, `checkDns`                                                                                                                       |
+| `client.apiKeys`                 | `list`, `iterate`, `create`, `get`, `update`, `delete`                                                                                                                                   |
+| `client.webhooks`                | `list`, `iterate`, `create`, `get`, `update`, `delete` (account-scoped; limit to domains via `scope: "scoped"`)                                                                          |
+| `client.statistics`              | `deliverability`, `bounces`, `deliveryTimes`, `emails`, `emailsPages` (email counts of any period, also per domain)                                                                      |
+| `client.contacts`                | `list`, `iterate`, `create`, `batchUpsert`, `get`, `update`, `delete`, plus nested `lists`, `segments` and `automationRuns`                                                              |
+| `client.contacts.lists`          | `list`, `iterate` (the lists one contact is on)                                                                                                                                          |
+| `client.contacts.segments`       | `list`, `iterate` (the segments one contact is a member of)                                                                                                                              |
+| `client.contacts.automationRuns` | `list`, `iterate` (one contact's automation runs)                                                                                                                                        |
+| `client.contactFields`           | `list`, `create`, `get`, `update`, `delete` (the keys and types of contact attributes)                                                                                                   |
+| `client.lists`                   | `list`, `iterate`, `create`, `get`, `update`, `delete`, plus nested `contacts`                                                                                                           |
+| `client.lists.contacts`          | `list`, `iterate`, `upsert`, `delete`, `batchAdd` (a list's members)                                                                                                                     |
+| `client.segments`                | `list`, `iterate`, `create`, `preview`, `get`, `update`, `delete`, plus nested `contacts`                                                                                                |
+| `client.segments.contacts`       | `list`, `iterate` (a segment's members)                                                                                                                                                  |
+| `client.events`                  | `list`, `iterate`, `send`, `sendBatch`, plus nested `names`                                                                                                                              |
+| `client.events.names`            | `list`, `get`, `save`, `delete` (event names and the types of their fields)                                                                                                              |
+| `client.automations`             | `list`, `iterate`, `create`, `preview`, `simulate`, `get`, `update`, `delete`, `publish`, `pause`, `resume`, `stop`, `cancelRuns`, `getStats`, `test`, plus nested `versions` and `runs` |
+| `client.automations.versions`    | `list`, `iterate` (an automation's draft, published and retired versions)                                                                                                                |
+| `client.automations.runs`        | `list`, `iterate`, `get`, `cancel`, `skipWait`, `sendEvent` (an automation's runs)                                                                                                       |
+| `client.suppressions`            | `list`, `iterate`, `create`, `delete`, `wipe`                                                                                                                                            |
+| `client.routes`                  | `list`, `iterate`, `create`, `get`, `update`, `delete` (inbound routing)                                                                                                                 |
+| `client.accounts`                | `get`, `update`, `listMembers`, `addMember`, `removeMember`                                                                                                                              |
+| `client.smtpCredentials`         | `list`, `iterate`, `create`, `get`, `delete`                                                                                                                                             |
+| `client.subAccounts`             | `list`, `iterate`, `create`, `usage`, `get`, `update`, `delete`, `suspend`, `unsuspend`, `unpauseDomain`, plus nested `apiKeys`                                                          |
+| `client.ping()`                  | Health check (`GET /v2/ping`)                                                                                                                                                            |
 
 Every method carries JSDoc — hover in your editor for parameter
 constraints, required scopes, and behavioural notes.
@@ -247,18 +254,23 @@ await client.messages.send(body, {
 
 ### Automatic idempotency
 
-The SDK attaches a UUID `Idempotency-Key` to every **create, batch, send, publish and restore**
-operation and to template, campaign template and campaign updates
+The SDK attaches a UUID `Idempotency-Key` to every
+**create, batch, message, campaign and event send, template publish and restore** operation, the
+contact field and automation creates among them, to template, campaign template and campaign
+updates, and to the automation test
 (all 34 endpoints whose generated operation profile marks them idempotent,
-including message sends, resource creations, the contact and list batches, and the campaign
-duplicate, send, unschedule and test). The key is generated once per
+including message and event sends, resource creations, the contact and list batches, the campaign
+duplicate, send, unschedule and test, and the automation test). The key is generated once per
 call and reused across the SDK's internal retries. Stored outcomes — 2xx and
 deterministic 4xx — are replayed for 24 hours, so a retry cannot duplicate them.
-`campaigns.test()` and `segments.create()` are the exceptions: they store only a 2xx, and a 4xx
-refusal releases the key, so a retry with the same key is answered afresh.
+`campaigns.test()`, `segments.create()`, `contactFields.create()`, `automations.create()` and
+`automations.test()` are the exceptions: they store only a 2xx, and a 4xx refusal releases the
+key, so a retry with the same key is answered afresh.
 Server errors (5xx) are **not** stored, and a retry of one with the same key is safe: the API does
 the operation of a key at most one time while the key lives, so a retry after a 5xx, a timeout or
-a lost answer does not send a second message or create a second resource. See the
+a lost answer does not send a second message or create a second resource. An automation publish,
+pause, resume or stop, and `automations.runs.cancel()`, `skipWait()` and `sendEvent()`, take no
+key, so the SDK sends them once. See the
 [retries and idempotency guide](https://github.com/AhaSend/ahasend-ts/blob/main/docs/retries-and-idempotency.md)
 for the details. Pass `options.idempotencyKey` to drive the key from your own
 stable identifier — see `examples/idempotency.mjs`.
@@ -627,8 +639,8 @@ credentials, message content, or webhook payloads in a public issue.
 ## Contact management contract
 
 Contact operations require `contacts:read`, `contacts:write`, or `contacts:delete` as documented
-for each operation. Writable attribute keys and their canonical types come from contact-attribute
-definitions managed in the AhaSend dashboard; the API intentionally exposes no definition CRUD. A
+for each operation. The account's contact fields, which `client.contactFields` manages (see
+"Contact fields"), set the writable attribute keys and their canonical types. A
 contact created through the API is account-global and joins no list on its own, so a campaign to
 lists cannot reach it until it is added to a list (see below); a campaign to a segment can (see
 "Manage segments").
@@ -637,8 +649,16 @@ Pass a UUID or a raw email such as `User+Tag@Example.COM` to contact lookup, upd
 operations. The SDK percent-encodes that value exactly once as a URL path segment; do not pre-encode
 it. Prefer setting `unsubscribed: true` over deleting a contact when the goal is to stop marketing
 mail: unsubscribe is reversible and preserves history, while hard delete permanently removes the
-contact, its unsubscribe record, memberships, campaign-recipient records, opens, and clicks.
-Suppressions remain independent in either case.
+contact, its unsubscribe record, memberships, campaign-recipient records, opens, clicks, and
+automation runs, and a background job removes its stored events shortly after. Suppressions remain
+independent in either case.
+
+A contact's `external_id` is your own ID for it, at most 255 characters and unique in the account,
+or `null` when it has none. In `contacts.update()` and `batchUpsert()`, an empty string removes it,
+and `null` or leaving it out keeps it. An ID that another contact has answers `409`
+(`AhaSendConflictError`) to `create()` and `update()`; in a batch upsert it fails only that input,
+as does an ID that another input of the batch has. `contacts.list({ external_id })` finds the
+contact with exactly that ID, and events, simulations and test runs can name a contact by it.
 
 A contact's `language` holds its language as a base language code, such as `de`. Write it as a
 language code such as `de` or `de-AT`, or as a language name such as `German` or `Deutsch`. The
@@ -1049,6 +1069,292 @@ console.log("Recipients read.", { segmentCount: fromSegments.length });
   `campaigns.delete()` of a campaign that a segment names in a `campaign` condition, and
   `lists.delete()` of a list that a segment names in a `list` condition, answer `409` with a
   message that names those segments.
+
+## Contact fields
+
+`client.contactFields` manages the account's contact fields. A contact field is a key of a
+contact's `attributes`, with a label and a type: `string`, `number`, `boolean`, `date` or
+`timestamp`. The type sets how the values are stored, and segment and automation conditions compare
+the field by it.
+
+```ts
+// The SDK sends a fresh Idempotency-Key automatically and reuses it on its own retries.
+await client.contactFields.create({ key: "plan_tier", label: "Plan tier", type: "string" });
+
+// Contacts hold the field's values in `attributes`, under its key.
+await client.contacts.update("User+Tag@Example.COM", { attributes: { plan_tier: "pro" } });
+
+// Only the label changes; the key and the type never do.
+const field = await client.contactFields.update("plan_tier", { label: "Subscription plan" });
+const fields = await client.contactFields.list();
+console.log("Contact fields read.", { count: fields.data.length });
+
+await client.contactFields.delete(field.key);
+```
+
+- A key is 1–50 lower-case letters, numbers and underscores, and starts with a letter or an
+  underscore, so an email can print it. It cannot be another field's key, another field's label in
+  lower case with spaces as underscores, the key of a deleted field whose values are still being
+  removed, or a reserved key, which names built-in contact data or data that emails use: `and`,
+  `created_at`, `else`, `email`, `events`, `external_id`, `false`, `first_name`, `if`, `in`, `is`,
+  `language`, `last_name`, `maily_item`, `none`, `not`, `one_click_unsubscribe_url`, `or`,
+  `status`, `steps`, `subscriber_id`, `trigger`, `true`, `unsubscribe_link`, `unsubscribe_url`,
+  `view_browser_link` and `view_browser_url`.
+- A label is 1–50 letters, numbers, underscores and spaces. A field created without one takes its
+  key as its label.
+- A field's key and type never change: `update()` changes only the label. To change the type,
+  delete the field and create it again.
+- `delete()` removes the field at once, and its values from every contact in the background. Until
+  that is done, its key cannot be used for a new field. Emails that print the field print an empty
+  value.
+- `delete()` of a field that a segment or an automation uses answers `409`
+  (`AhaSendConflictError`), with a message that names them.
+- An account has at most 100 contact fields. `create()` answers `409` when it has them all, or when
+  the key or the label clashes, and `update()` answers `409` when the new label clashes. Unlike most
+  creates, the `409` of `create()` is not stored for the idempotency key, so a retry with the same
+  key runs again, for example after you delete a field.
+- Scopes: `contact-fields:read` to list and read fields, `contact-fields:write` to create them and
+  change their labels, and `contact-fields:delete` to delete them.
+
+## Send events
+
+`client.events` stores custom events of contacts, such as `order.created`, each with an optional
+`data` object. An automation's run starts, waits for or ends on an event (see "Manage
+automations"). `client.events.names` saves the types of the fields of an event's `data`.
+
+```ts
+// The SDK sends a fresh Idempotency-Key automatically and reuses it on its own retries.
+const receipt = await client.events.send({
+  event: "order.created",
+  email: "person@example.com",
+  data: { order_id: "A-1001", total: 49.9 },
+});
+console.log("Event stored.", { id: receipt.id, contactId: receipt.contact_id });
+
+const batch = await client.events.sendBatch({
+  data: [
+    { event: "order.created", email: "ada@example.com", data: { order_id: "A-1002" } },
+    {
+      event: "order.created",
+      external_id: "user_1042",
+      email: "grace@example.com",
+      data: { order_id: "A-1003" },
+    },
+  ],
+});
+// A 202 still carries per-event failures: `batch.data` holds one result per event, in order.
+const failures = batch.data.filter(({ outcome }) => outcome === "failed");
+console.log("Event batch stored.", { failedCount: failures.length });
+
+// Save the types of the event's fields, before or after its first event.
+await client.events.names.save("order.created", {
+  fields: { order_id: "string", total: "number" },
+});
+
+// list() reads one page, iterate() walks them all; name a contact, an event name, or both.
+const events = await client.events.list({ email: "User+Tag@Example.COM", event: "order.created" });
+console.log("Events read.", { count: events.data.length });
+```
+
+- Name the contact with `contact_id` alone, or with `email`, `external_id` or both. An `email` that
+  the account does not have makes the contact, enabled and on no list, with the event's
+  `external_id` when it has one; an `external_id` that the account does not have needs an `email`
+  too. An event never changes a contact that exists.
+- An event name is 1–100 letters, digits, dots, underscores, colons and hyphens, starts with a
+  letter or a digit, and cannot start with `contact.`, `segment.`, `message.`, `domain.` or
+  `suppression.`. A value that changes from event to event, such as an order ID, belongs in `data`,
+  not in the name.
+- `data` is a JSON object of at most 32,768 bytes as stored, nested at most 10 levels deep. A
+  request body over 64,000 bytes for `send()`, or over 500,000 bytes for `sendBatch()`, answers
+  `413` (`AhaSendAPIError` with `status` 413).
+- `occurred_at` says when the event happened, at most 5 minutes ahead of the server's time; left
+  out, it is the time the event was received. An event that happened more than 72 hours ago is
+  stored without dispatch: it starts, wakes and ends no run, `dispatched` is `false`, and its batch
+  outcome is `stored_not_dispatched`.
+- A refused event answers `400` with the reason, and nothing of it is stored. `sendBatch()` takes
+  1–100 events and checks each one alone, so a refused event does not stop the others: the answer
+  gives each event's `outcome` and `id`, or the `reason` it failed, in the order of the request. An
+  empty `data` is refused with `AhaSendConfigurationError` before anything is sent.
+- The idempotency key stores the events at most once, and stores and replays the `202` and the
+  `400`. A batch over the account's batch request rate answers `429` (`AhaSendRateLimitError`) with
+  `Retry-After`, and the SDK retries it after that delay with the same key. Send an event that
+  failed because of an error in AhaSend again in a new request, with a new key.
+- `list()` and `iterate()` need a contact, named by one of `contact_id`, `email` and `external_id`,
+  an event name, or both, and give the latest received first. A contact that the account does not
+  have answers `404`. A read that takes more than 15 seconds answers `503` (`AhaSendServerError`),
+  which the SDK retries; narrow the window with `from_time` and `to_time`. Events are kept 180 days.
+- `names.save()` gives each field of an event's `data` a type: `string`, `number`, `boolean` or
+  `date`. Each later event of the name stores those fields as their types, and an event with a
+  value that does not fit is refused; events stored before stay as they are. The types replace all
+  the types that the name had. No event needs a saved name.
+- `names.list()` returns the account's event names, the ones it has events of and the ones it
+  saved, each with its field types and, in `last_event_on`, the day of its last event. An account
+  has at most 500 names, the saved ones included, and an event with a new name is refused when it
+  has them all.
+- `names.delete()` deletes a name without a `last_event_on`: a saved name that has had no event, or
+  whose last event was removed after the 180 days. A name with a last event answers `409`
+  (`AhaSendConflictError`), with a message that says when it can be deleted; deleting the contact
+  does not clear the day of the last event.
+- Scopes: `events:send` to send events; `events:read` and `contacts:read` to list them;
+  `events:read` to read event names, `events:write` to save them and `events:delete` to delete them.
+
+## Manage automations
+
+`client.automations` runs a series of steps for one contact at a time: it sends email, waits,
+checks conditions, waits for events and writes the contact. A custom event, a change of a list
+membership, a segment's entry or exit, or a new contact starts a run. `create()` and `update()`
+write the draft, and `publish()` makes it the version that new runs start on:
+
+```ts
+import type { AutomationDefinition } from "@ahasend/sdk";
+
+const definition: AutomationDefinition = {
+  schema_version: 1,
+  triggers: [{ type: "event", event: "order.created" }],
+  entry: { mode: "every_time", key: "trigger.data.order_id" },
+  start: "confirm",
+  steps: [
+    {
+      id: "confirm",
+      type: "send_email",
+      config: {
+        template_id: "00000000-0000-4000-8000-000000000009",
+        domain_id: "00000000-0000-4000-8000-000000000020",
+        from: "orders",
+        from_name: "Example Shop",
+      },
+      next: { default: "wait" },
+    },
+    { id: "wait", type: "delay", config: { duration: "3d" }, next: { default: "delivered" } },
+    {
+      id: "delivered",
+      type: "wait_for_event",
+      config: { event: "order.delivered", timeout: "7d" },
+      next: { timeout: "late" },
+    },
+    {
+      id: "late",
+      type: "add_to_list",
+      config: { list_id: "00000000-0000-4000-8000-000000000010" },
+    },
+  ],
+};
+
+// The SDK sends a fresh Idempotency-Key automatically and reuses it on its own retries.
+const automation = await client.automations.create({
+  name: "Order follow-up",
+  type: "transactional",
+  timezone: "Europe/Berlin",
+  definition,
+});
+// A draft can be unfinished: `problems` names what a publish refuses, each by its path.
+console.log("Automation drafted.", {
+  id: automation.id,
+  problemCount: automation.problems?.length ?? 0,
+});
+
+// With ifRevision, a save that came after this read makes the publish answer 412.
+const published = await client.automations.publish(automation.id, {
+  ifRevision: automation.revision,
+});
+// A publish that waits for the content checks of its emails leaves the draft `validating`.
+console.log("Automation published.", { id: published.id, status: published.draft?.status });
+
+// An event of the trigger now starts a run for its contact.
+await client.events.send({
+  event: "order.created",
+  email: "person@example.com",
+  data: { order_id: "A-1001" },
+});
+
+// A test run acts for real on its contact; with sandbox, its emails are not delivered.
+const run = await client.automations.test(automation.id, {
+  version: "published",
+  email: "User+Tag@Example.COM",
+  data: { order_id: "A-1002" },
+  sandbox: true,
+});
+
+// Run this later, once the test run has moved on to the delay step and waits on its clock there.
+const current = await client.automations.runs.get(automation.id, run.id);
+if (current.step_id === "wait" && current.clock_wake_at !== null) {
+  await client.automations.runs.skipWait(automation.id, run.id, { step_id: "wait" });
+}
+```
+
+- `type` is `marketing` or `transactional`, and cannot change after the first publish. A
+  `marketing` automation sends campaign templates on the marketing path, with an unsubscribe link,
+  to contacts who may get marketing email; a `transactional` one sends transactional templates, as
+  a template message is sent. Either can send an email that was made in the dashboard for the
+  automation.
+- The API checks a definition, and the SDK checks none of it. A definition with a fault of
+  structure, such as a `next` that names no step, answers `400` with a message that names each
+  fault by its path. Any other definition is saved as a draft, an unfinished one too, and
+  `problems` names what it lacks and what a publish refuses, up to 1,000, with `problems_total`
+  counting them all. `create()`, `update()` and `get()` give `problems`; every other method gives
+  `null`.
+- `publish()` makes the draft the version that new runs start on; the version it replaces is
+  `retired`, and its live runs finish on it. A draft with any problem answers `400`, and an
+  automation without a draft answers `409`. `versions.list()` and `iterate()` page through the
+  draft, the published version and the retired versions, newest first, at most 20 to a page.
+- A marketing automation with an email step waits for the content checks of its emails:
+  `publish()` answers `202` and returns the automation with `draft.status` `validating` until they
+  pass, and `withResponse()` gives the status. When a check fails, the version is a `draft` again,
+  and its `check_note` names the email step and what to do.
+- `revision` is 1 for a new automation, and each `update()` raises it by one. Pass it as
+  `ifRevision` to `update()` and `publish()`, which the SDK sends as the `If-Match` header: when a
+  save came after your read, the API answers `412` (`AhaSendAPIError` with `status` 412) and
+  changes nothing, so read the automation again. The SDK retries an `update()` after a 5xx or a lost
+  answer, so a retry whose first attempt went through also answers `412`. `defaultHeaders` and
+  `options.headers` cannot set `If-Match`.
+- `state` is `draft` until the first publish makes it `active`. `pause()` makes it `paused`: no run
+  starts, and each live run holds in its step until `resume()` makes it `active` again. `stop()`
+  makes it `stopped`: no run starts, and the live runs go on to their end. An event while the
+  automation is `paused` or `stopped` starts no run, also after a resume. `cancelRuns()` ends every
+  live run as `cancelled`, test runs included, and leaves the state as it is.
+- `delete()` of an automation with live runs, test runs included, answers `409`: cancel them, or
+  wait for them to end, first.
+- `test()` starts a test run of the draft or the published version for one contact, named by one
+  of `contact_id`, `email` and `external_id`, also when the automation is not `active`. A test run
+  acts for real on that contact, and counts in no entry rule and no usage. With `sandbox: true`, its
+  emails are sandbox messages, which are not delivered. Its clock moves only with
+  `runs.skipWait()`, which ends the wait that the run waits in, and `runs.sendEvent()` gives a run
+  at a `wait_for_event` step the event that it waits for. Both name the step that the run is at, so
+  a request sent again after the run moved on answers `409` and changes nothing. A test run that
+  stays in one step for 7 days ends as `cancelled`.
+- A test of a marketing draft counts its emails against the account's daily test emails, which
+  campaign tests count too, unless it is a sandbox test. A test that would go over them answers
+  `429` (`AhaSendRateLimitError`), which the SDK retries with the same key.
+- `preview()` counts, per trigger of a definition, the stored events of a window of at most 30 days
+  that the trigger matches, and the runs that the entry rule would have started from them.
+  `simulate()` runs a definition for one contact without acting: it stores no run, sends no email,
+  changes no contact or list, and jumps over each wait. Neither saves anything, and neither takes an
+  idempotency key, so the SDK sends each once; `simulate()` answers `503` (`AhaSendServerError`)
+  when it cannot read the contact's events within 15 seconds.
+- `getStats()` gives the numbers of each step, of the runs that are not test runs: the visits by
+  exit and outcome, the runs in the step now, the runs that entered it, and the email counts of a
+  `send_email` step. `from_time` and `to_time` bound every number but the runs in the step now.
+- `runs.list()` and `iterate()` page through an automation's runs, newest first, test runs
+  included, and take a `status` filter; `runs.get()` returns one run with its step visits, and
+  `runs.cancel()` ends a live run as `cancelled`. `client.contacts.automationRuns.list()` pages
+  through one contact's runs in every automation, by UUID or raw email. A run is kept 30 days after
+  it ends.
+- A write while the automation is being changed answers `409` (`AhaSendConflictError`) and changes
+  nothing; call again in a moment. A `pause()`, `resume()` or `stop()` that the automation's state
+  does not take, and a `runs.cancel()` of a run that has ended, answer `409` too. The SDK does not
+  retry these refusals.
+- An account has at most 100 automations, deleted ones not counted. `create()` answers `409` when
+  it has them all, and `test()` answers `409` when the version is missing or the run cannot start
+  for the contact. Like every 4xx of these two methods, the refusal is not stored for the
+  idempotency key, so a retry with the same key runs again.
+- A domain, template, campaign template, campaign, list, segment or contact field that a draft or a
+  published version uses cannot be deleted: its `delete()` answers `409` with a message that names
+  the automations.
+- Scopes: `automations:read` to list and read automations, their versions and their statistics;
+  `automations:write` to create, change, publish, control and test them and to cancel and move
+  runs; and `automations:delete` to delete them. Reading runs, `preview()` and `simulate()` need
+  `automations:read` and also `contacts:read`, and `test()` needs `automations:write` and also
+  `contacts:read`.
 
 ## Domain sending type and pauses
 
