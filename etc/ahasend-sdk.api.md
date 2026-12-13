@@ -2620,7 +2620,7 @@ export interface SaveEventNameRequest {
 }
 
 // @public (undocumented)
-export const SDK_VERSION = "0.8.0";
+export const SDK_VERSION = "0.9.0";
 
 // @public
 export interface Segment {
