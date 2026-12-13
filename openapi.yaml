@@ -17497,7 +17497,37 @@ paths:
             application/json:
               schema:
                 $ref: '#/components/schemas/ErrorResponse'
+
       x-code-samples:
+        - lang: go
+          label: AhaSend Go SDK
+          source: |
+            package main
+
+            import (
+              "context"
+              "fmt"
+              "log"
+              "os"
+
+              "github.com/AhaSend/ahasend-go/api"
+              "github.com/google/uuid"
+            )
+
+            func main() {
+              client := api.NewAPIClient(api.WithAPIKey(os.Getenv("AHASEND_API_KEY")))
+              accountID := uuid.MustParse(os.Getenv("AHASEND_ACCOUNT_ID"))
+              ctx := context.Background()
+
+              response, _, err := client.ContactFieldsAPI.GetContactFields(ctx, accountID)
+              if err != nil {
+                log.Fatalf("Error listing contact fields: %v", err)
+              }
+              for _, field := range response.Data {
+                fmt.Printf("%s %q (%s)\n", field.Key, field.Label, field.Type)
+              }
+            }
+
         - lang: javascript
           label: Node.js 22+ (AhaSend SDK)
           source: |
@@ -17603,7 +17633,43 @@ paths:
             application/json:
               schema:
                 $ref: '#/components/schemas/ErrorResponse'
+
       x-code-samples:
+        - lang: go
+          label: AhaSend Go SDK
+          source: |
+            package main
+
+            import (
+              "context"
+              "fmt"
+              "log"
+              "os"
+
+              "github.com/AhaSend/ahasend-go"
+              "github.com/AhaSend/ahasend-go/api"
+              "github.com/AhaSend/ahasend-go/models/common"
+              "github.com/AhaSend/ahasend-go/models/requests"
+              "github.com/google/uuid"
+            )
+
+            func main() {
+              client := api.NewAPIClient(api.WithAPIKey(os.Getenv("AHASEND_API_KEY")))
+              accountID := uuid.MustParse(os.Getenv("AHASEND_ACCOUNT_ID"))
+              ctx := context.Background()
+
+              // The key and the type never change; only the label can.
+              response, _, err := client.ContactFieldsAPI.CreateContactField(ctx, accountID, requests.CreateContactFieldRequest{
+                Key:   "plan_tier",
+                Label: ahasend.String("Plan tier"),
+                Type:  common.ContactFieldTypeString,
+              })
+              if err != nil {
+                log.Fatalf("Error creating contact field: %v", err)
+              }
+              fmt.Printf("Created contact field %s\n", response.Key)
+            }
+
         - lang: javascript
           label: Node.js 22+ (AhaSend SDK)
           source: |
@@ -17691,7 +17757,35 @@ paths:
             application/json:
               schema:
                 $ref: '#/components/schemas/ErrorResponse'
+
       x-code-samples:
+        - lang: go
+          label: AhaSend Go SDK
+          source: |
+            package main
+
+            import (
+              "context"
+              "fmt"
+              "log"
+              "os"
+
+              "github.com/AhaSend/ahasend-go/api"
+              "github.com/google/uuid"
+            )
+
+            func main() {
+              client := api.NewAPIClient(api.WithAPIKey(os.Getenv("AHASEND_API_KEY")))
+              accountID := uuid.MustParse(os.Getenv("AHASEND_ACCOUNT_ID"))
+              ctx := context.Background()
+
+              response, _, err := client.ContactFieldsAPI.GetContactField(ctx, accountID, "plan_tier")
+              if err != nil {
+                log.Fatalf("Error getting contact field: %v", err)
+              }
+              fmt.Printf("%q (%s)\n", response.Label, response.Type)
+            }
+
         - lang: javascript
           label: Node.js 22+ (AhaSend SDK)
           source: |
@@ -17804,7 +17898,38 @@ paths:
             application/json:
               schema:
                 $ref: '#/components/schemas/ErrorResponse'
+
       x-code-samples:
+        - lang: go
+          label: AhaSend Go SDK
+          source: |
+            package main
+
+            import (
+              "context"
+              "fmt"
+              "log"
+              "os"
+
+              "github.com/AhaSend/ahasend-go/api"
+              "github.com/AhaSend/ahasend-go/models/requests"
+              "github.com/google/uuid"
+            )
+
+            func main() {
+              client := api.NewAPIClient(api.WithAPIKey(os.Getenv("AHASEND_API_KEY")))
+              accountID := uuid.MustParse(os.Getenv("AHASEND_ACCOUNT_ID"))
+              ctx := context.Background()
+
+              response, _, err := client.ContactFieldsAPI.UpdateContactField(ctx, accountID, "plan_tier", requests.UpdateContactFieldRequest{
+                Label: "Plan level",
+              })
+              if err != nil {
+                log.Fatalf("Error updating contact field: %v", err)
+              }
+              fmt.Println(response.Label)
+            }
+
         - lang: javascript
           label: Node.js 22+ (AhaSend SDK)
           source: |
@@ -17901,7 +18026,36 @@ paths:
             application/json:
               schema:
                 $ref: '#/components/schemas/ErrorResponse'
+
       x-code-samples:
+        - lang: go
+          label: AhaSend Go SDK
+          source: |
+            package main
+
+            import (
+              "context"
+              "fmt"
+              "log"
+              "os"
+
+              "github.com/AhaSend/ahasend-go/api"
+              "github.com/google/uuid"
+            )
+
+            func main() {
+              client := api.NewAPIClient(api.WithAPIKey(os.Getenv("AHASEND_API_KEY")))
+              accountID := uuid.MustParse(os.Getenv("AHASEND_ACCOUNT_ID"))
+              ctx := context.Background()
+
+              // The field's values leave every contact in the background.
+              response, _, err := client.ContactFieldsAPI.DeleteContactField(ctx, accountID, "plan_tier")
+              if err != nil {
+                log.Fatalf("Error deleting contact field: %v", err)
+              }
+              fmt.Println(response.Message)
+            }
+
         - lang: javascript
           label: Node.js 22+ (AhaSend SDK)
           source: |
@@ -20589,7 +20743,47 @@ paths:
             application/json:
               schema:
                 $ref: '#/components/schemas/ErrorResponse'
+
       x-code-samples:
+        - lang: go
+          label: AhaSend Go SDK
+          source: |
+            package main
+
+            import (
+              "context"
+              "fmt"
+              "log"
+              "os"
+
+              "github.com/AhaSend/ahasend-go"
+              "github.com/AhaSend/ahasend-go/api"
+              "github.com/AhaSend/ahasend-go/models/requests"
+              "github.com/google/uuid"
+            )
+
+            func main() {
+              client := api.NewAPIClient(api.WithAPIKey(os.Getenv("AHASEND_API_KEY")))
+              accountID := uuid.MustParse(os.Getenv("AHASEND_ACCOUNT_ID"))
+              ctx := context.Background()
+
+              // An email that the account does not have makes the contact. The SDK
+              // sends a fresh Idempotency-Key with this POST and reuses it on its own
+              // retries, so a retried request stores the event once.
+              response, _, err := client.EventsAPI.SendEvent(ctx, accountID, requests.SendEventRequest{
+                Event: "order.created",
+                Email: ahasend.String("ada@example.com"),
+                Data: map[string]any{
+                  "order_id": "A-1042",
+                  "total":    129.5,
+                },
+              })
+              if err != nil {
+                log.Fatalf("Error sending event: %v", err)
+              }
+              fmt.Printf("Stored event %s of contact %s (dispatched: %t)\n", response.ID, response.ContactID, response.Dispatched)
+            }
+
         - lang: javascript
           label: Node.js 22+ (AhaSend SDK)
           source: |
@@ -20737,7 +20931,43 @@ paths:
                 $ref: '#/components/schemas/ErrorResponse'
               example:
                 message: 'The events could not be read within 15 seconds. Narrow the time window with from_time and to_time, and try again.'
+
       x-code-samples:
+        - lang: go
+          label: AhaSend Go SDK
+          source: |
+            package main
+
+            import (
+              "context"
+              "fmt"
+              "log"
+              "os"
+
+              "github.com/AhaSend/ahasend-go"
+              "github.com/AhaSend/ahasend-go/api"
+              "github.com/AhaSend/ahasend-go/models/requests"
+              "github.com/google/uuid"
+            )
+
+            func main() {
+              client := api.NewAPIClient(api.WithAPIKey(os.Getenv("AHASEND_API_KEY")))
+              accountID := uuid.MustParse(os.Getenv("AHASEND_ACCOUNT_ID"))
+              ctx := context.Background()
+
+              // The latest received events come first.
+              response, _, err := client.EventsAPI.GetEvents(ctx, accountID, requests.GetEventsParams{
+                Email: ahasend.String("ada@example.com"),
+                Event: ahasend.String("order.created"),
+              })
+              if err != nil {
+                log.Fatalf("Error listing events: %v", err)
+              }
+              for _, event := range response.Data {
+                fmt.Printf("%s %s %v\n", event.Event, event.ReceivedAt, event.Data)
+              }
+            }
+
         - lang: javascript
           label: Node.js 22+ (AhaSend SDK)
           source: |
@@ -20858,7 +21088,58 @@ paths:
             application/json:
               schema:
                 $ref: '#/components/schemas/ErrorResponse'
+
       x-code-samples:
+        - lang: go
+          label: AhaSend Go SDK
+          source: |
+            package main
+
+            import (
+              "context"
+              "fmt"
+              "log"
+              "os"
+
+              "github.com/AhaSend/ahasend-go"
+              "github.com/AhaSend/ahasend-go/api"
+              "github.com/AhaSend/ahasend-go/models/common"
+              "github.com/AhaSend/ahasend-go/models/requests"
+              "github.com/google/uuid"
+            )
+
+            func main() {
+              client := api.NewAPIClient(api.WithAPIKey(os.Getenv("AHASEND_API_KEY")))
+              accountID := uuid.MustParse(os.Getenv("AHASEND_ACCOUNT_ID"))
+              ctx := context.Background()
+
+              response, _, err := client.EventsAPI.SendEventBatch(ctx, accountID, requests.SendEventBatchRequest{
+                Data: []requests.SendEventRequest{
+                  {
+                    Event: "order.created",
+                    Email: ahasend.String("ada@example.com"),
+                    Data:  map[string]any{"order_id": "A-1042"},
+                  },
+                  {
+                    Event:      "order.created",
+                    Email:      ahasend.String("grace@example.com"),
+                    ExternalID: ahasend.String("crm-1042"),
+                    Data:       map[string]any{"order_id": "A-1043"},
+                  },
+                },
+              })
+              if err != nil {
+                log.Fatalf("Error sending events: %v", err)
+              }
+              // Each event is checked alone: a refused event does not stop the others.
+              fmt.Printf("Stored %d, failed %d\n", response.Stored, response.Failed)
+              for _, result := range response.Data {
+                if result.Outcome == common.EventOutcomeFailed {
+                  fmt.Printf("Event %d failed: %s\n", result.Position, result.Reason)
+                }
+              }
+            }
+
         - lang: javascript
           label: Node.js 22+ (AhaSend SDK)
           source: |
@@ -20940,7 +21221,41 @@ paths:
             application/json:
               schema:
                 $ref: '#/components/schemas/ErrorResponse'
+
       x-code-samples:
+        - lang: go
+          label: AhaSend Go SDK
+          source: |
+            package main
+
+            import (
+              "context"
+              "fmt"
+              "log"
+              "os"
+
+              "github.com/AhaSend/ahasend-go/api"
+              "github.com/google/uuid"
+            )
+
+            func main() {
+              client := api.NewAPIClient(api.WithAPIKey(os.Getenv("AHASEND_API_KEY")))
+              accountID := uuid.MustParse(os.Getenv("AHASEND_ACCOUNT_ID"))
+              ctx := context.Background()
+
+              response, _, err := client.EventsAPI.GetEventNames(ctx, accountID)
+              if err != nil {
+                log.Fatalf("Error listing event names: %v", err)
+              }
+              for _, name := range response.Data {
+                lastEvent := "none"
+                if name.LastEventOn != nil {
+                  lastEvent = *name.LastEventOn
+                }
+                fmt.Printf("%s (last event: %s)\n", name.Name, lastEvent)
+              }
+            }
+
         - lang: javascript
           label: Node.js 22+ (AhaSend SDK)
           source: |
@@ -21024,7 +21339,37 @@ paths:
             application/json:
               schema:
                 $ref: '#/components/schemas/ErrorResponse'
+
       x-code-samples:
+        - lang: go
+          label: AhaSend Go SDK
+          source: |
+            package main
+
+            import (
+              "context"
+              "fmt"
+              "log"
+              "os"
+
+              "github.com/AhaSend/ahasend-go/api"
+              "github.com/google/uuid"
+            )
+
+            func main() {
+              client := api.NewAPIClient(api.WithAPIKey(os.Getenv("AHASEND_API_KEY")))
+              accountID := uuid.MustParse(os.Getenv("AHASEND_ACCOUNT_ID"))
+              ctx := context.Background()
+
+              response, _, err := client.EventsAPI.GetEventName(ctx, accountID, "order.created")
+              if err != nil {
+                log.Fatalf("Error getting event name: %v", err)
+              }
+              for field, fieldType := range response.Fields {
+                fmt.Printf("%s: %s\n", field, fieldType)
+              }
+            }
+
         - lang: javascript
           label: Node.js 22+ (AhaSend SDK)
           source: |
@@ -21132,7 +21477,46 @@ paths:
             application/json:
               schema:
                 $ref: '#/components/schemas/ErrorResponse'
+
       x-code-samples:
+        - lang: go
+          label: AhaSend Go SDK
+          source: |
+            package main
+
+            import (
+              "context"
+              "fmt"
+              "log"
+              "os"
+
+              "github.com/AhaSend/ahasend-go/api"
+              "github.com/AhaSend/ahasend-go/models/common"
+              "github.com/AhaSend/ahasend-go/models/requests"
+              "github.com/google/uuid"
+            )
+
+            func main() {
+              client := api.NewAPIClient(api.WithAPIKey(os.Getenv("AHASEND_API_KEY")))
+              accountID := uuid.MustParse(os.Getenv("AHASEND_ACCOUNT_ID"))
+              ctx := context.Background()
+
+              // The types replace all the types that the name had, and hold for the
+              // events that come after the save.
+              response, _, err := client.EventsAPI.SaveEventName(ctx, accountID, "order.created", requests.SaveEventNameRequest{
+                Fields: common.EventNameFields{
+                  "total":   common.EventFieldTypeNumber,
+                  "paid_at": common.EventFieldTypeDate,
+                },
+              })
+              if err != nil {
+                log.Fatalf("Error saving event name: %v", err)
+              }
+              for field, fieldType := range response.Fields {
+                fmt.Printf("%s: %s\n", field, fieldType)
+              }
+            }
+
         - lang: javascript
           label: Node.js 22+ (AhaSend SDK)
           source: |
@@ -21237,7 +21621,36 @@ paths:
             application/json:
               schema:
                 $ref: '#/components/schemas/ErrorResponse'
+
       x-code-samples:
+        - lang: go
+          label: AhaSend Go SDK
+          source: |
+            package main
+
+            import (
+              "context"
+              "fmt"
+              "log"
+              "os"
+
+              "github.com/AhaSend/ahasend-go/api"
+              "github.com/google/uuid"
+            )
+
+            func main() {
+              client := api.NewAPIClient(api.WithAPIKey(os.Getenv("AHASEND_API_KEY")))
+              accountID := uuid.MustParse(os.Getenv("AHASEND_ACCOUNT_ID"))
+              ctx := context.Background()
+
+              // A name with the day of a last event cannot be deleted yet.
+              response, _, err := client.EventsAPI.DeleteEventName(ctx, accountID, "order.created")
+              if err != nil {
+                log.Fatalf("Error deleting event name: %v", err)
+              }
+              fmt.Println(response.Message)
+            }
+
         - lang: javascript
           label: Node.js 22+ (AhaSend SDK)
           source: |
@@ -21325,7 +21738,38 @@ paths:
             application/json:
               schema:
                 $ref: '#/components/schemas/ErrorResponse'
+
       x-code-samples:
+        - lang: go
+          label: AhaSend Go SDK
+          source: |
+            package main
+
+            import (
+              "context"
+              "fmt"
+              "log"
+              "os"
+
+              "github.com/AhaSend/ahasend-go/api"
+              "github.com/AhaSend/ahasend-go/models/requests"
+              "github.com/google/uuid"
+            )
+
+            func main() {
+              client := api.NewAPIClient(api.WithAPIKey(os.Getenv("AHASEND_API_KEY")))
+              accountID := uuid.MustParse(os.Getenv("AHASEND_ACCOUNT_ID"))
+              ctx := context.Background()
+
+              response, _, err := client.AutomationsAPI.GetAutomations(ctx, accountID, requests.GetAutomationsParams{})
+              if err != nil {
+                log.Fatalf("Error listing automations: %v", err)
+              }
+              for _, automation := range response.Data {
+                fmt.Printf("%s %s (revision %d)\n", automation.Name, automation.State, automation.Revision)
+              }
+            }
+
         - lang: javascript
           label: Node.js 22+ (AhaSend SDK)
           source: |
@@ -21424,7 +21868,138 @@ paths:
             application/json:
               schema:
                 $ref: '#/components/schemas/ErrorResponse'
+
       x-code-samples:
+        - lang: go
+          label: AhaSend Go SDK
+          source: |
+            package main
+
+            import (
+              "context"
+              "fmt"
+              "log"
+              "os"
+
+              "github.com/AhaSend/ahasend-go"
+              "github.com/AhaSend/ahasend-go/api"
+              "github.com/AhaSend/ahasend-go/models/common"
+              "github.com/AhaSend/ahasend-go/models/requests"
+              "github.com/google/uuid"
+            )
+
+            func main() {
+              client := api.NewAPIClient(api.WithAPIKey(os.Getenv("AHASEND_API_KEY")))
+              accountID := uuid.MustParse(os.Getenv("AHASEND_ACCOUNT_ID"))
+              ctx := context.Background()
+
+              // IDs in a definition are strings.
+              listID := "6f1c2a52-8f2e-4d8e-9a3b-1c2d3e4f5a6b"
+              domainID := "14b3c2d1-5e6f-4a7b-8c9d-0e1f2a3b4c5d"
+
+              // An order over 100, or a new confirmed list member, starts a run, once
+              // per order. The run thanks the contact, waits up to 3 days for the
+              // order to be paid, and stores the order on the contact or sends a
+              // reminder. A cancelled order ends the run.
+              definition := common.AutomationDefinition{
+                SchemaVersion: common.AutomationSchemaVersion,
+                Triggers: []common.AutomationTrigger{
+                  {Event: &common.AutomationEventTrigger{
+                    Event: "order.created",
+                    Filter: &common.AutomationConditionGroup{
+                      Match: common.AutomationMatchAll,
+                      Conditions: []common.AutomationConditionRule{
+                        {Condition: &common.AutomationCondition{
+                          Field: "event.data.total",
+                          Op:    common.SegmentOpGreater,
+                          Value: &common.AutomationValue{Number: ahasend.Float64(100)},
+                        }},
+                      },
+                    },
+                  }},
+                  {List: &common.AutomationListTrigger{
+                    ListID: listID,
+                    On:     common.AutomationOnSubscribed,
+                  }},
+                },
+                Entry: &common.AutomationEntry{
+                  Mode: common.AutomationEntryOnce,
+                  Key:  "trigger.data.order_id",
+                },
+                ExitOn: []common.AutomationExitRule{
+                  {Event: &common.AutomationEventExitRule{Event: "order.cancelled"}},
+                },
+                Start: "welcome",
+                Steps: []common.AutomationStep{
+                  {SendEmail: &common.AutomationSendEmailStep{
+                    ID: "welcome",
+                    Config: &common.AutomationSendEmailConfig{
+                      TemplateID: "9a2e7c41-0b3d-4f5e-8a6b-7c8d9e0f1a2b",
+                      DomainID:   domainID,
+                      From:       "hello",
+                      FromName:   "Shop",
+                    },
+                    Next: map[string]string{common.AutomationNextDefault: "wait_paid"},
+                  }},
+                  {WaitForEvent: &common.AutomationWaitForEventStep{
+                    ID: "wait_paid",
+                    Config: &common.AutomationWaitForEventConfig{
+                      Event:   "order.paid",
+                      Timeout: "3d",
+                      Filter: &common.AutomationConditionGroup{
+                        Match: common.AutomationMatchAll,
+                        Conditions: []common.AutomationConditionRule{
+                          {Condition: &common.AutomationCondition{
+                            Field: "event.data.order_id",
+                            Op:    common.SegmentOpEqual,
+                            Value: &common.AutomationValue{Path: &common.AutomationPathValue{Path: "trigger.data.order_id"}},
+                          }},
+                        },
+                      },
+                    },
+                    Next: map[string]string{
+                      common.AutomationNextReceived: "thanks",
+                      common.AutomationNextTimeout:  "remind",
+                    },
+                  }},
+                  {UpdateContact: &common.AutomationUpdateContactStep{
+                    ID: "thanks",
+                    Config: &common.AutomationUpdateContactConfig{
+                      Fields: map[string]*common.AutomationValue{
+                        "attributes.last_order": {Path: &common.AutomationPathValue{Path: "trigger.data.order_id"}},
+                      },
+                    },
+                  }},
+                  {SendEmail: &common.AutomationSendEmailStep{
+                    ID: "remind",
+                    Config: &common.AutomationSendEmailConfig{
+                      TemplateID: "2c4e6a8b-1d3f-4a5b-9c7d-8e0f1a2b3c4d",
+                      DomainID:   domainID,
+                      From:       "hello",
+                      FromName:   "Shop",
+                    },
+                  }},
+                },
+              }
+
+              // The SDK sends a fresh Idempotency-Key with this POST and reuses it on
+              // its own retries, so a retried request creates no second automation.
+              response, _, err := client.AutomationsAPI.CreateAutomation(ctx, accountID, requests.CreateAutomationRequest{
+                Name:       "Order follow-up",
+                Type:       common.AutomationTypeTransactional,
+                Timezone:   ahasend.String("Europe/Berlin"),
+                Definition: &definition,
+              })
+              if err != nil {
+                log.Fatalf("Error creating automation: %v", err)
+              }
+              fmt.Printf("Created automation %s (%s)\n", response.ID, response.State)
+              // A draft can be unfinished; a publish refuses it while it has problems.
+              for _, problem := range response.Problems {
+                fmt.Printf("Problem at %s: %s\n", problem.Path, problem.Message)
+              }
+            }
+
         - lang: javascript
           label: Node.js 22+ (AhaSend SDK)
           source: |
@@ -21607,7 +22182,70 @@ paths:
             application/json:
               schema:
                 $ref: '#/components/schemas/ErrorResponse'
+
       x-code-samples:
+        - lang: go
+          label: AhaSend Go SDK
+          source: |
+            package main
+
+            import (
+              "context"
+              "fmt"
+              "log"
+              "os"
+
+              "github.com/AhaSend/ahasend-go"
+              "github.com/AhaSend/ahasend-go/api"
+              "github.com/AhaSend/ahasend-go/models/common"
+              "github.com/AhaSend/ahasend-go/models/requests"
+              "github.com/google/uuid"
+            )
+
+            func main() {
+              client := api.NewAPIClient(api.WithAPIKey(os.Getenv("AHASEND_API_KEY")))
+              accountID := uuid.MustParse(os.Getenv("AHASEND_ACCOUNT_ID"))
+              ctx := context.Background()
+
+              // The preview reads only the triggers and the entry rule, over the last
+              // 30 days, and saves nothing.
+              response, _, err := client.AutomationsAPI.PreviewAutomation(ctx, accountID, requests.PreviewAutomationRequest{
+                Type: common.AutomationTypeTransactional,
+                Definition: common.AutomationDefinition{
+                  SchemaVersion: common.AutomationSchemaVersion,
+                  Triggers: []common.AutomationTrigger{
+                    {Event: &common.AutomationEventTrigger{
+                      Event: "order.created",
+                      Filter: &common.AutomationConditionGroup{
+                        Match: common.AutomationMatchAll,
+                        Conditions: []common.AutomationConditionRule{
+                          {Condition: &common.AutomationCondition{
+                            Field: "event.data.total",
+                            Op:    common.SegmentOpGreater,
+                            Value: &common.AutomationValue{Number: ahasend.Float64(100)},
+                          }},
+                        },
+                      },
+                    }},
+                  },
+                  Entry: &common.AutomationEntry{
+                    Mode: common.AutomationEntryOnce,
+                    Key:  "trigger.data.order_id",
+                  },
+                },
+              })
+              if err != nil {
+                log.Fatalf("Error previewing automation: %v", err)
+              }
+              for _, trigger := range response.Triggers {
+                if trigger.Events == nil || trigger.Runs == nil {
+                  fmt.Printf("Trigger %d: not read in time\n", trigger.Position)
+                  continue
+                }
+                fmt.Printf("Trigger %d: %d events, %d runs\n", trigger.Position, *trigger.Events, *trigger.Runs)
+              }
+            }
+
         - lang: javascript
           label: Node.js 22+ (AhaSend SDK)
           source: |
@@ -21729,7 +22367,63 @@ paths:
                 $ref: '#/components/schemas/ErrorResponse'
               example:
                 message: "The contact's events could not be read within 15 seconds. Try again."
+
       x-code-samples:
+        - lang: go
+          label: AhaSend Go SDK
+          source: |
+            package main
+
+            import (
+              "context"
+              "fmt"
+              "log"
+              "os"
+
+              "github.com/AhaSend/ahasend-go"
+              "github.com/AhaSend/ahasend-go/api"
+              "github.com/AhaSend/ahasend-go/models/common"
+              "github.com/AhaSend/ahasend-go/models/requests"
+              "github.com/google/uuid"
+            )
+
+            func main() {
+              client := api.NewAPIClient(api.WithAPIKey(os.Getenv("AHASEND_API_KEY")))
+              accountID := uuid.MustParse(os.Getenv("AHASEND_ACCOUNT_ID"))
+              ctx := context.Background()
+
+              // The simulation stores no run, sends no email and changes no contact.
+              response, _, err := client.AutomationsAPI.SimulateAutomation(ctx, accountID, requests.SimulateAutomationRequest{
+                Type: common.AutomationTypeTransactional,
+                Definition: common.AutomationDefinition{
+                  SchemaVersion: common.AutomationSchemaVersion,
+                  Triggers: []common.AutomationTrigger{
+                    {Event: &common.AutomationEventTrigger{Event: "order.created"}},
+                  },
+                  Start: "store_order",
+                  Steps: []common.AutomationStep{
+                    {UpdateContact: &common.AutomationUpdateContactStep{
+                      ID: "store_order",
+                      Config: &common.AutomationUpdateContactConfig{
+                        Fields: map[string]*common.AutomationValue{
+                          "attributes.last_order": {Path: &common.AutomationPathValue{Path: "trigger.data.order_id"}},
+                        },
+                      },
+                    }},
+                  },
+                },
+                Email: ahasend.String("ada@example.com"),
+                Data:  map[string]any{"order_id": "A-1042", "total": 129.5},
+              })
+              if err != nil {
+                log.Fatalf("Error simulating automation: %v", err)
+              }
+              fmt.Printf("Status: %s\n", response.Status)
+              for _, step := range response.Steps {
+                fmt.Printf("%s: %s\n", step.StepType, step.Outcome)
+              }
+            }
+
         - lang: javascript
           label: Node.js 22+ (AhaSend SDK)
           source: |
@@ -21828,7 +22522,41 @@ paths:
             application/json:
               schema:
                 $ref: '#/components/schemas/ErrorResponse'
+
       x-code-samples:
+        - lang: go
+          label: AhaSend Go SDK
+          source: |
+            package main
+
+            import (
+              "context"
+              "fmt"
+              "log"
+              "os"
+
+              "github.com/AhaSend/ahasend-go/api"
+              "github.com/google/uuid"
+            )
+
+            func main() {
+              client := api.NewAPIClient(api.WithAPIKey(os.Getenv("AHASEND_API_KEY")))
+              accountID := uuid.MustParse(os.Getenv("AHASEND_ACCOUNT_ID"))
+              ctx := context.Background()
+
+              automationID := uuid.MustParse("11111111-1111-4111-8111-111111111111")
+
+              response, _, err := client.AutomationsAPI.GetAutomation(ctx, accountID, automationID)
+              if err != nil {
+                log.Fatalf("Error getting automation: %v", err)
+              }
+              fmt.Printf("%s (revision %d)\n", response.State, response.Revision)
+              // A publish refuses a draft with any problem.
+              for _, problem := range response.Problems {
+                fmt.Printf("Problem at %s: %s\n", problem.Path, problem.Message)
+              }
+            }
+
         - lang: javascript
           label: Node.js 22+ (AhaSend SDK)
           source: |
@@ -21953,7 +22681,76 @@ paths:
             application/json:
               schema:
                 $ref: '#/components/schemas/ErrorResponse'
+
       x-code-samples:
+        - lang: go
+          label: AhaSend Go SDK
+          source: |
+            package main
+
+            import (
+              "context"
+              "fmt"
+              "log"
+              "os"
+
+              "github.com/AhaSend/ahasend-go"
+              "github.com/AhaSend/ahasend-go/api"
+              "github.com/AhaSend/ahasend-go/models/common"
+              "github.com/AhaSend/ahasend-go/models/requests"
+              "github.com/google/uuid"
+            )
+
+            func main() {
+              client := api.NewAPIClient(api.WithAPIKey(os.Getenv("AHASEND_API_KEY")))
+              accountID := uuid.MustParse(os.Getenv("AHASEND_ACCOUNT_ID"))
+              ctx := context.Background()
+
+              automationID := uuid.MustParse("11111111-1111-4111-8111-111111111111")
+
+              // The definition replaces the draft.
+              definition := common.AutomationDefinition{
+                SchemaVersion: common.AutomationSchemaVersion,
+                Triggers: []common.AutomationTrigger{
+                  {Event: &common.AutomationEventTrigger{Event: "order.created"}},
+                },
+                Start: "wait",
+                Steps: []common.AutomationStep{
+                  {Delay: &common.AutomationDelayStep{
+                    ID:     "wait",
+                    Config: &common.AutomationDelayConfig{Duration: "1d"},
+                    Next:   map[string]string{common.AutomationNextDefault: "review"},
+                  }},
+                  {SendEmail: &common.AutomationSendEmailStep{
+                    ID: "review",
+                    Config: &common.AutomationSendEmailConfig{
+                      TemplateID: "9a2e7c41-0b3d-4f5e-8a6b-7c8d9e0f1a2b",
+                      DomainID:   "14b3c2d1-5e6f-4a7b-8c9d-0e1f2a3b4c5d",
+                      From:       "hello",
+                      FromName:   "Shop",
+                    },
+                  }},
+                },
+              }
+
+              // 3 is the Revision of the automation that the change is made from.
+              // When a later save changed it, the API refuses the update with 412.
+              response, _, err := client.AutomationsAPI.UpdateAutomation(ctx, accountID, automationID, requests.UpdateAutomationRequest{
+                Name:       ahasend.String("Review request"),
+                Definition: &definition,
+              }, api.WithIfMatchRevision(3))
+              if err != nil {
+                log.Fatalf("Error updating automation: %v", err)
+              }
+              // Problems lists the first problems that the checks find; ProblemsTotal
+              // counts them all.
+              problems := 0
+              if response.ProblemsTotal != nil {
+                problems = *response.ProblemsTotal
+              }
+              fmt.Printf("Revision %d, %d problems\n", response.Revision, problems)
+            }
+
         - lang: javascript
           label: Node.js 22+ (AhaSend SDK)
           source: |
@@ -22051,7 +22848,38 @@ paths:
             application/json:
               schema:
                 $ref: '#/components/schemas/ErrorResponse'
+
       x-code-samples:
+        - lang: go
+          label: AhaSend Go SDK
+          source: |
+            package main
+
+            import (
+              "context"
+              "fmt"
+              "log"
+              "os"
+
+              "github.com/AhaSend/ahasend-go/api"
+              "github.com/google/uuid"
+            )
+
+            func main() {
+              client := api.NewAPIClient(api.WithAPIKey(os.Getenv("AHASEND_API_KEY")))
+              accountID := uuid.MustParse(os.Getenv("AHASEND_ACCOUNT_ID"))
+              ctx := context.Background()
+
+              automationID := uuid.MustParse("11111111-1111-4111-8111-111111111111")
+
+              // An automation with live runs cannot be deleted.
+              response, _, err := client.AutomationsAPI.DeleteAutomation(ctx, accountID, automationID)
+              if err != nil {
+                log.Fatalf("Error deleting automation: %v", err)
+              }
+              fmt.Println(response.Message)
+            }
+
         - lang: javascript
           label: Node.js 22+ (AhaSend SDK)
           source: |
@@ -22183,7 +23011,44 @@ paths:
             application/json:
               schema:
                 $ref: '#/components/schemas/ErrorResponse'
+
       x-code-samples:
+        - lang: go
+          label: AhaSend Go SDK
+          source: |
+            package main
+
+            import (
+              "context"
+              "fmt"
+              "log"
+              "net/http"
+              "os"
+
+              "github.com/AhaSend/ahasend-go/api"
+              "github.com/google/uuid"
+            )
+
+            func main() {
+              client := api.NewAPIClient(api.WithAPIKey(os.Getenv("AHASEND_API_KEY")))
+              accountID := uuid.MustParse(os.Getenv("AHASEND_ACCOUNT_ID"))
+              ctx := context.Background()
+
+              automationID := uuid.MustParse("11111111-1111-4111-8111-111111111111")
+
+              // 3 is the Revision of the automation that the change is made from.
+              // When a later save changed it, the API refuses the publish with 412.
+              _, httpResponse, err := client.AutomationsAPI.PublishAutomation(ctx, accountID, automationID, api.WithIfMatchRevision(3))
+              if err != nil {
+                log.Fatalf("Error publishing automation: %v", err)
+              }
+              if httpResponse.StatusCode == http.StatusAccepted {
+                fmt.Println("waiting for the content checks")
+                return
+              }
+              fmt.Println("published")
+            }
+
         - lang: javascript
           label: Node.js 22+ (AhaSend SDK)
           source: |
@@ -22278,7 +23143,38 @@ paths:
             application/json:
               schema:
                 $ref: '#/components/schemas/ErrorResponse'
+
       x-code-samples:
+        - lang: go
+          label: AhaSend Go SDK
+          source: |
+            package main
+
+            import (
+              "context"
+              "fmt"
+              "log"
+              "os"
+
+              "github.com/AhaSend/ahasend-go/api"
+              "github.com/google/uuid"
+            )
+
+            func main() {
+              client := api.NewAPIClient(api.WithAPIKey(os.Getenv("AHASEND_API_KEY")))
+              accountID := uuid.MustParse(os.Getenv("AHASEND_ACCOUNT_ID"))
+              ctx := context.Background()
+
+              automationID := uuid.MustParse("11111111-1111-4111-8111-111111111111")
+
+              // No run starts, and each live run holds in its step until a resume.
+              response, _, err := client.AutomationsAPI.PauseAutomation(ctx, accountID, automationID)
+              if err != nil {
+                log.Fatalf("Error pausing automation: %v", err)
+              }
+              fmt.Println(response.State)
+            }
+
         - lang: javascript
           label: Node.js 22+ (AhaSend SDK)
           source: |
@@ -22373,7 +23269,38 @@ paths:
             application/json:
               schema:
                 $ref: '#/components/schemas/ErrorResponse'
+
       x-code-samples:
+        - lang: go
+          label: AhaSend Go SDK
+          source: |
+            package main
+
+            import (
+              "context"
+              "fmt"
+              "log"
+              "os"
+
+              "github.com/AhaSend/ahasend-go/api"
+              "github.com/google/uuid"
+            )
+
+            func main() {
+              client := api.NewAPIClient(api.WithAPIKey(os.Getenv("AHASEND_API_KEY")))
+              accountID := uuid.MustParse(os.Getenv("AHASEND_ACCOUNT_ID"))
+              ctx := context.Background()
+
+              automationID := uuid.MustParse("11111111-1111-4111-8111-111111111111")
+
+              // The runs that the pause held go on.
+              response, _, err := client.AutomationsAPI.ResumeAutomation(ctx, accountID, automationID)
+              if err != nil {
+                log.Fatalf("Error resuming automation: %v", err)
+              }
+              fmt.Println(response.State)
+            }
+
         - lang: javascript
           label: Node.js 22+ (AhaSend SDK)
           source: |
@@ -22466,7 +23393,38 @@ paths:
             application/json:
               schema:
                 $ref: '#/components/schemas/ErrorResponse'
+
       x-code-samples:
+        - lang: go
+          label: AhaSend Go SDK
+          source: |
+            package main
+
+            import (
+              "context"
+              "fmt"
+              "log"
+              "os"
+
+              "github.com/AhaSend/ahasend-go/api"
+              "github.com/google/uuid"
+            )
+
+            func main() {
+              client := api.NewAPIClient(api.WithAPIKey(os.Getenv("AHASEND_API_KEY")))
+              accountID := uuid.MustParse(os.Getenv("AHASEND_ACCOUNT_ID"))
+              ctx := context.Background()
+
+              automationID := uuid.MustParse("11111111-1111-4111-8111-111111111111")
+
+              // No run starts, and the live runs go on to their end.
+              response, _, err := client.AutomationsAPI.StopAutomation(ctx, accountID, automationID)
+              if err != nil {
+                log.Fatalf("Error stopping automation: %v", err)
+              }
+              fmt.Println(response.State)
+            }
+
         - lang: javascript
           label: Node.js 22+ (AhaSend SDK)
           source: |
@@ -22559,7 +23517,38 @@ paths:
             application/json:
               schema:
                 $ref: '#/components/schemas/ErrorResponse'
+
       x-code-samples:
+        - lang: go
+          label: AhaSend Go SDK
+          source: |
+            package main
+
+            import (
+              "context"
+              "fmt"
+              "log"
+              "os"
+
+              "github.com/AhaSend/ahasend-go/api"
+              "github.com/google/uuid"
+            )
+
+            func main() {
+              client := api.NewAPIClient(api.WithAPIKey(os.Getenv("AHASEND_API_KEY")))
+              accountID := uuid.MustParse(os.Getenv("AHASEND_ACCOUNT_ID"))
+              ctx := context.Background()
+
+              automationID := uuid.MustParse("11111111-1111-4111-8111-111111111111")
+
+              // The runs end shortly after the answer; the automation's state stays.
+              response, _, err := client.AutomationsAPI.CancelAutomationRuns(ctx, accountID, automationID)
+              if err != nil {
+                log.Fatalf("Error cancelling automation runs: %v", err)
+              }
+              fmt.Println(response.Message)
+            }
+
         - lang: javascript
           label: Node.js 22+ (AhaSend SDK)
           source: |
@@ -22664,7 +23653,44 @@ paths:
             application/json:
               schema:
                 $ref: '#/components/schemas/ErrorResponse'
+
       x-code-samples:
+        - lang: go
+          label: AhaSend Go SDK
+          source: |
+            package main
+
+            import (
+              "context"
+              "fmt"
+              "log"
+              "os"
+
+              "github.com/AhaSend/ahasend-go/api"
+              "github.com/AhaSend/ahasend-go/models/requests"
+              "github.com/google/uuid"
+            )
+
+            func main() {
+              client := api.NewAPIClient(api.WithAPIKey(os.Getenv("AHASEND_API_KEY")))
+              accountID := uuid.MustParse(os.Getenv("AHASEND_ACCOUNT_ID"))
+              ctx := context.Background()
+
+              automationID := uuid.MustParse("11111111-1111-4111-8111-111111111111")
+
+              response, _, err := client.AutomationsAPI.GetAutomationVersions(ctx, accountID, automationID, requests.GetAutomationVersionsParams{})
+              if err != nil {
+                log.Fatalf("Error listing automation versions: %v", err)
+              }
+              for _, version := range response.Data {
+                publishedAt := "not published"
+                if version.PublishedAt != nil {
+                  publishedAt = version.PublishedAt.String()
+                }
+                fmt.Printf("Version %d %s (%s)\n", version.Number, version.Status, publishedAt)
+              }
+            }
+
         - lang: javascript
           label: Node.js 22+ (AhaSend SDK)
           source: |
@@ -22791,7 +23817,55 @@ paths:
             application/json:
               schema:
                 $ref: '#/components/schemas/ErrorResponse'
+
       x-code-samples:
+        - lang: go
+          label: AhaSend Go SDK
+          source: |
+            package main
+
+            import (
+              "context"
+              "fmt"
+              "log"
+              "os"
+              "time"
+
+              "github.com/AhaSend/ahasend-go/api"
+              "github.com/AhaSend/ahasend-go/models/common"
+              "github.com/AhaSend/ahasend-go/models/requests"
+              "github.com/google/uuid"
+            )
+
+            func main() {
+              client := api.NewAPIClient(api.WithAPIKey(os.Getenv("AHASEND_API_KEY")))
+              accountID := uuid.MustParse(os.Getenv("AHASEND_ACCOUNT_ID"))
+              ctx := context.Background()
+
+              automationID := uuid.MustParse("11111111-1111-4111-8111-111111111111")
+              fromTime := time.Date(2026, 11, 1, 0, 0, 0, 0, time.UTC)
+              toTime := time.Date(2026, 12, 1, 0, 0, 0, 0, time.UTC)
+
+              response, _, err := client.AutomationsAPI.GetAutomationStatistics(ctx, accountID, automationID, requests.GetAutomationStatisticsParams{
+                FromTime: &fromTime,
+                ToTime:   &toTime,
+              })
+              if err != nil {
+                log.Fatalf("Error getting automation statistics: %v", err)
+              }
+              // A number that is not read in time is nil, so check each one.
+              for _, step := range response.Steps {
+                entered := "not read in time"
+                if step.Entered != nil {
+                  entered = fmt.Sprint(*step.Entered)
+                }
+                fmt.Printf("%s entered: %s\n", step.StepID, entered)
+                if step.StepType != nil && *step.StepType == common.AutomationStepTypeSendEmail && step.Messages != nil {
+                  fmt.Printf("%s delivered: %d\n", step.StepID, step.Messages.DeliveredCount)
+                }
+              }
+            }
+
         - lang: javascript
           label: Node.js 22+ (AhaSend SDK)
           source: |
@@ -22952,7 +24026,48 @@ paths:
             application/json:
               schema:
                 $ref: '#/components/schemas/ErrorResponse'
+
       x-code-samples:
+        - lang: go
+          label: AhaSend Go SDK
+          source: |
+            package main
+
+            import (
+              "context"
+              "fmt"
+              "log"
+              "os"
+
+              "github.com/AhaSend/ahasend-go"
+              "github.com/AhaSend/ahasend-go/api"
+              "github.com/AhaSend/ahasend-go/models/common"
+              "github.com/AhaSend/ahasend-go/models/requests"
+              "github.com/google/uuid"
+            )
+
+            func main() {
+              client := api.NewAPIClient(api.WithAPIKey(os.Getenv("AHASEND_API_KEY")))
+              accountID := uuid.MustParse(os.Getenv("AHASEND_ACCOUNT_ID"))
+              ctx := context.Background()
+
+              automationID := uuid.MustParse("11111111-1111-4111-8111-111111111111")
+
+              // A test run acts for real on its contact, with a clock of its own that
+              // only SkipAutomationRunWait moves. With Sandbox, its emails are sandbox
+              // messages, which are not delivered.
+              response, _, err := client.AutomationsAPI.TestAutomation(ctx, accountID, automationID, requests.TestAutomationRequest{
+                Version: common.AutomationVersionDraft,
+                Email:   ahasend.String("ada@example.com"),
+                Data:    map[string]any{"order_id": "A-1042", "total": 129.5},
+                Sandbox: ahasend.Bool(true),
+              })
+              if err != nil {
+                log.Fatalf("Error testing automation: %v", err)
+              }
+              fmt.Printf("Test run %s %s at step %s\n", response.ID, response.Status, response.StepID)
+            }
+
         - lang: javascript
           label: Node.js 22+ (AhaSend SDK)
           source: |
@@ -23070,7 +24185,44 @@ paths:
             application/json:
               schema:
                 $ref: '#/components/schemas/ErrorResponse'
+
       x-code-samples:
+        - lang: go
+          label: AhaSend Go SDK
+          source: |
+            package main
+
+            import (
+              "context"
+              "fmt"
+              "log"
+              "os"
+
+              "github.com/AhaSend/ahasend-go"
+              "github.com/AhaSend/ahasend-go/api"
+              "github.com/AhaSend/ahasend-go/models/common"
+              "github.com/AhaSend/ahasend-go/models/requests"
+              "github.com/google/uuid"
+            )
+
+            func main() {
+              client := api.NewAPIClient(api.WithAPIKey(os.Getenv("AHASEND_API_KEY")))
+              accountID := uuid.MustParse(os.Getenv("AHASEND_ACCOUNT_ID"))
+              ctx := context.Background()
+
+              automationID := uuid.MustParse("11111111-1111-4111-8111-111111111111")
+
+              response, _, err := client.AutomationsAPI.GetAutomationRuns(ctx, accountID, automationID, requests.GetAutomationRunsParams{
+                Status: ahasend.String(common.AutomationRunStatusActive),
+              })
+              if err != nil {
+                log.Fatalf("Error listing automation runs: %v", err)
+              }
+              for _, run := range response.Data {
+                fmt.Printf("Run %s of contact %s at step %s\n", run.ID, run.ContactID, run.StepID)
+              }
+            }
+
         - lang: javascript
           label: Node.js 22+ (AhaSend SDK)
           source: |
@@ -23160,7 +24312,45 @@ paths:
             application/json:
               schema:
                 $ref: '#/components/schemas/ErrorResponse'
+
       x-code-samples:
+        - lang: go
+          label: AhaSend Go SDK
+          source: |
+            package main
+
+            import (
+              "context"
+              "fmt"
+              "log"
+              "os"
+
+              "github.com/AhaSend/ahasend-go/api"
+              "github.com/google/uuid"
+            )
+
+            func main() {
+              client := api.NewAPIClient(api.WithAPIKey(os.Getenv("AHASEND_API_KEY")))
+              accountID := uuid.MustParse(os.Getenv("AHASEND_ACCOUNT_ID"))
+              ctx := context.Background()
+
+              automationID := uuid.MustParse("11111111-1111-4111-8111-111111111111")
+              runID := uuid.MustParse("22222222-2222-4222-8222-222222222222")
+
+              response, _, err := client.AutomationsAPI.GetAutomationRun(ctx, accountID, automationID, runID)
+              if err != nil {
+                log.Fatalf("Error getting automation run: %v", err)
+              }
+              fmt.Printf("Status: %s\n", response.Status)
+              for _, visit := range response.Visits {
+                exit := "none"
+                if visit.Exit != nil {
+                  exit = *visit.Exit
+                }
+                fmt.Printf("%s: exit %s, %s\n", visit.StepID, exit, visit.Outcome)
+              }
+            }
+
         - lang: javascript
           label: Node.js 22+ (AhaSend SDK)
           source: |
@@ -23261,7 +24451,38 @@ paths:
             application/json:
               schema:
                 $ref: '#/components/schemas/ErrorResponse'
+
       x-code-samples:
+        - lang: go
+          label: AhaSend Go SDK
+          source: |
+            package main
+
+            import (
+              "context"
+              "fmt"
+              "log"
+              "os"
+
+              "github.com/AhaSend/ahasend-go/api"
+              "github.com/google/uuid"
+            )
+
+            func main() {
+              client := api.NewAPIClient(api.WithAPIKey(os.Getenv("AHASEND_API_KEY")))
+              accountID := uuid.MustParse(os.Getenv("AHASEND_ACCOUNT_ID"))
+              ctx := context.Background()
+
+              automationID := uuid.MustParse("11111111-1111-4111-8111-111111111111")
+              runID := uuid.MustParse("22222222-2222-4222-8222-222222222222")
+
+              response, _, err := client.AutomationsAPI.CancelAutomationRun(ctx, accountID, automationID, runID)
+              if err != nil {
+                log.Fatalf("Error cancelling automation run: %v", err)
+              }
+              fmt.Println(response.Message)
+            }
+
         - lang: javascript
           label: Node.js 22+ (AhaSend SDK)
           source: |
@@ -23374,7 +24595,43 @@ paths:
             application/json:
               schema:
                 $ref: '#/components/schemas/ErrorResponse'
+
       x-code-samples:
+        - lang: go
+          label: AhaSend Go SDK
+          source: |
+            package main
+
+            import (
+              "context"
+              "fmt"
+              "log"
+              "os"
+
+              "github.com/AhaSend/ahasend-go/api"
+              "github.com/AhaSend/ahasend-go/models/requests"
+              "github.com/google/uuid"
+            )
+
+            func main() {
+              client := api.NewAPIClient(api.WithAPIKey(os.Getenv("AHASEND_API_KEY")))
+              accountID := uuid.MustParse(os.Getenv("AHASEND_ACCOUNT_ID"))
+              ctx := context.Background()
+
+              automationID := uuid.MustParse("11111111-1111-4111-8111-111111111111")
+              runID := uuid.MustParse("22222222-2222-4222-8222-222222222222")
+
+              // Name the step that the test run waits in, so a request that is sent
+              // again after the run moved on changes nothing.
+              response, _, err := client.AutomationsAPI.SkipAutomationRunWait(ctx, accountID, automationID, runID, requests.AutomationRunSkipWaitRequest{
+                StepID: "wait_paid",
+              })
+              if err != nil {
+                log.Fatalf("Error skipping the wait: %v", err)
+              }
+              fmt.Println(response.Message)
+            }
+
         - lang: javascript
           label: Node.js 22+ (AhaSend SDK)
           source: |
@@ -23497,7 +24754,43 @@ paths:
             application/json:
               schema:
                 $ref: '#/components/schemas/ErrorResponse'
+
       x-code-samples:
+        - lang: go
+          label: AhaSend Go SDK
+          source: |
+            package main
+
+            import (
+              "context"
+              "fmt"
+              "log"
+              "os"
+
+              "github.com/AhaSend/ahasend-go/api"
+              "github.com/AhaSend/ahasend-go/models/requests"
+              "github.com/google/uuid"
+            )
+
+            func main() {
+              client := api.NewAPIClient(api.WithAPIKey(os.Getenv("AHASEND_API_KEY")))
+              accountID := uuid.MustParse(os.Getenv("AHASEND_ACCOUNT_ID"))
+              ctx := context.Background()
+
+              automationID := uuid.MustParse("11111111-1111-4111-8111-111111111111")
+              runID := uuid.MustParse("22222222-2222-4222-8222-222222222222")
+
+              // The event is for this test run alone: it is not stored.
+              response, _, err := client.AutomationsAPI.SendAutomationRunEvent(ctx, accountID, automationID, runID, requests.AutomationRunEventRequest{
+                StepID: "wait_paid",
+                Data:   map[string]any{"order_id": "A-1042"},
+              })
+              if err != nil {
+                log.Fatalf("Error sending the run its event: %v", err)
+              }
+              fmt.Println(response.Message)
+            }
+
         - lang: javascript
           label: Node.js 22+ (AhaSend SDK)
           source: |
@@ -23610,7 +24903,40 @@ paths:
             application/json:
               schema:
                 $ref: '#/components/schemas/ErrorResponse'
+
+
       x-code-samples:
+        - lang: go
+          label: AhaSend Go SDK
+          source: |
+            package main
+
+            import (
+              "context"
+              "fmt"
+              "log"
+              "os"
+
+              "github.com/AhaSend/ahasend-go/api"
+              "github.com/AhaSend/ahasend-go/models/requests"
+              "github.com/google/uuid"
+            )
+
+            func main() {
+              client := api.NewAPIClient(api.WithAPIKey(os.Getenv("AHASEND_API_KEY")))
+              accountID := uuid.MustParse(os.Getenv("AHASEND_ACCOUNT_ID"))
+              ctx := context.Background()
+
+              // Pass the raw email; the SDK encodes it once in the path.
+              response, _, err := client.AutomationsAPI.GetContactAutomationRuns(ctx, accountID, "User+Tag@Example.COM", requests.GetContactAutomationRunsParams{})
+              if err != nil {
+                log.Fatalf("Error listing the contact's automation runs: %v", err)
+              }
+              for _, run := range response.Data {
+                fmt.Printf("Automation %s: %s\n", run.AutomationID, run.Status)
+              }
+            }
+
         - lang: javascript
           label: Node.js 22+ (AhaSend SDK)
           source: |
