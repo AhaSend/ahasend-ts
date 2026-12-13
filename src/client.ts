@@ -17,6 +17,12 @@ import { createDomainsClient } from "./resources/domains.js";
 import type { DomainsClient } from "./resources/domains.js";
 import { createContactsClient } from "./resources/contacts.js";
 import type { ContactsClient } from "./resources/contacts.js";
+import { createContactFieldsClient } from "./resources/contact-fields.js";
+import type { ContactFieldsClient } from "./resources/contact-fields.js";
+import { createEventsClient } from "./resources/events.js";
+import type { EventsClient } from "./resources/events.js";
+import { createAutomationsClient } from "./resources/automations.js";
+import type { AutomationsClient } from "./resources/automations.js";
 import { createListsClient } from "./resources/lists.js";
 import type { ListsClient } from "./resources/lists.js";
 import { createSegmentsClient } from "./resources/segments.js";
@@ -73,12 +79,15 @@ export interface PingResponse {
  *
  * The client exposes readonly structural facades for messages, transactional
  * templates, campaign templates, campaigns, domains, API keys, outbound
- * webhooks, statistics, contacts, lists, segments, suppressions, routes,
- * accounts, SMTP credentials, and sub-accounts. List memberships are available
- * through `client.lists.contacts`, segment members through
- * `client.segments.contacts`, campaign recipients through
- * `client.campaigns.recipients`, and child-account API keys through
- * `client.subAccounts.apiKeys`.
+ * webhooks, statistics, contacts, contact fields, lists, segments, events,
+ * automations, suppressions, routes, accounts, SMTP credentials, and
+ * sub-accounts. List memberships are available through
+ * `client.lists.contacts`, segment members through `client.segments.contacts`,
+ * a contact's automation runs through `client.contacts.automationRuns`, event
+ * names through `client.events.names`, automation versions and runs through
+ * `client.automations.versions` and `client.automations.runs`, campaign
+ * recipients through `client.campaigns.recipients`, and child-account API keys
+ * through `client.subAccounts.apiKeys`.
  *
  * Retries (with backoff + `Retry-After`), opt-in two-bucket rate limiting,
  * and automatic idempotency keys on create and batch operations are built in and
@@ -97,8 +106,11 @@ export class AhaSendClient {
   readonly #webhooks: Readonly<WebhooksClient>;
   readonly #statistics: Readonly<StatisticsClient>;
   readonly #contacts: Readonly<ContactsClient>;
+  readonly #contactFields: Readonly<ContactFieldsClient>;
   readonly #lists: Readonly<ListsClient>;
   readonly #segments: Readonly<SegmentsClient>;
+  readonly #events: Readonly<EventsClient>;
+  readonly #automations: Readonly<AutomationsClient>;
   readonly #suppressions: Readonly<SuppressionsClient>;
   readonly #routes: Readonly<RoutesClient>;
   readonly #accounts: Readonly<AccountsClient>;
@@ -148,8 +160,13 @@ export class AhaSendClient {
     this.#webhooks = createFrozenFacade(createWebhooksClient(this.#operations, accountId));
     this.#statistics = createFrozenFacade(createStatisticsClient(this.#operations, accountId));
     this.#contacts = createFrozenFacade(createContactsClient(this.#operations, accountId));
+    this.#contactFields = createFrozenFacade(
+      createContactFieldsClient(this.#operations, accountId),
+    );
     this.#lists = createFrozenFacade(createListsClient(this.#operations, accountId));
     this.#segments = createFrozenFacade(createSegmentsClient(this.#operations, accountId));
+    this.#events = createFrozenFacade(createEventsClient(this.#operations, accountId));
+    this.#automations = createFrozenFacade(createAutomationsClient(this.#operations, accountId));
     this.#suppressions = createFrozenFacade(createSuppressionsClient(this.#operations, accountId));
     this.#routes = createFrozenFacade(createRoutesClient(this.#operations, accountId));
     this.#accounts = createFrozenFacade(createAccountsClient(this.#operations, accountId));
@@ -213,6 +230,11 @@ export class AhaSendClient {
     return this.#contacts;
   }
 
+  /** Create, inspect, list, relabel, and delete the account's contact fields. */
+  get contactFields(): Readonly<ContactFieldsClient> {
+    return this.#contactFields;
+  }
+
   /** Create, inspect, list, update, and delete contact lists, and manage their members. */
   get lists(): Readonly<ListsClient> {
     return this.#lists;
@@ -221,6 +243,19 @@ export class AhaSendClient {
   /** Create, preview, inspect, list, update, and delete segments, and read their members. */
   get segments(): Readonly<SegmentsClient> {
     return this.#segments;
+  }
+
+  /** Send and list custom events, and save the types of their fields. */
+  get events(): Readonly<EventsClient> {
+    return this.#events;
+  }
+
+  /**
+   * Create, preview, simulate, publish, control, test, and delete automations, and read their
+   * versions, runs, and statistics.
+   */
+  get automations(): Readonly<AutomationsClient> {
+    return this.#automations;
   }
 
   /** Create, list, delete, and wipe address suppressions. */

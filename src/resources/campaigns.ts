@@ -442,8 +442,8 @@ export interface CampaignsClient {
 
   /**
    * Delete a draft campaign with its design and its audience choices. A campaign that a segment
-   * refers to in a `campaign` condition answers 409, with a message that names those segments.
-   * Authorization requires `campaigns:delete`.
+   * refers to in a `campaign` condition, or that automations use, answers 409, with a message that
+   * names those segments or automations. Authorization requires `campaigns:delete`.
    */
   delete(campaignId: UUID, options?: RequestOptions): AhaSendPromise<SuccessResponse>;
 

@@ -4,11 +4,11 @@
 
 This file is generated from the canonical operation profile, SDK sample registry, OpenAPI contract, resource-authorization registry, and exported TypeScript declarations.
 
-It contains exactly 110 API methods and 21 async iterators.
+It contains exactly 143 API methods and 26 async iterators.
 
 ## Contact management
 
-Contact operations use the `contacts:read`, `contacts:write`, and `contacts:delete` permissions shown below. Writable attribute keys and canonical types come from definitions managed in the AhaSend dashboard, and this API exposes no definition CRUD. A contact created here joins no list on its own; add it to one with the list methods before a campaign can reach it.
+Contact operations use the `contacts:read`, `contacts:write`, and `contacts:delete` permissions shown below. The account's contact fields, which `client.contactFields` manages, set the writable attribute keys and canonical types. A contact created here joins no list on its own; add it to one with the list methods before a campaign can reach it.
 
 Pass a UUID or raw email to lookup, update, and delete methods. The SDK percent-encodes the value exactly once as a path segment, so callers must not pre-encode it. Prefer unsubscribe over delete when the goal is to stop marketing mail: unsubscribe is reversible and preserves history, while hard delete permanently removes contact history. Suppressions remain independent.
 
@@ -2302,6 +2302,164 @@ const result = await client.contacts.delete(idOrEmail);
 console.log("Contact deleted.", { message: result.message });
 ```
 
+<!-- operation: getContactFields -->
+
+### contactFields.list
+
+```ts
+client.contactFields.list(options?: RequestOptions): AhaSendPromise<ContactFieldsResponse>
+```
+
+- **Operation ID:** `getContactFields`
+- **HTTP:** `GET /v2/accounts/{account_id}/contact-fields`
+- **Models:** [RequestOptions](../src/types/common.ts), [AhaSendPromise](../src/types/common.ts), [ContactFieldsResponse](../src/resources/contact-fields.ts)
+- **OpenAPI models:** `200: ContactFieldsResponse`
+- **Scopes:** `contact-fields:read`
+- **Security alternatives:** `BearerAuth: contact-fields:read`
+- **Idempotency:** Not supported by this operation.
+- **Resource authorization:** No additional resource-aware rule beyond the security alternatives.
+- **Authorization rule:** `none`
+
+<!-- sdk-sample: getContactFields -->
+
+#### Node.js 22+ (AhaSend SDK)
+
+```javascript
+import { AhaSendClient } from "@ahasend/sdk";
+
+const client = AhaSendClient.fromEnv();
+const fields = await client.contactFields.list();
+console.log("Contact fields listed.", { count: fields.data.length });
+```
+
+<!-- operation: createContactField -->
+
+### contactFields.create
+
+```ts
+client.contactFields.create(body: CreateContactFieldRequest, options?: IdempotencyRequestOptions): AhaSendPromise<ContactField>
+```
+
+- **Operation ID:** `createContactField`
+- **HTTP:** `POST /v2/accounts/{account_id}/contact-fields`
+- **Models:** [CreateContactFieldRequest](../src/resources/contact-fields.ts), [IdempotencyRequestOptions](../src/types/common.ts), [AhaSendPromise](../src/types/common.ts), [ContactField](../src/resources/contact-fields.ts)
+- **OpenAPI models:** `request: CreateContactFieldRequest`, `201: ContactField`
+- **Scopes:** `contact-fields:write`
+- **Security alternatives:** `BearerAuth: contact-fields:write`
+- **Idempotency:** Supported; accepts `options.idempotencyKey` and otherwise uses the SDK's automatic key.
+- **Resource authorization:** No additional resource-aware rule beyond the security alternatives.
+- **Authorization rule:** `none`
+
+<!-- sdk-sample: createContactField -->
+
+#### Node.js 22+ (AhaSend SDK)
+
+```javascript
+import { AhaSendClient } from "@ahasend/sdk";
+
+const client = AhaSendClient.fromEnv();
+// The SDK sends a fresh Idempotency-Key automatically and reuses it on its own retries.
+// The key and the type never change.
+const field = await client.contactFields.create({
+  key: "plan_tier",
+  label: "Plan tier",
+  type: "string",
+});
+console.log("Contact field created.", { key: field.key, type: field.type });
+```
+
+<!-- operation: getContactField -->
+
+### contactFields.get
+
+```ts
+client.contactFields.get(key: string, options?: RequestOptions): AhaSendPromise<ContactField>
+```
+
+- **Operation ID:** `getContactField`
+- **HTTP:** `GET /v2/accounts/{account_id}/contact-fields/{key}`
+- **Models:** [RequestOptions](../src/types/common.ts), [AhaSendPromise](../src/types/common.ts), [ContactField](../src/resources/contact-fields.ts)
+- **OpenAPI models:** `200: ContactField`
+- **Scopes:** `contact-fields:read`
+- **Security alternatives:** `BearerAuth: contact-fields:read`
+- **Idempotency:** Not supported by this operation.
+- **Resource authorization:** No additional resource-aware rule beyond the security alternatives.
+- **Authorization rule:** `none`
+
+<!-- sdk-sample: getContactField -->
+
+#### Node.js 22+ (AhaSend SDK)
+
+```javascript
+import { AhaSendClient } from "@ahasend/sdk";
+
+const client = AhaSendClient.fromEnv();
+const field = await client.contactFields.get("plan_tier");
+console.log("Contact field found.", { key: field.key, label: field.label });
+```
+
+<!-- operation: updateContactField -->
+
+### contactFields.update
+
+```ts
+client.contactFields.update(key: string, body: UpdateContactFieldRequest, options?: RequestOptions): AhaSendPromise<ContactField>
+```
+
+- **Operation ID:** `updateContactField`
+- **HTTP:** `PUT /v2/accounts/{account_id}/contact-fields/{key}`
+- **Models:** [UpdateContactFieldRequest](../src/resources/contact-fields.ts), [RequestOptions](../src/types/common.ts), [AhaSendPromise](../src/types/common.ts), [ContactField](../src/resources/contact-fields.ts)
+- **OpenAPI models:** `request: UpdateContactFieldRequest`, `200: ContactField`
+- **Scopes:** `contact-fields:write`
+- **Security alternatives:** `BearerAuth: contact-fields:write`
+- **Idempotency:** Not supported by this operation.
+- **Resource authorization:** No additional resource-aware rule beyond the security alternatives.
+- **Authorization rule:** `none`
+
+<!-- sdk-sample: updateContactField -->
+
+#### Node.js 22+ (AhaSend SDK)
+
+```javascript
+import { AhaSendClient } from "@ahasend/sdk";
+
+const client = AhaSendClient.fromEnv();
+// The label is the only property that changes.
+const field = await client.contactFields.update("plan_tier", { label: "Subscription plan" });
+console.log("Contact field updated.", { key: field.key, label: field.label });
+```
+
+<!-- operation: deleteContactField -->
+
+### contactFields.delete
+
+```ts
+client.contactFields.delete(key: string, options?: RequestOptions): AhaSendPromise<SuccessResponse>
+```
+
+- **Operation ID:** `deleteContactField`
+- **HTTP:** `DELETE /v2/accounts/{account_id}/contact-fields/{key}`
+- **Models:** [RequestOptions](../src/types/common.ts), [AhaSendPromise](../src/types/common.ts), [SuccessResponse](../src/types/common.ts)
+- **OpenAPI models:** `200: SuccessResponse`
+- **Scopes:** `contact-fields:delete`
+- **Security alternatives:** `BearerAuth: contact-fields:delete`
+- **Idempotency:** Not supported by this operation.
+- **Resource authorization:** No additional resource-aware rule beyond the security alternatives.
+- **Authorization rule:** `none`
+
+<!-- sdk-sample: deleteContactField -->
+
+#### Node.js 22+ (AhaSend SDK)
+
+```javascript
+import { AhaSendClient } from "@ahasend/sdk";
+
+const client = AhaSendClient.fromEnv();
+// The field's values are removed from every contact in the background.
+const result = await client.contactFields.delete("plan_tier");
+console.log("Contact field deleted.", { message: result.message });
+```
+
 <!-- operation: getLists -->
 
 ### lists.list
@@ -2915,6 +3073,1023 @@ const client = AhaSendClient.fromEnv();
 const idOrEmail = "User+Tag@Example.COM";
 const page = await client.contacts.segments.list(idOrEmail, { limit: 20 });
 console.log("Contact segments listed.", { count: page.data.length });
+```
+
+<!-- operation: getEvents -->
+
+### events.list
+
+```ts
+client.events.list(params: ListEventsParams, options?: RequestOptions): AhaSendPromise<PaginatedResponse<StoredEvent>>
+```
+
+- **Operation ID:** `getEvents`
+- **HTTP:** `GET /v2/accounts/{account_id}/events`
+- **Models:** [ListEventsParams](../src/resources/events.ts), [RequestOptions](../src/types/common.ts), [AhaSendPromise](../src/types/common.ts), [PaginatedResponse](../src/types/common.ts), [StoredEvent](../src/resources/events.ts)
+- **OpenAPI models:** `200: PaginatedEventsResponse`
+- **Scopes:** `events:read`, `contacts:read`
+- **Security alternatives:** `BearerAuth: events:read + contacts:read`
+- **Idempotency:** Not supported by this operation.
+- **Resource authorization:** No additional resource-aware rule beyond the security alternatives.
+- **Authorization rule:** `none`
+- **Pagination:** `limit` accepts at most 100 items (default 100). Pass at most one of `after` or `before`: use `pagination.next_cursor` as `after` to move forward, or `pagination.previous_cursor` as `before` to move backward.
+
+<!-- sdk-sample: getEvents -->
+
+#### Node.js 22+ (AhaSend SDK)
+
+```javascript
+import { AhaSendClient } from "@ahasend/sdk";
+
+const client = AhaSendClient.fromEnv();
+const page = await client.events.list({
+  email: "User+Tag@Example.COM",
+  event: "order.created",
+  limit: 20,
+});
+console.log("Events listed.", { count: page.data.length });
+```
+
+<!-- operation: sendEvent -->
+
+### events.send
+
+```ts
+client.events.send(body: SendEventRequest, options?: IdempotencyRequestOptions): AhaSendPromise<EventReceipt>
+```
+
+- **Operation ID:** `sendEvent`
+- **HTTP:** `POST /v2/accounts/{account_id}/events`
+- **Models:** [SendEventRequest](../src/resources/events.ts), [IdempotencyRequestOptions](../src/types/common.ts), [AhaSendPromise](../src/types/common.ts), [EventReceipt](../src/resources/events.ts)
+- **OpenAPI models:** `request: SendEventRequest`, `202: EventReceipt`
+- **Scopes:** `events:send`
+- **Security alternatives:** `BearerAuth: events:send`
+- **Idempotency:** Supported; accepts `options.idempotencyKey` and otherwise uses the SDK's automatic key.
+- **Resource authorization:** No additional resource-aware rule beyond the security alternatives.
+- **Authorization rule:** `none`
+
+<!-- sdk-sample: sendEvent -->
+
+#### Node.js 22+ (AhaSend SDK)
+
+```javascript
+import { AhaSendClient } from "@ahasend/sdk";
+
+const client = AhaSendClient.fromEnv();
+// The SDK sends a fresh Idempotency-Key automatically and reuses it on its own retries.
+// An email that the account does not have makes the contact.
+const receipt = await client.events.send({
+  event: "order.created",
+  email: "person@example.com",
+  data: { order_id: "A-1001", total: 49.9 },
+});
+console.log("Event sent.", { id: receipt.id, dispatched: receipt.dispatched });
+```
+
+<!-- operation: sendEventBatch -->
+
+### events.sendBatch
+
+```ts
+client.events.sendBatch(body: SendEventBatchRequest, options?: IdempotencyRequestOptions): AhaSendPromise<SendEventBatchResponse>
+```
+
+- **Operation ID:** `sendEventBatch`
+- **HTTP:** `POST /v2/accounts/{account_id}/events/batch`
+- **Models:** [SendEventBatchRequest](../src/resources/events.ts), [IdempotencyRequestOptions](../src/types/common.ts), [AhaSendPromise](../src/types/common.ts), [SendEventBatchResponse](../src/resources/events.ts)
+- **OpenAPI models:** `request: SendEventBatchRequest`, `202: SendEventBatchResponse`
+- **Scopes:** `events:send`
+- **Security alternatives:** `BearerAuth: events:send`
+- **Idempotency:** Supported; accepts `options.idempotencyKey` and otherwise uses the SDK's automatic key.
+- **Resource authorization:** No additional resource-aware rule beyond the security alternatives.
+- **Authorization rule:** `none`
+
+<!-- sdk-sample: sendEventBatch -->
+
+#### Node.js 22+ (AhaSend SDK)
+
+```javascript
+import { AhaSendClient } from "@ahasend/sdk";
+
+const client = AhaSendClient.fromEnv();
+// The SDK sends a fresh Idempotency-Key automatically and reuses it on its own retries.
+// Each event is checked alone, and a refused event does not stop the others.
+const result = await client.events.sendBatch({
+  data: [
+    { event: "order.created", email: "person@example.com", data: { order_id: "A-1001" } },
+    {
+      event: "order.created",
+      external_id: "crm-1042",
+      email: "customer@example.com",
+      data: { order_id: "A-1002" },
+    },
+  ],
+});
+console.log("Event batch sent.", { stored: result.stored, failed: result.failed });
+```
+
+<!-- operation: getEventNames -->
+
+### events.names.list
+
+```ts
+client.events.names.list(options?: RequestOptions): AhaSendPromise<EventNamesResponse>
+```
+
+- **Operation ID:** `getEventNames`
+- **HTTP:** `GET /v2/accounts/{account_id}/events/names`
+- **Models:** [RequestOptions](../src/types/common.ts), [AhaSendPromise](../src/types/common.ts), [EventNamesResponse](../src/resources/event-names.ts)
+- **OpenAPI models:** `200: EventNamesResponse`
+- **Scopes:** `events:read`
+- **Security alternatives:** `BearerAuth: events:read`
+- **Idempotency:** Not supported by this operation.
+- **Resource authorization:** No additional resource-aware rule beyond the security alternatives.
+- **Authorization rule:** `none`
+
+<!-- sdk-sample: getEventNames -->
+
+#### Node.js 22+ (AhaSend SDK)
+
+```javascript
+import { AhaSendClient } from "@ahasend/sdk";
+
+const client = AhaSendClient.fromEnv();
+const names = await client.events.names.list();
+console.log("Event names listed.", { count: names.data.length });
+```
+
+<!-- operation: getEventName -->
+
+### events.names.get
+
+```ts
+client.events.names.get(name: string, options?: RequestOptions): AhaSendPromise<EventName>
+```
+
+- **Operation ID:** `getEventName`
+- **HTTP:** `GET /v2/accounts/{account_id}/events/names/{name}`
+- **Models:** [RequestOptions](../src/types/common.ts), [AhaSendPromise](../src/types/common.ts), [EventName](../src/resources/event-names.ts)
+- **OpenAPI models:** `200: EventName`
+- **Scopes:** `events:read`
+- **Security alternatives:** `BearerAuth: events:read`
+- **Idempotency:** Not supported by this operation.
+- **Resource authorization:** No additional resource-aware rule beyond the security alternatives.
+- **Authorization rule:** `none`
+
+<!-- sdk-sample: getEventName -->
+
+#### Node.js 22+ (AhaSend SDK)
+
+```javascript
+import { AhaSendClient } from "@ahasend/sdk";
+
+const client = AhaSendClient.fromEnv();
+const eventName = await client.events.names.get("order.created");
+console.log("Event name found.", { name: eventName.name, lastEventOn: eventName.last_event_on });
+```
+
+<!-- operation: saveEventName -->
+
+### events.names.save
+
+```ts
+client.events.names.save(name: string, body: SaveEventNameRequest, options?: RequestOptions): AhaSendPromise<EventName>
+```
+
+- **Operation ID:** `saveEventName`
+- **HTTP:** `PUT /v2/accounts/{account_id}/events/names/{name}`
+- **Models:** [SaveEventNameRequest](../src/resources/event-names.ts), [RequestOptions](../src/types/common.ts), [AhaSendPromise](../src/types/common.ts), [EventName](../src/resources/event-names.ts)
+- **OpenAPI models:** `request: SaveEventNameRequest`, `200: EventName`
+- **Scopes:** `events:write`
+- **Security alternatives:** `BearerAuth: events:write`
+- **Idempotency:** Not supported by this operation.
+- **Resource authorization:** No additional resource-aware rule beyond the security alternatives.
+- **Authorization rule:** `none`
+
+<!-- sdk-sample: saveEventName -->
+
+#### Node.js 22+ (AhaSend SDK)
+
+```javascript
+import { AhaSendClient } from "@ahasend/sdk";
+
+const client = AhaSendClient.fromEnv();
+// The types replace all the types that the name had, for the events that come after the save.
+const eventName = await client.events.names.save("order.created", {
+  fields: { order_id: "string", total: "number", gift: "boolean", delivery_date: "date" },
+});
+console.log("Event name saved.", { name: eventName.name });
+```
+
+<!-- operation: deleteEventName -->
+
+### events.names.delete
+
+```ts
+client.events.names.delete(name: string, options?: RequestOptions): AhaSendPromise<SuccessResponse>
+```
+
+- **Operation ID:** `deleteEventName`
+- **HTTP:** `DELETE /v2/accounts/{account_id}/events/names/{name}`
+- **Models:** [RequestOptions](../src/types/common.ts), [AhaSendPromise](../src/types/common.ts), [SuccessResponse](../src/types/common.ts)
+- **OpenAPI models:** `200: SuccessResponse`
+- **Scopes:** `events:delete`
+- **Security alternatives:** `BearerAuth: events:delete`
+- **Idempotency:** Not supported by this operation.
+- **Resource authorization:** No additional resource-aware rule beyond the security alternatives.
+- **Authorization rule:** `none`
+
+<!-- sdk-sample: deleteEventName -->
+
+#### Node.js 22+ (AhaSend SDK)
+
+```javascript
+import { AhaSendClient } from "@ahasend/sdk";
+
+const client = AhaSendClient.fromEnv();
+// Only a name without the day of a last event can be deleted.
+const result = await client.events.names.delete("order.created");
+console.log("Event name deleted.", { message: result.message });
+```
+
+<!-- operation: getAutomations -->
+
+### automations.list
+
+```ts
+client.automations.list(params?: ListAutomationsParams, options?: RequestOptions): AhaSendPromise<PaginatedResponse<Automation>>
+```
+
+- **Operation ID:** `getAutomations`
+- **HTTP:** `GET /v2/accounts/{account_id}/automations`
+- **Models:** [ListAutomationsParams](../src/resources/automations.ts), [RequestOptions](../src/types/common.ts), [AhaSendPromise](../src/types/common.ts), [PaginatedResponse](../src/types/common.ts), [Automation](../src/resources/automations.ts)
+- **OpenAPI models:** `200: PaginatedAutomationsResponse`
+- **Scopes:** `automations:read`
+- **Security alternatives:** `BearerAuth: automations:read`
+- **Idempotency:** Not supported by this operation.
+- **Resource authorization:** No additional resource-aware rule beyond the security alternatives.
+- **Authorization rule:** `none`
+- **Pagination:** `limit` accepts at most 100 items (default 100). Pass at most one of `after` or `before`: use `pagination.next_cursor` as `after` to move forward, or `pagination.previous_cursor` as `before` to move backward.
+
+<!-- sdk-sample: getAutomations -->
+
+#### Node.js 22+ (AhaSend SDK)
+
+```javascript
+import { AhaSendClient } from "@ahasend/sdk";
+
+const client = AhaSendClient.fromEnv();
+const page = await client.automations.list({ limit: 20 });
+console.log("Automations listed.", { count: page.data.length });
+```
+
+<!-- operation: createAutomation -->
+
+### automations.create
+
+```ts
+client.automations.create(body: CreateAutomationRequest, options?: IdempotencyRequestOptions): AhaSendPromise<Automation>
+```
+
+- **Operation ID:** `createAutomation`
+- **HTTP:** `POST /v2/accounts/{account_id}/automations`
+- **Models:** [CreateAutomationRequest](../src/resources/automations.ts), [IdempotencyRequestOptions](../src/types/common.ts), [AhaSendPromise](../src/types/common.ts), [Automation](../src/resources/automations.ts)
+- **OpenAPI models:** `request: CreateAutomationRequest`, `201: Automation`
+- **Scopes:** `automations:write`
+- **Security alternatives:** `BearerAuth: automations:write`
+- **Idempotency:** Supported; accepts `options.idempotencyKey` and otherwise uses the SDK's automatic key.
+- **Resource authorization:** No additional resource-aware rule beyond the security alternatives.
+- **Authorization rule:** `none`
+
+<!-- sdk-sample: createAutomation -->
+
+#### Node.js 22+ (AhaSend SDK)
+
+```javascript
+import { AhaSendClient } from "@ahasend/sdk";
+
+const client = AhaSendClient.fromEnv();
+// The SDK sends a fresh Idempotency-Key automatically and reuses it on its own retries.
+// A draft can be unfinished: problems names what a publish would refuse.
+const automation = await client.automations.create({
+  name: "Order follow-up",
+  type: "transactional",
+  timezone: "Europe/Berlin",
+  definition: {
+    schema_version: 1,
+    triggers: [
+      {
+        type: "event",
+        event: "order.created",
+        filter: {
+          match: "all",
+          conditions: [{ field: "event.data.total", op: "greater", value: 50 }],
+        },
+      },
+    ],
+    entry: { mode: "every_time", key: "trigger.data.order_id" },
+    exit_on: [{ type: "event", event: "order.cancelled" }],
+    start: "confirm",
+    steps: [
+      {
+        id: "confirm",
+        name: "Confirmation",
+        type: "send_email",
+        config: {
+          template_id: "00000000-0000-4000-8000-000000000009",
+          domain_id: "00000000-0000-4000-8000-000000000020",
+          from: "orders",
+          from_name: "Example Shop",
+          subject: "Thanks for your order",
+        },
+        next: { default: "wait" },
+      },
+      { id: "wait", type: "delay", config: { duration: "3d" }, next: { default: "delivered" } },
+      {
+        id: "delivered",
+        type: "wait_for_event",
+        config: {
+          event: "order.delivered",
+          timeout: "7d",
+          filter: {
+            match: "all",
+            conditions: [
+              {
+                field: "event.data.order_id",
+                op: "equal",
+                value: { path: "trigger.data.order_id" },
+              },
+            ],
+          },
+        },
+        next: { received: "tag", timeout: "late" },
+      },
+      {
+        id: "tag",
+        type: "update_contact",
+        config: { fields: { "attributes.last_order_id": { path: "trigger.data.order_id" } } },
+        next: { default: "done" },
+      },
+      {
+        id: "late",
+        type: "add_to_list",
+        config: { list_id: "00000000-0000-4000-8000-000000000010" },
+        next: { default: "done" },
+      },
+      { id: "done", type: "exit", config: { reason: "Order followed up" } },
+    ],
+  },
+});
+console.log("Automation created.", {
+  id: automation.id,
+  state: automation.state,
+  problemsTotal: automation.problems_total,
+});
+```
+
+<!-- operation: previewAutomation -->
+
+### automations.preview
+
+```ts
+client.automations.preview(body: PreviewAutomationRequest, options?: RequestOptions): AhaSendPromise<AutomationPreview>
+```
+
+- **Operation ID:** `previewAutomation`
+- **HTTP:** `POST /v2/accounts/{account_id}/automations/preview`
+- **Models:** [PreviewAutomationRequest](../src/resources/automations.ts), [RequestOptions](../src/types/common.ts), [AhaSendPromise](../src/types/common.ts), [AutomationPreview](../src/resources/automations.ts)
+- **OpenAPI models:** `request: PreviewAutomationRequest`, `200: AutomationPreview`
+- **Scopes:** `automations:read`, `contacts:read`
+- **Security alternatives:** `BearerAuth: automations:read + contacts:read`
+- **Idempotency:** Not supported by this operation.
+- **Resource authorization:** No additional resource-aware rule beyond the security alternatives.
+- **Authorization rule:** `none`
+
+<!-- sdk-sample: previewAutomation -->
+
+#### Node.js 22+ (AhaSend SDK)
+
+```javascript
+import { AhaSendClient } from "@ahasend/sdk";
+
+const client = AhaSendClient.fromEnv();
+// Nothing is saved. A count is null when the events cannot be read within 15 seconds.
+const preview = await client.automations.preview({
+  type: "transactional",
+  definition: {
+    schema_version: 1,
+    triggers: [{ type: "event", event: "order.created" }],
+    entry: { mode: "every_time" },
+  },
+});
+console.log("Automation previewed.", { triggers: preview.triggers.length });
+```
+
+<!-- operation: simulateAutomation -->
+
+### automations.simulate
+
+```ts
+client.automations.simulate(body: SimulateAutomationRequest, options?: RequestOptions): AhaSendPromise<AutomationSimulation>
+```
+
+- **Operation ID:** `simulateAutomation`
+- **HTTP:** `POST /v2/accounts/{account_id}/automations/simulate`
+- **Models:** [SimulateAutomationRequest](../src/resources/automations.ts), [RequestOptions](../src/types/common.ts), [AhaSendPromise](../src/types/common.ts), [AutomationSimulation](../src/resources/automations.ts)
+- **OpenAPI models:** `request: SimulateAutomationRequest`, `200: AutomationSimulation`
+- **Scopes:** `automations:read`, `contacts:read`
+- **Security alternatives:** `BearerAuth: automations:read + contacts:read`
+- **Idempotency:** Not supported by this operation.
+- **Resource authorization:** No additional resource-aware rule beyond the security alternatives.
+- **Authorization rule:** `none`
+
+<!-- sdk-sample: simulateAutomation -->
+
+#### Node.js 22+ (AhaSend SDK)
+
+```javascript
+import { AhaSendClient } from "@ahasend/sdk";
+
+const client = AhaSendClient.fromEnv();
+// Nothing is stored, sent or changed, and the clock jumps over each wait.
+const simulation = await client.automations.simulate({
+  type: "transactional",
+  definition: {
+    schema_version: 1,
+    triggers: [{ type: "event", event: "order.created" }],
+    entry: { mode: "once" },
+    start: "wait",
+    steps: [{ id: "wait", type: "delay", config: { duration: "3d" } }],
+  },
+  email: "User+Tag@Example.COM",
+  data: { order_id: "A-1001" },
+});
+console.log("Automation simulated.", {
+  status: simulation.status,
+  steps: simulation.steps.length,
+});
+```
+
+<!-- operation: getAutomation -->
+
+### automations.get
+
+```ts
+client.automations.get(automationId: UUID, options?: RequestOptions): AhaSendPromise<Automation>
+```
+
+- **Operation ID:** `getAutomation`
+- **HTTP:** `GET /v2/accounts/{account_id}/automations/{automation_id}`
+- **Models:** [UUID](../src/types/common.ts), [RequestOptions](../src/types/common.ts), [AhaSendPromise](../src/types/common.ts), [Automation](../src/resources/automations.ts)
+- **OpenAPI models:** `200: Automation`
+- **Scopes:** `automations:read`
+- **Security alternatives:** `BearerAuth: automations:read`
+- **Idempotency:** Not supported by this operation.
+- **Resource authorization:** No additional resource-aware rule beyond the security alternatives.
+- **Authorization rule:** `none`
+
+<!-- sdk-sample: getAutomation -->
+
+#### Node.js 22+ (AhaSend SDK)
+
+```javascript
+import { AhaSendClient } from "@ahasend/sdk";
+
+const client = AhaSendClient.fromEnv();
+const automationId = "00000000-0000-4000-8000-000000000017";
+const automation = await client.automations.get(automationId);
+console.log("Automation found.", { state: automation.state, revision: automation.revision });
+```
+
+<!-- operation: updateAutomation -->
+
+### automations.update
+
+```ts
+client.automations.update(automationId: UUID, body: UpdateAutomationRequest, options?: AutomationWriteOptions): AhaSendPromise<Automation>
+```
+
+- **Operation ID:** `updateAutomation`
+- **HTTP:** `PUT /v2/accounts/{account_id}/automations/{automation_id}`
+- **Models:** [UUID](../src/types/common.ts), [UpdateAutomationRequest](../src/resources/automations.ts), [AutomationWriteOptions](../src/resources/automations.ts), [AhaSendPromise](../src/types/common.ts), [Automation](../src/resources/automations.ts)
+- **OpenAPI models:** `request: UpdateAutomationRequest`, `200: Automation`
+- **Scopes:** `automations:write`
+- **Security alternatives:** `BearerAuth: automations:write`
+- **Idempotency:** Not supported by this operation.
+- **Resource authorization:** No additional resource-aware rule beyond the security alternatives.
+- **Authorization rule:** `none`
+
+<!-- sdk-sample: updateAutomation -->
+
+#### Node.js 22+ (AhaSend SDK)
+
+```javascript
+import { AhaSendClient } from "@ahasend/sdk";
+
+const client = AhaSendClient.fromEnv();
+const automationId = "00000000-0000-4000-8000-000000000017";
+// The update answers 412 and changes nothing when another save came after the read of revision 3.
+const automation = await client.automations.update(
+  automationId,
+  { name: "Order follow-up v2" },
+  { ifRevision: 3 },
+);
+console.log("Automation updated.", { id: automation.id, revision: automation.revision });
+```
+
+<!-- operation: deleteAutomation -->
+
+### automations.delete
+
+```ts
+client.automations.delete(automationId: UUID, options?: RequestOptions): AhaSendPromise<SuccessResponse>
+```
+
+- **Operation ID:** `deleteAutomation`
+- **HTTP:** `DELETE /v2/accounts/{account_id}/automations/{automation_id}`
+- **Models:** [UUID](../src/types/common.ts), [RequestOptions](../src/types/common.ts), [AhaSendPromise](../src/types/common.ts), [SuccessResponse](../src/types/common.ts)
+- **OpenAPI models:** `200: SuccessResponse`
+- **Scopes:** `automations:delete`
+- **Security alternatives:** `BearerAuth: automations:delete`
+- **Idempotency:** Not supported by this operation.
+- **Resource authorization:** No additional resource-aware rule beyond the security alternatives.
+- **Authorization rule:** `none`
+
+<!-- sdk-sample: deleteAutomation -->
+
+#### Node.js 22+ (AhaSend SDK)
+
+```javascript
+import { AhaSendClient } from "@ahasend/sdk";
+
+const client = AhaSendClient.fromEnv();
+const automationId = "00000000-0000-4000-8000-000000000017";
+// An automation with live runs cannot be deleted: cancel its runs, or wait for them to end, first.
+const result = await client.automations.delete(automationId);
+console.log("Automation deleted.", { message: result.message });
+```
+
+<!-- operation: publishAutomation -->
+
+### automations.publish
+
+```ts
+client.automations.publish(automationId: UUID, options?: AutomationWriteOptions): AhaSendPromise<Automation>
+```
+
+- **Operation ID:** `publishAutomation`
+- **HTTP:** `POST /v2/accounts/{account_id}/automations/{automation_id}/publish`
+- **Models:** [UUID](../src/types/common.ts), [AutomationWriteOptions](../src/resources/automations.ts), [AhaSendPromise](../src/types/common.ts), [Automation](../src/resources/automations.ts)
+- **OpenAPI models:** `200: Automation`, `202: Automation`
+- **Scopes:** `automations:write`
+- **Security alternatives:** `BearerAuth: automations:write`
+- **Idempotency:** Not supported by this operation.
+- **Resource authorization:** No additional resource-aware rule beyond the security alternatives.
+- **Authorization rule:** `none`
+
+<!-- sdk-sample: publishAutomation -->
+
+#### Node.js 22+ (AhaSend SDK)
+
+```javascript
+import { AhaSendClient } from "@ahasend/sdk";
+
+const client = AhaSendClient.fromEnv();
+const automationId = "00000000-0000-4000-8000-000000000017";
+// A draft that waits for the content checks of its emails is validating until they pass.
+const automation = await client.automations.publish(automationId, { ifRevision: 4 });
+console.log("Automation published.", { state: automation.state, revision: automation.revision });
+```
+
+<!-- operation: pauseAutomation -->
+
+### automations.pause
+
+```ts
+client.automations.pause(automationId: UUID, options?: RequestOptions): AhaSendPromise<Automation>
+```
+
+- **Operation ID:** `pauseAutomation`
+- **HTTP:** `POST /v2/accounts/{account_id}/automations/{automation_id}/pause`
+- **Models:** [UUID](../src/types/common.ts), [RequestOptions](../src/types/common.ts), [AhaSendPromise](../src/types/common.ts), [Automation](../src/resources/automations.ts)
+- **OpenAPI models:** `200: Automation`
+- **Scopes:** `automations:write`
+- **Security alternatives:** `BearerAuth: automations:write`
+- **Idempotency:** Not supported by this operation.
+- **Resource authorization:** No additional resource-aware rule beyond the security alternatives.
+- **Authorization rule:** `none`
+
+<!-- sdk-sample: pauseAutomation -->
+
+#### Node.js 22+ (AhaSend SDK)
+
+```javascript
+import { AhaSendClient } from "@ahasend/sdk";
+
+const client = AhaSendClient.fromEnv();
+const automationId = "00000000-0000-4000-8000-000000000017";
+// No run starts, and each live run holds in its step until a resume.
+const automation = await client.automations.pause(automationId);
+console.log("Automation paused.", { state: automation.state });
+```
+
+<!-- operation: resumeAutomation -->
+
+### automations.resume
+
+```ts
+client.automations.resume(automationId: UUID, options?: RequestOptions): AhaSendPromise<Automation>
+```
+
+- **Operation ID:** `resumeAutomation`
+- **HTTP:** `POST /v2/accounts/{account_id}/automations/{automation_id}/resume`
+- **Models:** [UUID](../src/types/common.ts), [RequestOptions](../src/types/common.ts), [AhaSendPromise](../src/types/common.ts), [Automation](../src/resources/automations.ts)
+- **OpenAPI models:** `200: Automation`
+- **Scopes:** `automations:write`
+- **Security alternatives:** `BearerAuth: automations:write`
+- **Idempotency:** Not supported by this operation.
+- **Resource authorization:** No additional resource-aware rule beyond the security alternatives.
+- **Authorization rule:** `none`
+
+<!-- sdk-sample: resumeAutomation -->
+
+#### Node.js 22+ (AhaSend SDK)
+
+```javascript
+import { AhaSendClient } from "@ahasend/sdk";
+
+const client = AhaSendClient.fromEnv();
+const automationId = "00000000-0000-4000-8000-000000000017";
+const automation = await client.automations.resume(automationId);
+console.log("Automation resumed.", { state: automation.state });
+```
+
+<!-- operation: stopAutomation -->
+
+### automations.stop
+
+```ts
+client.automations.stop(automationId: UUID, options?: RequestOptions): AhaSendPromise<Automation>
+```
+
+- **Operation ID:** `stopAutomation`
+- **HTTP:** `POST /v2/accounts/{account_id}/automations/{automation_id}/stop`
+- **Models:** [UUID](../src/types/common.ts), [RequestOptions](../src/types/common.ts), [AhaSendPromise](../src/types/common.ts), [Automation](../src/resources/automations.ts)
+- **OpenAPI models:** `200: Automation`
+- **Scopes:** `automations:write`
+- **Security alternatives:** `BearerAuth: automations:write`
+- **Idempotency:** Not supported by this operation.
+- **Resource authorization:** No additional resource-aware rule beyond the security alternatives.
+- **Authorization rule:** `none`
+
+<!-- sdk-sample: stopAutomation -->
+
+#### Node.js 22+ (AhaSend SDK)
+
+```javascript
+import { AhaSendClient } from "@ahasend/sdk";
+
+const client = AhaSendClient.fromEnv();
+const automationId = "00000000-0000-4000-8000-000000000017";
+// No run starts, and the live runs go on to their end.
+const automation = await client.automations.stop(automationId);
+console.log("Automation stopped.", { state: automation.state });
+```
+
+<!-- operation: cancelAutomationRuns -->
+
+### automations.cancelRuns
+
+```ts
+client.automations.cancelRuns(automationId: UUID, options?: RequestOptions): AhaSendPromise<SuccessResponse>
+```
+
+- **Operation ID:** `cancelAutomationRuns`
+- **HTTP:** `POST /v2/accounts/{account_id}/automations/{automation_id}/cancel-runs`
+- **Models:** [UUID](../src/types/common.ts), [RequestOptions](../src/types/common.ts), [AhaSendPromise](../src/types/common.ts), [SuccessResponse](../src/types/common.ts)
+- **OpenAPI models:** `202: SuccessResponse`
+- **Scopes:** `automations:write`
+- **Security alternatives:** `BearerAuth: automations:write`
+- **Idempotency:** Not supported by this operation.
+- **Resource authorization:** No additional resource-aware rule beyond the security alternatives.
+- **Authorization rule:** `none`
+
+<!-- sdk-sample: cancelAutomationRuns -->
+
+#### Node.js 22+ (AhaSend SDK)
+
+```javascript
+import { AhaSendClient } from "@ahasend/sdk";
+
+const client = AhaSendClient.fromEnv();
+const automationId = "00000000-0000-4000-8000-000000000017";
+// The live runs, test runs included, end shortly after the answer.
+const result = await client.automations.cancelRuns(automationId);
+console.log("Automation runs are being cancelled.", { message: result.message });
+```
+
+<!-- operation: getAutomationVersions -->
+
+### automations.versions.list
+
+```ts
+client.automations.versions.list(automationId: UUID, params?: ListAutomationVersionsParams, options?: RequestOptions): AhaSendPromise<PaginatedResponse<AutomationVersion>>
+```
+
+- **Operation ID:** `getAutomationVersions`
+- **HTTP:** `GET /v2/accounts/{account_id}/automations/{automation_id}/versions`
+- **Models:** [UUID](../src/types/common.ts), [ListAutomationVersionsParams](../src/resources/automation-versions.ts), [RequestOptions](../src/types/common.ts), [AhaSendPromise](../src/types/common.ts), [PaginatedResponse](../src/types/common.ts), [AutomationVersion](../src/resources/automation-versions.ts)
+- **OpenAPI models:** `200: PaginatedAutomationVersionsResponse`
+- **Scopes:** `automations:read`
+- **Security alternatives:** `BearerAuth: automations:read`
+- **Idempotency:** Not supported by this operation.
+- **Resource authorization:** No additional resource-aware rule beyond the security alternatives.
+- **Authorization rule:** `none`
+- **Pagination:** `limit` accepts at most 20 items (default 20). Pass at most one of `after` or `before`: use `pagination.next_cursor` as `after` to move forward, or `pagination.previous_cursor` as `before` to move backward.
+
+<!-- sdk-sample: getAutomationVersions -->
+
+#### Node.js 22+ (AhaSend SDK)
+
+```javascript
+import { AhaSendClient } from "@ahasend/sdk";
+
+const client = AhaSendClient.fromEnv();
+const automationId = "00000000-0000-4000-8000-000000000017";
+const page = await client.automations.versions.list(automationId, { limit: 10 });
+console.log("Automation versions listed.", { count: page.data.length });
+```
+
+<!-- operation: getAutomationStatistics -->
+
+### automations.getStats
+
+```ts
+client.automations.getStats(automationId: UUID, params?: AutomationStatisticsParams, options?: RequestOptions): AhaSendPromise<AutomationStatistics>
+```
+
+- **Operation ID:** `getAutomationStatistics`
+- **HTTP:** `GET /v2/accounts/{account_id}/automations/{automation_id}/statistics`
+- **Models:** [UUID](../src/types/common.ts), [AutomationStatisticsParams](../src/resources/automations.ts), [RequestOptions](../src/types/common.ts), [AhaSendPromise](../src/types/common.ts), [AutomationStatistics](../src/resources/automations.ts)
+- **OpenAPI models:** `200: AutomationStatistics`
+- **Scopes:** `automations:read`
+- **Security alternatives:** `BearerAuth: automations:read`
+- **Idempotency:** Not supported by this operation.
+- **Resource authorization:** No additional resource-aware rule beyond the security alternatives.
+- **Authorization rule:** `none`
+
+<!-- sdk-sample: getAutomationStatistics -->
+
+#### Node.js 22+ (AhaSend SDK)
+
+```javascript
+import { AhaSendClient } from "@ahasend/sdk";
+
+const client = AhaSendClient.fromEnv();
+const automationId = "00000000-0000-4000-8000-000000000017";
+const stats = await client.automations.getStats(automationId, {
+  from_time: "2026-01-01T00:00:00Z",
+  to_time: "2026-02-01T00:00:00Z",
+});
+console.log("Automation statistics read.", { steps: stats.steps.length });
+```
+
+<!-- operation: testAutomation -->
+
+### automations.test
+
+```ts
+client.automations.test(automationId: UUID, body: TestAutomationRequest, options?: IdempotencyRequestOptions): AhaSendPromise<AutomationRun>
+```
+
+- **Operation ID:** `testAutomation`
+- **HTTP:** `POST /v2/accounts/{account_id}/automations/{automation_id}/test`
+- **Models:** [UUID](../src/types/common.ts), [TestAutomationRequest](../src/resources/automations.ts), [IdempotencyRequestOptions](../src/types/common.ts), [AhaSendPromise](../src/types/common.ts), [AutomationRun](../src/resources/automation-runs.ts)
+- **OpenAPI models:** `request: TestAutomationRequest`, `201: AutomationRun`
+- **Scopes:** `automations:write`, `contacts:read`
+- **Security alternatives:** `BearerAuth: automations:write + contacts:read`
+- **Idempotency:** Supported; accepts `options.idempotencyKey` and otherwise uses the SDK's automatic key.
+- **Resource authorization:** No additional resource-aware rule beyond the security alternatives.
+- **Authorization rule:** `none`
+
+<!-- sdk-sample: testAutomation -->
+
+#### Node.js 22+ (AhaSend SDK)
+
+```javascript
+import { AhaSendClient } from "@ahasend/sdk";
+
+const client = AhaSendClient.fromEnv();
+// The SDK sends a fresh Idempotency-Key automatically and reuses it on its own retries.
+// A test run acts for real on its contact; with sandbox, its emails are not delivered.
+const automationId = "00000000-0000-4000-8000-000000000017";
+const run = await client.automations.test(automationId, {
+  version: "draft",
+  email: "User+Tag@Example.COM",
+  data: { order_id: "A-1001", total: 49.9 },
+  sandbox: true,
+});
+console.log("Test run started.", { id: run.id, status: run.status });
+```
+
+<!-- operation: getAutomationRuns -->
+
+### automations.runs.list
+
+```ts
+client.automations.runs.list(automationId: UUID, params?: ListAutomationRunsParams, options?: RequestOptions): AhaSendPromise<PaginatedResponse<AutomationRun>>
+```
+
+- **Operation ID:** `getAutomationRuns`
+- **HTTP:** `GET /v2/accounts/{account_id}/automations/{automation_id}/runs`
+- **Models:** [UUID](../src/types/common.ts), [ListAutomationRunsParams](../src/resources/automation-runs.ts), [RequestOptions](../src/types/common.ts), [AhaSendPromise](../src/types/common.ts), [PaginatedResponse](../src/types/common.ts), [AutomationRun](../src/resources/automation-runs.ts)
+- **OpenAPI models:** `200: PaginatedAutomationRunsResponse`
+- **Scopes:** `automations:read`, `contacts:read`
+- **Security alternatives:** `BearerAuth: automations:read + contacts:read`
+- **Idempotency:** Not supported by this operation.
+- **Resource authorization:** No additional resource-aware rule beyond the security alternatives.
+- **Authorization rule:** `none`
+- **Pagination:** `limit` accepts at most 100 items (default 100). Pass at most one of `after` or `before`: use `pagination.next_cursor` as `after` to move forward, or `pagination.previous_cursor` as `before` to move backward.
+
+<!-- sdk-sample: getAutomationRuns -->
+
+#### Node.js 22+ (AhaSend SDK)
+
+```javascript
+import { AhaSendClient } from "@ahasend/sdk";
+
+const client = AhaSendClient.fromEnv();
+const automationId = "00000000-0000-4000-8000-000000000017";
+const page = await client.automations.runs.list(automationId, { status: "active", limit: 20 });
+console.log("Automation runs listed.", { count: page.data.length });
+```
+
+<!-- operation: getAutomationRun -->
+
+### automations.runs.get
+
+```ts
+client.automations.runs.get(automationId: UUID, runId: UUID, options?: RequestOptions): AhaSendPromise<AutomationRunDetail>
+```
+
+- **Operation ID:** `getAutomationRun`
+- **HTTP:** `GET /v2/accounts/{account_id}/automations/{automation_id}/runs/{run_id}`
+- **Models:** [UUID](../src/types/common.ts), [RequestOptions](../src/types/common.ts), [AhaSendPromise](../src/types/common.ts), [AutomationRunDetail](../src/resources/automation-runs.ts)
+- **OpenAPI models:** `200: AutomationRunDetail`
+- **Scopes:** `automations:read`, `contacts:read`
+- **Security alternatives:** `BearerAuth: automations:read + contacts:read`
+- **Idempotency:** Not supported by this operation.
+- **Resource authorization:** No additional resource-aware rule beyond the security alternatives.
+- **Authorization rule:** `none`
+
+<!-- sdk-sample: getAutomationRun -->
+
+#### Node.js 22+ (AhaSend SDK)
+
+```javascript
+import { AhaSendClient } from "@ahasend/sdk";
+
+const client = AhaSendClient.fromEnv();
+const automationId = "00000000-0000-4000-8000-000000000017";
+const runId = "00000000-0000-4000-8000-000000000018";
+const run = await client.automations.runs.get(automationId, runId);
+console.log("Automation run found.", {
+  status: run.status,
+  stepId: run.step_id,
+  visits: run.visits.length,
+});
+```
+
+<!-- operation: cancelAutomationRun -->
+
+### automations.runs.cancel
+
+```ts
+client.automations.runs.cancel(automationId: UUID, runId: UUID, options?: RequestOptions): AhaSendPromise<SuccessResponse>
+```
+
+- **Operation ID:** `cancelAutomationRun`
+- **HTTP:** `POST /v2/accounts/{account_id}/automations/{automation_id}/runs/{run_id}/cancel`
+- **Models:** [UUID](../src/types/common.ts), [RequestOptions](../src/types/common.ts), [AhaSendPromise](../src/types/common.ts), [SuccessResponse](../src/types/common.ts)
+- **OpenAPI models:** `200: SuccessResponse`
+- **Scopes:** `automations:write`
+- **Security alternatives:** `BearerAuth: automations:write`
+- **Idempotency:** Not supported by this operation.
+- **Resource authorization:** No additional resource-aware rule beyond the security alternatives.
+- **Authorization rule:** `none`
+
+<!-- sdk-sample: cancelAutomationRun -->
+
+#### Node.js 22+ (AhaSend SDK)
+
+```javascript
+import { AhaSendClient } from "@ahasend/sdk";
+
+const client = AhaSendClient.fromEnv();
+const automationId = "00000000-0000-4000-8000-000000000017";
+const runId = "00000000-0000-4000-8000-000000000018";
+const result = await client.automations.runs.cancel(automationId, runId);
+console.log("Automation run cancelled.", { message: result.message });
+```
+
+<!-- operation: skipAutomationRunWait -->
+
+### automations.runs.skipWait
+
+```ts
+client.automations.runs.skipWait(automationId: UUID, runId: UUID, body: AutomationRunSkipWaitRequest, options?: RequestOptions): AhaSendPromise<SuccessResponse>
+```
+
+- **Operation ID:** `skipAutomationRunWait`
+- **HTTP:** `POST /v2/accounts/{account_id}/automations/{automation_id}/runs/{run_id}/skip-wait`
+- **Models:** [UUID](../src/types/common.ts), [AutomationRunSkipWaitRequest](../src/resources/automation-runs.ts), [RequestOptions](../src/types/common.ts), [AhaSendPromise](../src/types/common.ts), [SuccessResponse](../src/types/common.ts)
+- **OpenAPI models:** `request: AutomationRunSkipWaitRequest`, `200: SuccessResponse`
+- **Scopes:** `automations:write`
+- **Security alternatives:** `BearerAuth: automations:write`
+- **Idempotency:** Not supported by this operation.
+- **Resource authorization:** No additional resource-aware rule beyond the security alternatives.
+- **Authorization rule:** `none`
+
+<!-- sdk-sample: skipAutomationRunWait -->
+
+#### Node.js 22+ (AhaSend SDK)
+
+```javascript
+import { AhaSendClient } from "@ahasend/sdk";
+
+const client = AhaSendClient.fromEnv();
+const automationId = "00000000-0000-4000-8000-000000000017";
+const runId = "00000000-0000-4000-8000-000000000018";
+// Name the step that the test run waits in, so that a repeated request changes nothing.
+const result = await client.automations.runs.skipWait(automationId, runId, { step_id: "wait" });
+console.log("Test run wait skipped.", { message: result.message });
+```
+
+<!-- operation: sendAutomationRunEvent -->
+
+### automations.runs.sendEvent
+
+```ts
+client.automations.runs.sendEvent(automationId: UUID, runId: UUID, body: AutomationRunEventRequest, options?: RequestOptions): AhaSendPromise<SuccessResponse>
+```
+
+- **Operation ID:** `sendAutomationRunEvent`
+- **HTTP:** `POST /v2/accounts/{account_id}/automations/{automation_id}/runs/{run_id}/event`
+- **Models:** [UUID](../src/types/common.ts), [AutomationRunEventRequest](../src/resources/automation-runs.ts), [RequestOptions](../src/types/common.ts), [AhaSendPromise](../src/types/common.ts), [SuccessResponse](../src/types/common.ts)
+- **OpenAPI models:** `request: AutomationRunEventRequest`, `200: SuccessResponse`
+- **Scopes:** `automations:write`
+- **Security alternatives:** `BearerAuth: automations:write`
+- **Idempotency:** Not supported by this operation.
+- **Resource authorization:** No additional resource-aware rule beyond the security alternatives.
+- **Authorization rule:** `none`
+
+<!-- sdk-sample: sendAutomationRunEvent -->
+
+#### Node.js 22+ (AhaSend SDK)
+
+```javascript
+import { AhaSendClient } from "@ahasend/sdk";
+
+const client = AhaSendClient.fromEnv();
+const automationId = "00000000-0000-4000-8000-000000000017";
+const runId = "00000000-0000-4000-8000-000000000018";
+// The event is for this test run alone; it is not stored.
+const result = await client.automations.runs.sendEvent(automationId, runId, {
+  step_id: "delivered",
+  data: { order_id: "A-1001" },
+});
+console.log("Test run event sent.", { message: result.message });
+```
+
+<!-- operation: getContactAutomationRuns -->
+
+### contacts.automationRuns.list
+
+```ts
+client.contacts.automationRuns.list(idOrEmail: string, params?: ListContactAutomationRunsParams, options?: RequestOptions): AhaSendPromise<PaginatedResponse<AutomationRun>>
+```
+
+- **Operation ID:** `getContactAutomationRuns`
+- **HTTP:** `GET /v2/accounts/{account_id}/contacts/{id_or_email}/automation-runs`
+- **Models:** [ListContactAutomationRunsParams](../src/resources/contact-automation-runs.ts), [RequestOptions](../src/types/common.ts), [AhaSendPromise](../src/types/common.ts), [PaginatedResponse](../src/types/common.ts), [AutomationRun](../src/resources/automation-runs.ts)
+- **OpenAPI models:** `200: PaginatedAutomationRunsResponse`
+- **Scopes:** `automations:read`, `contacts:read`
+- **Security alternatives:** `BearerAuth: automations:read + contacts:read`
+- **Idempotency:** Not supported by this operation.
+- **Resource authorization:** No additional resource-aware rule beyond the security alternatives.
+- **Authorization rule:** `none`
+- **Pagination:** `limit` accepts at most 100 items (default 100). Pass at most one of `after` or `before`: use `pagination.next_cursor` as `after` to move forward, or `pagination.previous_cursor` as `before` to move backward.
+
+<!-- sdk-sample: getContactAutomationRuns -->
+
+#### Node.js 22+ (AhaSend SDK)
+
+```javascript
+import { AhaSendClient } from "@ahasend/sdk";
+
+const client = AhaSendClient.fromEnv();
+const page = await client.contacts.automationRuns.list("User+Tag@Example.COM", { limit: 20 });
+console.log("Contact automation runs listed.", { count: page.data.length });
 ```
 
 <!-- operation: getSuppressions -->
@@ -3823,6 +4998,66 @@ client.contacts.segments.iterate(idOrEmail: string, params?: ListContactSegments
 
 - **Operation ID:** `getContactSegments`
 - **Models:** [ListContactSegmentsParams](../src/resources/contact-segments.ts), [RequestOptions](../src/types/common.ts), [Segment](../src/resources/segments.ts)
+- **Pagination:** `limit` accepts at most 100 items (default 100). Pass at most one of `after` or `before`: use `pagination.next_cursor` as `after` to move forward, or `pagination.previous_cursor` as `before` to move backward.
+
+<!-- iterator: getEvents -->
+
+### events.iterate
+
+```ts
+client.events.iterate(params: ListEventsParams, options?: RequestOptions): AsyncGenerator<StoredEvent, void, undefined>
+```
+
+- **Operation ID:** `getEvents`
+- **Models:** [ListEventsParams](../src/resources/events.ts), [RequestOptions](../src/types/common.ts), [StoredEvent](../src/resources/events.ts)
+- **Pagination:** `limit` accepts at most 100 items (default 100). Pass at most one of `after` or `before`: use `pagination.next_cursor` as `after` to move forward, or `pagination.previous_cursor` as `before` to move backward.
+
+<!-- iterator: getAutomations -->
+
+### automations.iterate
+
+```ts
+client.automations.iterate(params?: ListAutomationsParams, options?: RequestOptions): AsyncGenerator<Automation, void, undefined>
+```
+
+- **Operation ID:** `getAutomations`
+- **Models:** [ListAutomationsParams](../src/resources/automations.ts), [RequestOptions](../src/types/common.ts), [Automation](../src/resources/automations.ts)
+- **Pagination:** `limit` accepts at most 100 items (default 100). Pass at most one of `after` or `before`: use `pagination.next_cursor` as `after` to move forward, or `pagination.previous_cursor` as `before` to move backward.
+
+<!-- iterator: getAutomationVersions -->
+
+### automations.versions.iterate
+
+```ts
+client.automations.versions.iterate(automationId: UUID, params?: ListAutomationVersionsParams, options?: RequestOptions): AsyncGenerator<AutomationVersion, void, undefined>
+```
+
+- **Operation ID:** `getAutomationVersions`
+- **Models:** [UUID](../src/types/common.ts), [ListAutomationVersionsParams](../src/resources/automation-versions.ts), [RequestOptions](../src/types/common.ts), [AutomationVersion](../src/resources/automation-versions.ts)
+- **Pagination:** `limit` accepts at most 20 items (default 20). Pass at most one of `after` or `before`: use `pagination.next_cursor` as `after` to move forward, or `pagination.previous_cursor` as `before` to move backward.
+
+<!-- iterator: getAutomationRuns -->
+
+### automations.runs.iterate
+
+```ts
+client.automations.runs.iterate(automationId: UUID, params?: ListAutomationRunsParams, options?: RequestOptions): AsyncGenerator<AutomationRun, void, undefined>
+```
+
+- **Operation ID:** `getAutomationRuns`
+- **Models:** [UUID](../src/types/common.ts), [ListAutomationRunsParams](../src/resources/automation-runs.ts), [RequestOptions](../src/types/common.ts), [AutomationRun](../src/resources/automation-runs.ts)
+- **Pagination:** `limit` accepts at most 100 items (default 100). Pass at most one of `after` or `before`: use `pagination.next_cursor` as `after` to move forward, or `pagination.previous_cursor` as `before` to move backward.
+
+<!-- iterator: getContactAutomationRuns -->
+
+### contacts.automationRuns.iterate
+
+```ts
+client.contacts.automationRuns.iterate(idOrEmail: string, params?: ListContactAutomationRunsParams, options?: RequestOptions): AsyncGenerator<AutomationRun, void, undefined>
+```
+
+- **Operation ID:** `getContactAutomationRuns`
+- **Models:** [ListContactAutomationRunsParams](../src/resources/contact-automation-runs.ts), [RequestOptions](../src/types/common.ts), [AutomationRun](../src/resources/automation-runs.ts)
 - **Pagination:** `limit` accepts at most 100 items (default 100). Pass at most one of `after` or `before`: use `pagination.next_cursor` as `after` to move forward, or `pagination.previous_cursor` as `before` to move backward.
 
 <!-- iterator: getSuppressions -->

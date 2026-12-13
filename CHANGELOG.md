@@ -16,11 +16,57 @@ this project adheres to [Semantic Versioning](https://semver.org/).
 - `@ahasend/sdk/webhooks` types and validates `language` on the contact of contact events, and
   `KnownContactChangedField` includes `language`, which `contact.updated` reports when the
   language changes.
+- `client.contactFields` manages the account's contact fields, which set the keys and types of
+  contact `attributes`: `list()`, `create()`, `get()`, `update()`, which changes the label, and
+  `delete()`. The new types are `ContactField`, `ContactFieldType`, `ContactFieldsResponse`,
+  `CreateContactFieldRequest`, `UpdateContactFieldRequest` and `ContactFieldsClient`. See "Contact
+  fields" in the README.
+- `client.events` sends custom events of contacts with `send()` and `sendBatch()`, and reads them
+  with `list()` and `iterate()`. `client.events.names` lists, reads, saves and deletes the
+  account's event names, each with the types of the fields of its events' `data`. The API's
+  `Event` schema is the type `StoredEvent`, so that it does not shadow the global `Event` type.
+  The other new types include `SendEventRequest`, `SendEventBatchRequest`, `EventReceipt`,
+  `BatchEventResult`, `SendEventBatchResponse`, `ListEventsParams`, `EventName`,
+  `EventNameFields`, `EventFieldType`, `SaveEventNameRequest`, `EventNamesResponse`,
+  `EventsClient` and `EventNamesClient`. See "Send events" in the README.
+- `client.automations` creates, reads, changes, deletes, publishes, pauses, resumes, stops, tests,
+  previews and simulates automations, cancels their runs and reads their statistics.
+  `client.automations.versions` reads an automation's versions, and `client.automations.runs`
+  reads its runs, cancels one, and moves a test run with `skipWait()` and `sendEvent()`.
+  `AutomationDefinition`, with its trigger, entry, exit rule, step and condition types, describes
+  a definition; its arrays are readonly, so a definition declared `as const` passes to `create()`.
+  The other new types include `Automation`, `AutomationVersion`, `AutomationRun`,
+  `AutomationRunDetail`, `AutomationStatistics`, `AutomationPreview`, `AutomationSimulation`, their
+  requests and parameters, `AutomationsClient`, `AutomationVersionsClient` and
+  `AutomationRunsClient`. See "Manage automations" in the README.
+- `automations.update()` and `publish()` take `ifRevision`, the automation's `revision`, which the
+  SDK sends as the `If-Match` header. When a save came after the read, the API answers `412`
+  (`AhaSendAPIError` with `status` 412) and changes nothing.
+- `client.contacts.automationRuns` lists the automation runs of one contact, by UUID or raw email.
+  Its new types are `ContactAutomationRunsClient` and `ListContactAutomationRunsParams`. Code that
+  implements `ContactsClient` structurally, such as a test mock, must add `automationRuns`.
+- `Contact`, `CreateContactRequest`, `UpdateContactRequest` and `BatchUpsertContactInput` gain
+  `external_id`, your own ID for the contact, unique in the account. In an update, an empty string
+  removes it and `null` or leaving it out keeps it. `contacts.list()` takes an `external_id`
+  filter.
+- `@ahasend/sdk/webhooks` types and validates `external_id` on the contact of contact events, and
+  `KnownContactChangedField` includes `external_id`. `KnownComplaintReporter` includes `telenet`,
+  and `validity` for a Validity feedback loop report that names no mailbox provider; otherwise
+  `reporter` is the mailbox provider that reported the complaint.
 
 ### Changed
 
 - `Contact` and the webhook contact require `language`, which the API always returns. Code that
   builds these objects by hand, as in a test double, needs it.
+- `Contact` and the webhook contact require `external_id`, which the API always returns, `null`
+  for a contact without one. Code that builds these objects by hand, as in a test double, needs
+  it.
+- The `delete()` documentation of domains, templates, campaign templates, campaigns, lists and
+  segments names the `409` when automations use the resource.
+- The contact documentation says that the account's contact fields, which `client.contactFields`
+  manages, set the writable attribute keys and types.
+- `defaultHeaders` and `options.headers` refuse `If-Match` with `AhaSendConfigurationError`, in
+  any letter case, because only `ifRevision` sets it.
 - The `test()` documentation says that a test to an address of one of your contacts gets that
   contact's fields, and that the subject of a test starts with `[TEST] `. The documentation of a
   campaign's `updated_at` says that it changes with the campaign's design and audience too.

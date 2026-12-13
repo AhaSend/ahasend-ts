@@ -80,6 +80,7 @@ export interface OperationDescriptor {
   readonly path: string;
   readonly pathParameters: readonly ParameterDescriptor[];
   readonly query: readonly ParameterDescriptor[];
+  readonly headers: readonly ParameterDescriptor[];
   readonly body: { readonly required: boolean; readonly schema: string } | null;
   readonly success: readonly { readonly status: number; readonly schema: string | null }[];
   readonly idempotency: boolean;
@@ -403,6 +404,7 @@ export const OPERATION_DESCRIPTORS = {
     path: "/v2/ping",
     pathParameters: [],
     query: [],
+    headers: [],
     body: null,
     success: [
       {
@@ -442,6 +444,7 @@ export const OPERATION_DESCRIPTORS = {
         format: null,
       },
     ],
+    headers: [],
     body: null,
     success: [
       {
@@ -465,6 +468,7 @@ export const OPERATION_DESCRIPTORS = {
       },
     ],
     query: [],
+    headers: [],
     body: {
       required: true,
       schema: "CreateAPIKeyRequest",
@@ -496,6 +500,7 @@ export const OPERATION_DESCRIPTORS = {
       },
     ],
     query: [],
+    headers: [],
     body: null,
     success: [
       {
@@ -524,6 +529,7 @@ export const OPERATION_DESCRIPTORS = {
       },
     ],
     query: [],
+    headers: [],
     body: {
       required: true,
       schema: "UpdateAPIKeyRequest",
@@ -555,6 +561,7 @@ export const OPERATION_DESCRIPTORS = {
       },
     ],
     query: [],
+    headers: [],
     body: null,
     success: [
       {
@@ -604,6 +611,7 @@ export const OPERATION_DESCRIPTORS = {
         format: null,
       },
     ],
+    headers: [],
     body: null,
     success: [
       {
@@ -627,6 +635,7 @@ export const OPERATION_DESCRIPTORS = {
       },
     ],
     query: [],
+    headers: [],
     body: {
       required: true,
       schema: "CreateDomainRequest",
@@ -658,6 +667,7 @@ export const OPERATION_DESCRIPTORS = {
       },
     ],
     query: [],
+    headers: [],
     body: null,
     success: [
       {
@@ -686,6 +696,7 @@ export const OPERATION_DESCRIPTORS = {
       },
     ],
     query: [],
+    headers: [],
     body: {
       required: true,
       schema: "UpdateDomainRequest",
@@ -717,6 +728,7 @@ export const OPERATION_DESCRIPTORS = {
       },
     ],
     query: [],
+    headers: [],
     body: null,
     success: [
       {
@@ -745,6 +757,7 @@ export const OPERATION_DESCRIPTORS = {
       },
     ],
     query: [],
+    headers: [],
     body: null,
     success: [
       {
@@ -824,6 +837,7 @@ export const OPERATION_DESCRIPTORS = {
         format: null,
       },
     ],
+    headers: [],
     body: null,
     success: [
       {
@@ -858,6 +872,7 @@ export const OPERATION_DESCRIPTORS = {
       },
     ],
     query: [],
+    headers: [],
     body: {
       required: true,
       schema: "CreateMessageRequest",
@@ -894,6 +909,7 @@ export const OPERATION_DESCRIPTORS = {
       },
     ],
     query: [],
+    headers: [],
     body: {
       required: true,
       schema: "CreateTemplateMessageRequest",
@@ -930,6 +946,7 @@ export const OPERATION_DESCRIPTORS = {
       },
     ],
     query: [],
+    headers: [],
     body: {
       required: true,
       schema: "CreateConversationMessageRequest",
@@ -971,6 +988,7 @@ export const OPERATION_DESCRIPTORS = {
       },
     ],
     query: [],
+    headers: [],
     body: null,
     success: [
       {
@@ -1011,6 +1029,7 @@ export const OPERATION_DESCRIPTORS = {
       },
     ],
     query: [],
+    headers: [],
     body: null,
     success: [
       {
@@ -1062,6 +1081,7 @@ export const OPERATION_DESCRIPTORS = {
         format: null,
       },
     ],
+    headers: [],
     body: null,
     success: [
       {
@@ -1085,6 +1105,7 @@ export const OPERATION_DESCRIPTORS = {
       },
     ],
     query: [],
+    headers: [],
     body: {
       required: true,
       schema: "CreateTemplateRequest",
@@ -1116,6 +1137,7 @@ export const OPERATION_DESCRIPTORS = {
       },
     ],
     query: [],
+    headers: [],
     body: null,
     success: [
       {
@@ -1144,6 +1166,7 @@ export const OPERATION_DESCRIPTORS = {
       },
     ],
     query: [],
+    headers: [],
     body: {
       required: true,
       schema: "UpdateTemplateRequest",
@@ -1175,6 +1198,7 @@ export const OPERATION_DESCRIPTORS = {
       },
     ],
     query: [],
+    headers: [],
     body: null,
     success: [
       {
@@ -1203,6 +1227,7 @@ export const OPERATION_DESCRIPTORS = {
       },
     ],
     query: [],
+    headers: [],
     body: null,
     success: [
       {
@@ -1231,6 +1256,7 @@ export const OPERATION_DESCRIPTORS = {
       },
     ],
     query: [],
+    headers: [],
     body: null,
     success: [
       {
@@ -1259,6 +1285,7 @@ export const OPERATION_DESCRIPTORS = {
       },
     ],
     query: [],
+    headers: [],
     body: null,
     success: [
       {
@@ -1287,6 +1314,7 @@ export const OPERATION_DESCRIPTORS = {
       },
     ],
     query: [],
+    headers: [],
     body: null,
     success: [
       {
@@ -1320,6 +1348,7 @@ export const OPERATION_DESCRIPTORS = {
       },
     ],
     query: [],
+    headers: [],
     body: null,
     success: [
       {
@@ -1353,6 +1382,7 @@ export const OPERATION_DESCRIPTORS = {
       },
     ],
     query: [],
+    headers: [],
     body: {
       required: false,
       schema: "RestoreTemplateVersionRequest",
@@ -1395,6 +1425,7 @@ export const OPERATION_DESCRIPTORS = {
         format: null,
       },
     ],
+    headers: [],
     body: null,
     success: [
       {
@@ -1418,6 +1449,7 @@ export const OPERATION_DESCRIPTORS = {
       },
     ],
     query: [],
+    headers: [],
     body: {
       required: true,
       schema: "CreateCampaignTemplateRequest",
@@ -1449,6 +1481,7 @@ export const OPERATION_DESCRIPTORS = {
       },
     ],
     query: [],
+    headers: [],
     body: null,
     success: [
       {
@@ -1477,6 +1510,7 @@ export const OPERATION_DESCRIPTORS = {
       },
     ],
     query: [],
+    headers: [],
     body: {
       required: true,
       schema: "UpdateCampaignTemplateRequest",
@@ -1508,6 +1542,7 @@ export const OPERATION_DESCRIPTORS = {
       },
     ],
     query: [],
+    headers: [],
     body: null,
     success: [
       {
@@ -1552,6 +1587,7 @@ export const OPERATION_DESCRIPTORS = {
         format: null,
       },
     ],
+    headers: [],
     body: null,
     success: [
       {
@@ -1575,6 +1611,7 @@ export const OPERATION_DESCRIPTORS = {
       },
     ],
     query: [],
+    headers: [],
     body: {
       required: true,
       schema: "CreateCampaignRequest",
@@ -1606,6 +1643,7 @@ export const OPERATION_DESCRIPTORS = {
       },
     ],
     query: [],
+    headers: [],
     body: null,
     success: [
       {
@@ -1634,6 +1672,7 @@ export const OPERATION_DESCRIPTORS = {
       },
     ],
     query: [],
+    headers: [],
     body: {
       required: true,
       schema: "UpdateCampaignRequest",
@@ -1665,6 +1704,7 @@ export const OPERATION_DESCRIPTORS = {
       },
     ],
     query: [],
+    headers: [],
     body: null,
     success: [
       {
@@ -1693,6 +1733,7 @@ export const OPERATION_DESCRIPTORS = {
       },
     ],
     query: [],
+    headers: [],
     body: {
       required: false,
       schema: "DuplicateCampaignRequest",
@@ -1724,6 +1765,7 @@ export const OPERATION_DESCRIPTORS = {
       },
     ],
     query: [],
+    headers: [],
     body: {
       required: false,
       schema: "SendCampaignRequest",
@@ -1755,6 +1797,7 @@ export const OPERATION_DESCRIPTORS = {
       },
     ],
     query: [],
+    headers: [],
     body: null,
     success: [
       {
@@ -1783,6 +1826,7 @@ export const OPERATION_DESCRIPTORS = {
       },
     ],
     query: [],
+    headers: [],
     body: {
       required: true,
       schema: "TestCampaignRequest",
@@ -1814,6 +1858,7 @@ export const OPERATION_DESCRIPTORS = {
       },
     ],
     query: [],
+    headers: [],
     body: null,
     success: [
       {
@@ -1868,6 +1913,7 @@ export const OPERATION_DESCRIPTORS = {
         format: null,
       },
     ],
+    headers: [],
     body: null,
     success: [
       {
@@ -1891,6 +1937,7 @@ export const OPERATION_DESCRIPTORS = {
       },
     ],
     query: [],
+    headers: [],
     body: null,
     success: [
       {
@@ -1914,6 +1961,7 @@ export const OPERATION_DESCRIPTORS = {
       },
     ],
     query: [],
+    headers: [],
     body: {
       required: true,
       schema: "UpdateAccountRequest",
@@ -1940,6 +1988,7 @@ export const OPERATION_DESCRIPTORS = {
       },
     ],
     query: [],
+    headers: [],
     body: null,
     success: [
       {
@@ -1963,6 +2012,7 @@ export const OPERATION_DESCRIPTORS = {
       },
     ],
     query: [],
+    headers: [],
     body: {
       required: true,
       schema: "AddMemberRequest",
@@ -1994,6 +2044,7 @@ export const OPERATION_DESCRIPTORS = {
       },
     ],
     query: [],
+    headers: [],
     body: null,
     success: [
       {
@@ -2033,6 +2084,7 @@ export const OPERATION_DESCRIPTORS = {
         format: null,
       },
     ],
+    headers: [],
     body: null,
     success: [
       {
@@ -2056,6 +2108,7 @@ export const OPERATION_DESCRIPTORS = {
       },
     ],
     query: [],
+    headers: [],
     body: {
       required: true,
       schema: "CreateSubAccountRequest",
@@ -2082,6 +2135,7 @@ export const OPERATION_DESCRIPTORS = {
       },
     ],
     query: [],
+    headers: [],
     body: null,
     success: [
       {
@@ -2110,6 +2164,7 @@ export const OPERATION_DESCRIPTORS = {
       },
     ],
     query: [],
+    headers: [],
     body: null,
     success: [
       {
@@ -2138,6 +2193,7 @@ export const OPERATION_DESCRIPTORS = {
       },
     ],
     query: [],
+    headers: [],
     body: {
       required: true,
       schema: "UpdateSubAccountRequest",
@@ -2169,6 +2225,7 @@ export const OPERATION_DESCRIPTORS = {
       },
     ],
     query: [],
+    headers: [],
     body: null,
     success: [
       {
@@ -2197,6 +2254,7 @@ export const OPERATION_DESCRIPTORS = {
       },
     ],
     query: [],
+    headers: [],
     body: {
       required: true,
       schema: "SuspendSubAccountRequest",
@@ -2228,6 +2286,7 @@ export const OPERATION_DESCRIPTORS = {
       },
     ],
     query: [],
+    headers: [],
     body: null,
     success: [
       {
@@ -2261,6 +2320,7 @@ export const OPERATION_DESCRIPTORS = {
       },
     ],
     query: [],
+    headers: [],
     body: null,
     success: [
       {
@@ -2305,6 +2365,7 @@ export const OPERATION_DESCRIPTORS = {
         format: null,
       },
     ],
+    headers: [],
     body: null,
     success: [
       {
@@ -2333,6 +2394,7 @@ export const OPERATION_DESCRIPTORS = {
       },
     ],
     query: [],
+    headers: [],
     body: {
       required: true,
       schema: "CreateAPIKeyRequest",
@@ -2369,6 +2431,7 @@ export const OPERATION_DESCRIPTORS = {
       },
     ],
     query: [],
+    headers: [],
     body: null,
     success: [
       {
@@ -2402,6 +2465,7 @@ export const OPERATION_DESCRIPTORS = {
       },
     ],
     query: [],
+    headers: [],
     body: {
       required: true,
       schema: "UpdateAPIKeyRequest",
@@ -2438,6 +2502,7 @@ export const OPERATION_DESCRIPTORS = {
       },
     ],
     query: [],
+    headers: [],
     body: null,
     success: [
       {
@@ -2482,6 +2547,11 @@ export const OPERATION_DESCRIPTORS = {
         format: "email",
       },
       {
+        name: "external_id",
+        required: false,
+        format: null,
+      },
+      {
         name: "status",
         required: false,
         format: null,
@@ -2502,6 +2572,7 @@ export const OPERATION_DESCRIPTORS = {
         format: "date-time",
       },
     ],
+    headers: [],
     body: null,
     success: [
       {
@@ -2525,6 +2596,7 @@ export const OPERATION_DESCRIPTORS = {
       },
     ],
     query: [],
+    headers: [],
     body: {
       required: true,
       schema: "CreateContactRequest",
@@ -2551,6 +2623,7 @@ export const OPERATION_DESCRIPTORS = {
       },
     ],
     query: [],
+    headers: [],
     body: {
       required: true,
       schema: "BatchUpsertContactsRequest",
@@ -2582,6 +2655,7 @@ export const OPERATION_DESCRIPTORS = {
       },
     ],
     query: [],
+    headers: [],
     body: null,
     success: [
       {
@@ -2610,6 +2684,7 @@ export const OPERATION_DESCRIPTORS = {
       },
     ],
     query: [],
+    headers: [],
     body: {
       required: true,
       schema: "UpdateContactRequest",
@@ -2641,6 +2716,7 @@ export const OPERATION_DESCRIPTORS = {
       },
     ],
     query: [],
+    headers: [],
     body: null,
     success: [
       {
@@ -2651,6 +2727,147 @@ export const OPERATION_DESCRIPTORS = {
     idempotency: false,
     retry: "idempotent",
     security: [["contacts:delete"]],
+    resourceAuthorization: null,
+  },
+  getContactFields: {
+    method: "GET",
+    path: "/v2/accounts/{account_id}/contact-fields",
+    pathParameters: [
+      {
+        name: "account_id",
+        required: true,
+        format: "uuid",
+      },
+    ],
+    query: [],
+    headers: [],
+    body: null,
+    success: [
+      {
+        status: 200,
+        schema: "ContactFieldsResponse",
+      },
+    ],
+    idempotency: false,
+    retry: "safe",
+    security: [["contact-fields:read"]],
+    resourceAuthorization: null,
+  },
+  createContactField: {
+    method: "POST",
+    path: "/v2/accounts/{account_id}/contact-fields",
+    pathParameters: [
+      {
+        name: "account_id",
+        required: true,
+        format: "uuid",
+      },
+    ],
+    query: [],
+    headers: [],
+    body: {
+      required: true,
+      schema: "CreateContactFieldRequest",
+    },
+    success: [
+      {
+        status: 201,
+        schema: "ContactField",
+      },
+    ],
+    idempotency: true,
+    retry: "idempotency_key",
+    security: [["contact-fields:write"]],
+    resourceAuthorization: null,
+  },
+  getContactField: {
+    method: "GET",
+    path: "/v2/accounts/{account_id}/contact-fields/{key}",
+    pathParameters: [
+      {
+        name: "account_id",
+        required: true,
+        format: "uuid",
+      },
+      {
+        name: "key",
+        required: true,
+        format: null,
+      },
+    ],
+    query: [],
+    headers: [],
+    body: null,
+    success: [
+      {
+        status: 200,
+        schema: "ContactField",
+      },
+    ],
+    idempotency: false,
+    retry: "safe",
+    security: [["contact-fields:read"]],
+    resourceAuthorization: null,
+  },
+  updateContactField: {
+    method: "PUT",
+    path: "/v2/accounts/{account_id}/contact-fields/{key}",
+    pathParameters: [
+      {
+        name: "account_id",
+        required: true,
+        format: "uuid",
+      },
+      {
+        name: "key",
+        required: true,
+        format: null,
+      },
+    ],
+    query: [],
+    headers: [],
+    body: {
+      required: true,
+      schema: "UpdateContactFieldRequest",
+    },
+    success: [
+      {
+        status: 200,
+        schema: "ContactField",
+      },
+    ],
+    idempotency: false,
+    retry: "idempotent",
+    security: [["contact-fields:write"]],
+    resourceAuthorization: null,
+  },
+  deleteContactField: {
+    method: "DELETE",
+    path: "/v2/accounts/{account_id}/contact-fields/{key}",
+    pathParameters: [
+      {
+        name: "account_id",
+        required: true,
+        format: "uuid",
+      },
+      {
+        name: "key",
+        required: true,
+        format: null,
+      },
+    ],
+    query: [],
+    headers: [],
+    body: null,
+    success: [
+      {
+        status: 200,
+        schema: "SuccessResponse",
+      },
+    ],
+    idempotency: false,
+    retry: "idempotent",
+    security: [["contact-fields:delete"]],
     resourceAuthorization: null,
   },
   getLists: {
@@ -2685,6 +2902,7 @@ export const OPERATION_DESCRIPTORS = {
         format: null,
       },
     ],
+    headers: [],
     body: null,
     success: [
       {
@@ -2708,6 +2926,7 @@ export const OPERATION_DESCRIPTORS = {
       },
     ],
     query: [],
+    headers: [],
     body: {
       required: true,
       schema: "CreateContactListRequest",
@@ -2739,6 +2958,7 @@ export const OPERATION_DESCRIPTORS = {
       },
     ],
     query: [],
+    headers: [],
     body: null,
     success: [
       {
@@ -2767,6 +2987,7 @@ export const OPERATION_DESCRIPTORS = {
       },
     ],
     query: [],
+    headers: [],
     body: {
       required: true,
       schema: "UpdateContactListRequest",
@@ -2798,6 +3019,7 @@ export const OPERATION_DESCRIPTORS = {
       },
     ],
     query: [],
+    headers: [],
     body: null,
     success: [
       {
@@ -2857,6 +3079,7 @@ export const OPERATION_DESCRIPTORS = {
         format: null,
       },
     ],
+    headers: [],
     body: null,
     success: [
       {
@@ -2885,6 +3108,7 @@ export const OPERATION_DESCRIPTORS = {
       },
     ],
     query: [],
+    headers: [],
     body: {
       required: true,
       schema: "BatchAddListContactsRequest",
@@ -2921,6 +3145,7 @@ export const OPERATION_DESCRIPTORS = {
       },
     ],
     query: [],
+    headers: [],
     body: {
       required: true,
       schema: "UpsertListContactRequest",
@@ -2957,6 +3182,7 @@ export const OPERATION_DESCRIPTORS = {
       },
     ],
     query: [],
+    headers: [],
     body: null,
     success: [
       {
@@ -3006,6 +3232,7 @@ export const OPERATION_DESCRIPTORS = {
         format: null,
       },
     ],
+    headers: [],
     body: null,
     success: [
       {
@@ -3045,6 +3272,7 @@ export const OPERATION_DESCRIPTORS = {
         format: null,
       },
     ],
+    headers: [],
     body: null,
     success: [
       {
@@ -3068,6 +3296,7 @@ export const OPERATION_DESCRIPTORS = {
       },
     ],
     query: [],
+    headers: [],
     body: {
       required: true,
       schema: "CreateSegmentRequest",
@@ -3094,6 +3323,7 @@ export const OPERATION_DESCRIPTORS = {
       },
     ],
     query: [],
+    headers: [],
     body: {
       required: true,
       schema: "PreviewSegmentRequest",
@@ -3125,6 +3355,7 @@ export const OPERATION_DESCRIPTORS = {
       },
     ],
     query: [],
+    headers: [],
     body: null,
     success: [
       {
@@ -3153,6 +3384,7 @@ export const OPERATION_DESCRIPTORS = {
       },
     ],
     query: [],
+    headers: [],
     body: {
       required: true,
       schema: "UpdateSegmentRequest",
@@ -3184,6 +3416,7 @@ export const OPERATION_DESCRIPTORS = {
       },
     ],
     query: [],
+    headers: [],
     body: null,
     success: [
       {
@@ -3228,6 +3461,7 @@ export const OPERATION_DESCRIPTORS = {
         format: null,
       },
     ],
+    headers: [],
     body: null,
     success: [
       {
@@ -3272,6 +3506,7 @@ export const OPERATION_DESCRIPTORS = {
         format: null,
       },
     ],
+    headers: [],
     body: null,
     success: [
       {
@@ -3282,6 +3517,970 @@ export const OPERATION_DESCRIPTORS = {
     idempotency: false,
     retry: "safe",
     security: [["segments:read", "contacts:read"]],
+    resourceAuthorization: null,
+  },
+  getEvents: {
+    method: "GET",
+    path: "/v2/accounts/{account_id}/events",
+    pathParameters: [
+      {
+        name: "account_id",
+        required: true,
+        format: "uuid",
+      },
+    ],
+    query: [
+      {
+        name: "contact_id",
+        required: false,
+        format: "uuid",
+      },
+      {
+        name: "email",
+        required: false,
+        format: "email",
+      },
+      {
+        name: "external_id",
+        required: false,
+        format: null,
+      },
+      {
+        name: "event",
+        required: false,
+        format: null,
+      },
+      {
+        name: "from_time",
+        required: false,
+        format: "date-time",
+      },
+      {
+        name: "to_time",
+        required: false,
+        format: "date-time",
+      },
+      {
+        name: "limit",
+        required: false,
+        format: null,
+      },
+      {
+        name: "after",
+        required: false,
+        format: null,
+      },
+      {
+        name: "before",
+        required: false,
+        format: null,
+      },
+    ],
+    headers: [],
+    body: null,
+    success: [
+      {
+        status: 200,
+        schema: "PaginatedEventsResponse",
+      },
+    ],
+    idempotency: false,
+    retry: "safe",
+    security: [["events:read", "contacts:read"]],
+    resourceAuthorization: null,
+  },
+  sendEvent: {
+    method: "POST",
+    path: "/v2/accounts/{account_id}/events",
+    pathParameters: [
+      {
+        name: "account_id",
+        required: true,
+        format: "uuid",
+      },
+    ],
+    query: [],
+    headers: [],
+    body: {
+      required: true,
+      schema: "SendEventRequest",
+    },
+    success: [
+      {
+        status: 202,
+        schema: "EventReceipt",
+      },
+    ],
+    idempotency: true,
+    retry: "idempotency_key",
+    security: [["events:send"]],
+    resourceAuthorization: null,
+  },
+  sendEventBatch: {
+    method: "POST",
+    path: "/v2/accounts/{account_id}/events/batch",
+    pathParameters: [
+      {
+        name: "account_id",
+        required: true,
+        format: "uuid",
+      },
+    ],
+    query: [],
+    headers: [],
+    body: {
+      required: true,
+      schema: "SendEventBatchRequest",
+    },
+    success: [
+      {
+        status: 202,
+        schema: "SendEventBatchResponse",
+      },
+    ],
+    idempotency: true,
+    retry: "idempotency_key",
+    security: [["events:send"]],
+    resourceAuthorization: null,
+  },
+  getEventNames: {
+    method: "GET",
+    path: "/v2/accounts/{account_id}/events/names",
+    pathParameters: [
+      {
+        name: "account_id",
+        required: true,
+        format: "uuid",
+      },
+    ],
+    query: [],
+    headers: [],
+    body: null,
+    success: [
+      {
+        status: 200,
+        schema: "EventNamesResponse",
+      },
+    ],
+    idempotency: false,
+    retry: "safe",
+    security: [["events:read"]],
+    resourceAuthorization: null,
+  },
+  getEventName: {
+    method: "GET",
+    path: "/v2/accounts/{account_id}/events/names/{name}",
+    pathParameters: [
+      {
+        name: "account_id",
+        required: true,
+        format: "uuid",
+      },
+      {
+        name: "name",
+        required: true,
+        format: null,
+      },
+    ],
+    query: [],
+    headers: [],
+    body: null,
+    success: [
+      {
+        status: 200,
+        schema: "EventName",
+      },
+    ],
+    idempotency: false,
+    retry: "safe",
+    security: [["events:read"]],
+    resourceAuthorization: null,
+  },
+  saveEventName: {
+    method: "PUT",
+    path: "/v2/accounts/{account_id}/events/names/{name}",
+    pathParameters: [
+      {
+        name: "account_id",
+        required: true,
+        format: "uuid",
+      },
+      {
+        name: "name",
+        required: true,
+        format: null,
+      },
+    ],
+    query: [],
+    headers: [],
+    body: {
+      required: true,
+      schema: "SaveEventNameRequest",
+    },
+    success: [
+      {
+        status: 200,
+        schema: "EventName",
+      },
+    ],
+    idempotency: false,
+    retry: "idempotent",
+    security: [["events:write"]],
+    resourceAuthorization: null,
+  },
+  deleteEventName: {
+    method: "DELETE",
+    path: "/v2/accounts/{account_id}/events/names/{name}",
+    pathParameters: [
+      {
+        name: "account_id",
+        required: true,
+        format: "uuid",
+      },
+      {
+        name: "name",
+        required: true,
+        format: null,
+      },
+    ],
+    query: [],
+    headers: [],
+    body: null,
+    success: [
+      {
+        status: 200,
+        schema: "SuccessResponse",
+      },
+    ],
+    idempotency: false,
+    retry: "idempotent",
+    security: [["events:delete"]],
+    resourceAuthorization: null,
+  },
+  getAutomations: {
+    method: "GET",
+    path: "/v2/accounts/{account_id}/automations",
+    pathParameters: [
+      {
+        name: "account_id",
+        required: true,
+        format: "uuid",
+      },
+    ],
+    query: [
+      {
+        name: "limit",
+        required: false,
+        format: null,
+      },
+      {
+        name: "after",
+        required: false,
+        format: null,
+      },
+      {
+        name: "before",
+        required: false,
+        format: null,
+      },
+    ],
+    headers: [],
+    body: null,
+    success: [
+      {
+        status: 200,
+        schema: "PaginatedAutomationsResponse",
+      },
+    ],
+    idempotency: false,
+    retry: "safe",
+    security: [["automations:read"]],
+    resourceAuthorization: null,
+  },
+  createAutomation: {
+    method: "POST",
+    path: "/v2/accounts/{account_id}/automations",
+    pathParameters: [
+      {
+        name: "account_id",
+        required: true,
+        format: "uuid",
+      },
+    ],
+    query: [],
+    headers: [],
+    body: {
+      required: true,
+      schema: "CreateAutomationRequest",
+    },
+    success: [
+      {
+        status: 201,
+        schema: "Automation",
+      },
+    ],
+    idempotency: true,
+    retry: "idempotency_key",
+    security: [["automations:write"]],
+    resourceAuthorization: null,
+  },
+  previewAutomation: {
+    method: "POST",
+    path: "/v2/accounts/{account_id}/automations/preview",
+    pathParameters: [
+      {
+        name: "account_id",
+        required: true,
+        format: "uuid",
+      },
+    ],
+    query: [],
+    headers: [],
+    body: {
+      required: true,
+      schema: "PreviewAutomationRequest",
+    },
+    success: [
+      {
+        status: 200,
+        schema: "AutomationPreview",
+      },
+    ],
+    idempotency: false,
+    retry: "never",
+    security: [["automations:read", "contacts:read"]],
+    resourceAuthorization: null,
+  },
+  simulateAutomation: {
+    method: "POST",
+    path: "/v2/accounts/{account_id}/automations/simulate",
+    pathParameters: [
+      {
+        name: "account_id",
+        required: true,
+        format: "uuid",
+      },
+    ],
+    query: [],
+    headers: [],
+    body: {
+      required: true,
+      schema: "SimulateAutomationRequest",
+    },
+    success: [
+      {
+        status: 200,
+        schema: "AutomationSimulation",
+      },
+    ],
+    idempotency: false,
+    retry: "never",
+    security: [["automations:read", "contacts:read"]],
+    resourceAuthorization: null,
+  },
+  getAutomation: {
+    method: "GET",
+    path: "/v2/accounts/{account_id}/automations/{automation_id}",
+    pathParameters: [
+      {
+        name: "account_id",
+        required: true,
+        format: "uuid",
+      },
+      {
+        name: "automation_id",
+        required: true,
+        format: "uuid",
+      },
+    ],
+    query: [],
+    headers: [],
+    body: null,
+    success: [
+      {
+        status: 200,
+        schema: "Automation",
+      },
+    ],
+    idempotency: false,
+    retry: "safe",
+    security: [["automations:read"]],
+    resourceAuthorization: null,
+  },
+  updateAutomation: {
+    method: "PUT",
+    path: "/v2/accounts/{account_id}/automations/{automation_id}",
+    pathParameters: [
+      {
+        name: "account_id",
+        required: true,
+        format: "uuid",
+      },
+      {
+        name: "automation_id",
+        required: true,
+        format: "uuid",
+      },
+    ],
+    query: [],
+    headers: [
+      {
+        name: "If-Match",
+        required: false,
+        format: null,
+      },
+    ],
+    body: {
+      required: true,
+      schema: "UpdateAutomationRequest",
+    },
+    success: [
+      {
+        status: 200,
+        schema: "Automation",
+      },
+    ],
+    idempotency: false,
+    retry: "idempotent",
+    security: [["automations:write"]],
+    resourceAuthorization: null,
+  },
+  deleteAutomation: {
+    method: "DELETE",
+    path: "/v2/accounts/{account_id}/automations/{automation_id}",
+    pathParameters: [
+      {
+        name: "account_id",
+        required: true,
+        format: "uuid",
+      },
+      {
+        name: "automation_id",
+        required: true,
+        format: "uuid",
+      },
+    ],
+    query: [],
+    headers: [],
+    body: null,
+    success: [
+      {
+        status: 200,
+        schema: "SuccessResponse",
+      },
+    ],
+    idempotency: false,
+    retry: "idempotent",
+    security: [["automations:delete"]],
+    resourceAuthorization: null,
+  },
+  publishAutomation: {
+    method: "POST",
+    path: "/v2/accounts/{account_id}/automations/{automation_id}/publish",
+    pathParameters: [
+      {
+        name: "account_id",
+        required: true,
+        format: "uuid",
+      },
+      {
+        name: "automation_id",
+        required: true,
+        format: "uuid",
+      },
+    ],
+    query: [],
+    headers: [
+      {
+        name: "If-Match",
+        required: false,
+        format: null,
+      },
+    ],
+    body: null,
+    success: [
+      {
+        status: 200,
+        schema: "Automation",
+      },
+      {
+        status: 202,
+        schema: "Automation",
+      },
+    ],
+    idempotency: false,
+    retry: "never",
+    security: [["automations:write"]],
+    resourceAuthorization: null,
+  },
+  pauseAutomation: {
+    method: "POST",
+    path: "/v2/accounts/{account_id}/automations/{automation_id}/pause",
+    pathParameters: [
+      {
+        name: "account_id",
+        required: true,
+        format: "uuid",
+      },
+      {
+        name: "automation_id",
+        required: true,
+        format: "uuid",
+      },
+    ],
+    query: [],
+    headers: [],
+    body: null,
+    success: [
+      {
+        status: 200,
+        schema: "Automation",
+      },
+    ],
+    idempotency: false,
+    retry: "never",
+    security: [["automations:write"]],
+    resourceAuthorization: null,
+  },
+  resumeAutomation: {
+    method: "POST",
+    path: "/v2/accounts/{account_id}/automations/{automation_id}/resume",
+    pathParameters: [
+      {
+        name: "account_id",
+        required: true,
+        format: "uuid",
+      },
+      {
+        name: "automation_id",
+        required: true,
+        format: "uuid",
+      },
+    ],
+    query: [],
+    headers: [],
+    body: null,
+    success: [
+      {
+        status: 200,
+        schema: "Automation",
+      },
+    ],
+    idempotency: false,
+    retry: "never",
+    security: [["automations:write"]],
+    resourceAuthorization: null,
+  },
+  stopAutomation: {
+    method: "POST",
+    path: "/v2/accounts/{account_id}/automations/{automation_id}/stop",
+    pathParameters: [
+      {
+        name: "account_id",
+        required: true,
+        format: "uuid",
+      },
+      {
+        name: "automation_id",
+        required: true,
+        format: "uuid",
+      },
+    ],
+    query: [],
+    headers: [],
+    body: null,
+    success: [
+      {
+        status: 200,
+        schema: "Automation",
+      },
+    ],
+    idempotency: false,
+    retry: "never",
+    security: [["automations:write"]],
+    resourceAuthorization: null,
+  },
+  cancelAutomationRuns: {
+    method: "POST",
+    path: "/v2/accounts/{account_id}/automations/{automation_id}/cancel-runs",
+    pathParameters: [
+      {
+        name: "account_id",
+        required: true,
+        format: "uuid",
+      },
+      {
+        name: "automation_id",
+        required: true,
+        format: "uuid",
+      },
+    ],
+    query: [],
+    headers: [],
+    body: null,
+    success: [
+      {
+        status: 202,
+        schema: "SuccessResponse",
+      },
+    ],
+    idempotency: false,
+    retry: "never",
+    security: [["automations:write"]],
+    resourceAuthorization: null,
+  },
+  getAutomationVersions: {
+    method: "GET",
+    path: "/v2/accounts/{account_id}/automations/{automation_id}/versions",
+    pathParameters: [
+      {
+        name: "account_id",
+        required: true,
+        format: "uuid",
+      },
+      {
+        name: "automation_id",
+        required: true,
+        format: "uuid",
+      },
+    ],
+    query: [
+      {
+        name: "limit",
+        required: false,
+        format: null,
+      },
+      {
+        name: "after",
+        required: false,
+        format: null,
+      },
+      {
+        name: "before",
+        required: false,
+        format: null,
+      },
+    ],
+    headers: [],
+    body: null,
+    success: [
+      {
+        status: 200,
+        schema: "PaginatedAutomationVersionsResponse",
+      },
+    ],
+    idempotency: false,
+    retry: "safe",
+    security: [["automations:read"]],
+    resourceAuthorization: null,
+  },
+  getAutomationStatistics: {
+    method: "GET",
+    path: "/v2/accounts/{account_id}/automations/{automation_id}/statistics",
+    pathParameters: [
+      {
+        name: "account_id",
+        required: true,
+        format: "uuid",
+      },
+      {
+        name: "automation_id",
+        required: true,
+        format: "uuid",
+      },
+    ],
+    query: [
+      {
+        name: "from_time",
+        required: false,
+        format: "date-time",
+      },
+      {
+        name: "to_time",
+        required: false,
+        format: "date-time",
+      },
+    ],
+    headers: [],
+    body: null,
+    success: [
+      {
+        status: 200,
+        schema: "AutomationStatistics",
+      },
+    ],
+    idempotency: false,
+    retry: "safe",
+    security: [["automations:read"]],
+    resourceAuthorization: null,
+  },
+  testAutomation: {
+    method: "POST",
+    path: "/v2/accounts/{account_id}/automations/{automation_id}/test",
+    pathParameters: [
+      {
+        name: "account_id",
+        required: true,
+        format: "uuid",
+      },
+      {
+        name: "automation_id",
+        required: true,
+        format: "uuid",
+      },
+    ],
+    query: [],
+    headers: [],
+    body: {
+      required: true,
+      schema: "TestAutomationRequest",
+    },
+    success: [
+      {
+        status: 201,
+        schema: "AutomationRun",
+      },
+    ],
+    idempotency: true,
+    retry: "idempotency_key",
+    security: [["automations:write", "contacts:read"]],
+    resourceAuthorization: null,
+  },
+  getAutomationRuns: {
+    method: "GET",
+    path: "/v2/accounts/{account_id}/automations/{automation_id}/runs",
+    pathParameters: [
+      {
+        name: "account_id",
+        required: true,
+        format: "uuid",
+      },
+      {
+        name: "automation_id",
+        required: true,
+        format: "uuid",
+      },
+    ],
+    query: [
+      {
+        name: "status",
+        required: false,
+        format: null,
+      },
+      {
+        name: "limit",
+        required: false,
+        format: null,
+      },
+      {
+        name: "after",
+        required: false,
+        format: null,
+      },
+      {
+        name: "before",
+        required: false,
+        format: null,
+      },
+    ],
+    headers: [],
+    body: null,
+    success: [
+      {
+        status: 200,
+        schema: "PaginatedAutomationRunsResponse",
+      },
+    ],
+    idempotency: false,
+    retry: "safe",
+    security: [["automations:read", "contacts:read"]],
+    resourceAuthorization: null,
+  },
+  getAutomationRun: {
+    method: "GET",
+    path: "/v2/accounts/{account_id}/automations/{automation_id}/runs/{run_id}",
+    pathParameters: [
+      {
+        name: "account_id",
+        required: true,
+        format: "uuid",
+      },
+      {
+        name: "automation_id",
+        required: true,
+        format: "uuid",
+      },
+      {
+        name: "run_id",
+        required: true,
+        format: "uuid",
+      },
+    ],
+    query: [],
+    headers: [],
+    body: null,
+    success: [
+      {
+        status: 200,
+        schema: "AutomationRunDetail",
+      },
+    ],
+    idempotency: false,
+    retry: "safe",
+    security: [["automations:read", "contacts:read"]],
+    resourceAuthorization: null,
+  },
+  cancelAutomationRun: {
+    method: "POST",
+    path: "/v2/accounts/{account_id}/automations/{automation_id}/runs/{run_id}/cancel",
+    pathParameters: [
+      {
+        name: "account_id",
+        required: true,
+        format: "uuid",
+      },
+      {
+        name: "automation_id",
+        required: true,
+        format: "uuid",
+      },
+      {
+        name: "run_id",
+        required: true,
+        format: "uuid",
+      },
+    ],
+    query: [],
+    headers: [],
+    body: null,
+    success: [
+      {
+        status: 200,
+        schema: "SuccessResponse",
+      },
+    ],
+    idempotency: false,
+    retry: "never",
+    security: [["automations:write"]],
+    resourceAuthorization: null,
+  },
+  skipAutomationRunWait: {
+    method: "POST",
+    path: "/v2/accounts/{account_id}/automations/{automation_id}/runs/{run_id}/skip-wait",
+    pathParameters: [
+      {
+        name: "account_id",
+        required: true,
+        format: "uuid",
+      },
+      {
+        name: "automation_id",
+        required: true,
+        format: "uuid",
+      },
+      {
+        name: "run_id",
+        required: true,
+        format: "uuid",
+      },
+    ],
+    query: [],
+    headers: [],
+    body: {
+      required: true,
+      schema: "AutomationRunSkipWaitRequest",
+    },
+    success: [
+      {
+        status: 200,
+        schema: "SuccessResponse",
+      },
+    ],
+    idempotency: false,
+    retry: "never",
+    security: [["automations:write"]],
+    resourceAuthorization: null,
+  },
+  sendAutomationRunEvent: {
+    method: "POST",
+    path: "/v2/accounts/{account_id}/automations/{automation_id}/runs/{run_id}/event",
+    pathParameters: [
+      {
+        name: "account_id",
+        required: true,
+        format: "uuid",
+      },
+      {
+        name: "automation_id",
+        required: true,
+        format: "uuid",
+      },
+      {
+        name: "run_id",
+        required: true,
+        format: "uuid",
+      },
+    ],
+    query: [],
+    headers: [],
+    body: {
+      required: true,
+      schema: "AutomationRunEventRequest",
+    },
+    success: [
+      {
+        status: 200,
+        schema: "SuccessResponse",
+      },
+    ],
+    idempotency: false,
+    retry: "never",
+    security: [["automations:write"]],
+    resourceAuthorization: null,
+  },
+  getContactAutomationRuns: {
+    method: "GET",
+    path: "/v2/accounts/{account_id}/contacts/{id_or_email}/automation-runs",
+    pathParameters: [
+      {
+        name: "account_id",
+        required: true,
+        format: "uuid",
+      },
+      {
+        name: "id_or_email",
+        required: true,
+        format: null,
+      },
+    ],
+    query: [
+      {
+        name: "limit",
+        required: false,
+        format: null,
+      },
+      {
+        name: "after",
+        required: false,
+        format: null,
+      },
+      {
+        name: "before",
+        required: false,
+        format: null,
+      },
+    ],
+    headers: [],
+    body: null,
+    success: [
+      {
+        status: 200,
+        schema: "PaginatedAutomationRunsResponse",
+      },
+    ],
+    idempotency: false,
+    retry: "safe",
+    security: [["automations:read", "contacts:read"]],
     resourceAuthorization: null,
   },
   getSuppressions: {
@@ -3331,6 +4530,7 @@ export const OPERATION_DESCRIPTORS = {
         format: null,
       },
     ],
+    headers: [],
     body: null,
     success: [
       {
@@ -3354,6 +4554,7 @@ export const OPERATION_DESCRIPTORS = {
       },
     ],
     query: [],
+    headers: [],
     body: {
       required: true,
       schema: "CreateSuppressionRequest",
@@ -3391,6 +4592,7 @@ export const OPERATION_DESCRIPTORS = {
         format: null,
       },
     ],
+    headers: [],
     body: null,
     success: [
       {
@@ -3420,6 +4622,7 @@ export const OPERATION_DESCRIPTORS = {
         format: null,
       },
     ],
+    headers: [],
     body: null,
     success: [
       {
@@ -3464,6 +4667,7 @@ export const OPERATION_DESCRIPTORS = {
         format: null,
       },
     ],
+    headers: [],
     body: null,
     success: [
       {
@@ -3497,6 +4701,7 @@ export const OPERATION_DESCRIPTORS = {
       },
     ],
     query: [],
+    headers: [],
     body: {
       required: true,
       schema: "CreateRouteRequest",
@@ -3538,6 +4743,7 @@ export const OPERATION_DESCRIPTORS = {
       },
     ],
     query: [],
+    headers: [],
     body: null,
     success: [
       {
@@ -3578,6 +4784,7 @@ export const OPERATION_DESCRIPTORS = {
       },
     ],
     query: [],
+    headers: [],
     body: {
       required: true,
       schema: "UpdateRouteRequest",
@@ -3622,6 +4829,7 @@ export const OPERATION_DESCRIPTORS = {
       },
     ],
     query: [],
+    headers: [],
     body: null,
     success: [
       {
@@ -3788,6 +4996,7 @@ export const OPERATION_DESCRIPTORS = {
         format: null,
       },
     ],
+    headers: [],
     body: null,
     success: [
       {
@@ -3822,6 +5031,7 @@ export const OPERATION_DESCRIPTORS = {
       },
     ],
     query: [],
+    headers: [],
     body: {
       required: true,
       schema: "CreateWebhookRequest",
@@ -3866,6 +5076,7 @@ export const OPERATION_DESCRIPTORS = {
       },
     ],
     query: [],
+    headers: [],
     body: null,
     success: [
       {
@@ -3906,6 +5117,7 @@ export const OPERATION_DESCRIPTORS = {
       },
     ],
     query: [],
+    headers: [],
     body: {
       required: true,
       schema: "UpdateWebhookRequest",
@@ -3953,6 +5165,7 @@ export const OPERATION_DESCRIPTORS = {
       },
     ],
     query: [],
+    headers: [],
     body: null,
     success: [
       {
@@ -4004,6 +5217,7 @@ export const OPERATION_DESCRIPTORS = {
         format: null,
       },
     ],
+    headers: [],
     body: null,
     success: [
       {
@@ -4038,6 +5252,7 @@ export const OPERATION_DESCRIPTORS = {
       },
     ],
     query: [],
+    headers: [],
     body: {
       required: true,
       schema: "CreateSMTPCredentialRequest",
@@ -4082,6 +5297,7 @@ export const OPERATION_DESCRIPTORS = {
       },
     ],
     query: [],
+    headers: [],
     body: null,
     success: [
       {
@@ -4122,6 +5338,7 @@ export const OPERATION_DESCRIPTORS = {
       },
     ],
     query: [],
+    headers: [],
     body: null,
     success: [
       {
@@ -4188,6 +5405,7 @@ export const OPERATION_DESCRIPTORS = {
         format: null,
       },
     ],
+    headers: [],
     body: null,
     success: [
       {
@@ -4252,6 +5470,7 @@ export const OPERATION_DESCRIPTORS = {
         format: null,
       },
     ],
+    headers: [],
     body: null,
     success: [
       {
@@ -4316,6 +5535,7 @@ export const OPERATION_DESCRIPTORS = {
         format: null,
       },
     ],
+    headers: [],
     body: null,
     success: [
       {
@@ -4385,6 +5605,7 @@ export const OPERATION_DESCRIPTORS = {
         format: null,
       },
     ],
+    headers: [],
     body: null,
     success: [
       {

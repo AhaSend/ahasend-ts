@@ -682,6 +682,49 @@ const result = await client.contacts.delete(idOrEmail);
 console.log("Contact deleted.", { message: result.message });`,
   ),
   entry(
+    "getContactFields",
+    "GET /v2/accounts/{account_id}/contact-fields",
+    "client.contactFields.list",
+    `const fields = await client.contactFields.list();
+console.log("Contact fields listed.", { count: fields.data.length });`,
+  ),
+  entry(
+    "createContactField",
+    "POST /v2/accounts/{account_id}/contact-fields",
+    "client.contactFields.create",
+    `// The SDK sends a fresh Idempotency-Key automatically and reuses it on its own retries.
+// The key and the type never change.
+const field = await client.contactFields.create({
+  key: "plan_tier",
+  label: "Plan tier",
+  type: "string",
+});
+console.log("Contact field created.", { key: field.key, type: field.type });`,
+  ),
+  entry(
+    "getContactField",
+    "GET /v2/accounts/{account_id}/contact-fields/{key}",
+    "client.contactFields.get",
+    `const field = await client.contactFields.get("plan_tier");
+console.log("Contact field found.", { key: field.key, label: field.label });`,
+  ),
+  entry(
+    "updateContactField",
+    "PUT /v2/accounts/{account_id}/contact-fields/{key}",
+    "client.contactFields.update",
+    `// The label is the only property that changes.
+const field = await client.contactFields.update("plan_tier", { label: "Subscription plan" });
+console.log("Contact field updated.", { key: field.key, label: field.label });`,
+  ),
+  entry(
+    "deleteContactField",
+    "DELETE /v2/accounts/{account_id}/contact-fields/{key}",
+    "client.contactFields.delete",
+    `// The field's values are removed from every contact in the background.
+const result = await client.contactFields.delete("plan_tier");
+console.log("Contact field deleted.", { message: result.message });`,
+  ),
+  entry(
     "getLists",
     "GET /v2/accounts/{account_id}/lists",
     "client.lists.list",
@@ -874,6 +917,374 @@ console.log("Segment members listed.", { count: page.data.length });`,
     `const idOrEmail = "User+Tag@Example.COM";
 const page = await client.contacts.segments.list(idOrEmail, { limit: 20 });
 console.log("Contact segments listed.", { count: page.data.length });`,
+  ),
+  entry(
+    "getEvents",
+    "GET /v2/accounts/{account_id}/events",
+    "client.events.list",
+    `const page = await client.events.list({
+  email: "User+Tag@Example.COM",
+  event: "order.created",
+  limit: 20,
+});
+console.log("Events listed.", { count: page.data.length });`,
+  ),
+  entry(
+    "sendEvent",
+    "POST /v2/accounts/{account_id}/events",
+    "client.events.send",
+    `// The SDK sends a fresh Idempotency-Key automatically and reuses it on its own retries.
+// An email that the account does not have makes the contact.
+const receipt = await client.events.send({
+  event: "order.created",
+  email: "person@example.com",
+  data: { order_id: "A-1001", total: 49.9 },
+});
+console.log("Event sent.", { id: receipt.id, dispatched: receipt.dispatched });`,
+  ),
+  entry(
+    "sendEventBatch",
+    "POST /v2/accounts/{account_id}/events/batch",
+    "client.events.sendBatch",
+    `// The SDK sends a fresh Idempotency-Key automatically and reuses it on its own retries.
+// Each event is checked alone, and a refused event does not stop the others.
+const result = await client.events.sendBatch({
+  data: [
+    { event: "order.created", email: "person@example.com", data: { order_id: "A-1001" } },
+    {
+      event: "order.created",
+      external_id: "crm-1042",
+      email: "customer@example.com",
+      data: { order_id: "A-1002" },
+    },
+  ],
+});
+console.log("Event batch sent.", { stored: result.stored, failed: result.failed });`,
+  ),
+  entry(
+    "getEventNames",
+    "GET /v2/accounts/{account_id}/events/names",
+    "client.events.names.list",
+    `const names = await client.events.names.list();
+console.log("Event names listed.", { count: names.data.length });`,
+  ),
+  entry(
+    "getEventName",
+    "GET /v2/accounts/{account_id}/events/names/{name}",
+    "client.events.names.get",
+    `const eventName = await client.events.names.get("order.created");
+console.log("Event name found.", { name: eventName.name, lastEventOn: eventName.last_event_on });`,
+  ),
+  entry(
+    "saveEventName",
+    "PUT /v2/accounts/{account_id}/events/names/{name}",
+    "client.events.names.save",
+    `// The types replace all the types that the name had, for the events that come after the save.
+const eventName = await client.events.names.save("order.created", {
+  fields: { order_id: "string", total: "number", gift: "boolean", delivery_date: "date" },
+});
+console.log("Event name saved.", { name: eventName.name });`,
+  ),
+  entry(
+    "deleteEventName",
+    "DELETE /v2/accounts/{account_id}/events/names/{name}",
+    "client.events.names.delete",
+    `// Only a name without the day of a last event can be deleted.
+const result = await client.events.names.delete("order.created");
+console.log("Event name deleted.", { message: result.message });`,
+  ),
+  entry(
+    "getAutomations",
+    "GET /v2/accounts/{account_id}/automations",
+    "client.automations.list",
+    `const page = await client.automations.list({ limit: 20 });
+console.log("Automations listed.", { count: page.data.length });`,
+  ),
+  entry(
+    "createAutomation",
+    "POST /v2/accounts/{account_id}/automations",
+    "client.automations.create",
+    `// The SDK sends a fresh Idempotency-Key automatically and reuses it on its own retries.
+// A draft can be unfinished: problems names what a publish would refuse.
+const automation = await client.automations.create({
+  name: "Order follow-up",
+  type: "transactional",
+  timezone: "Europe/Berlin",
+  definition: {
+    schema_version: 1,
+    triggers: [
+      {
+        type: "event",
+        event: "order.created",
+        filter: {
+          match: "all",
+          conditions: [{ field: "event.data.total", op: "greater", value: 50 }],
+        },
+      },
+    ],
+    entry: { mode: "every_time", key: "trigger.data.order_id" },
+    exit_on: [{ type: "event", event: "order.cancelled" }],
+    start: "confirm",
+    steps: [
+      {
+        id: "confirm",
+        name: "Confirmation",
+        type: "send_email",
+        config: {
+          template_id: "00000000-0000-4000-8000-000000000009",
+          domain_id: "00000000-0000-4000-8000-000000000020",
+          from: "orders",
+          from_name: "Example Shop",
+          subject: "Thanks for your order",
+        },
+        next: { default: "wait" },
+      },
+      { id: "wait", type: "delay", config: { duration: "3d" }, next: { default: "delivered" } },
+      {
+        id: "delivered",
+        type: "wait_for_event",
+        config: {
+          event: "order.delivered",
+          timeout: "7d",
+          filter: {
+            match: "all",
+            conditions: [
+              {
+                field: "event.data.order_id",
+                op: "equal",
+                value: { path: "trigger.data.order_id" },
+              },
+            ],
+          },
+        },
+        next: { received: "tag", timeout: "late" },
+      },
+      {
+        id: "tag",
+        type: "update_contact",
+        config: { fields: { "attributes.last_order_id": { path: "trigger.data.order_id" } } },
+        next: { default: "done" },
+      },
+      {
+        id: "late",
+        type: "add_to_list",
+        config: { list_id: "00000000-0000-4000-8000-000000000010" },
+        next: { default: "done" },
+      },
+      { id: "done", type: "exit", config: { reason: "Order followed up" } },
+    ],
+  },
+});
+console.log("Automation created.", {
+  id: automation.id,
+  state: automation.state,
+  problemsTotal: automation.problems_total,
+});`,
+  ),
+  entry(
+    "previewAutomation",
+    "POST /v2/accounts/{account_id}/automations/preview",
+    "client.automations.preview",
+    `// Nothing is saved. A count is null when the events cannot be read within 15 seconds.
+const preview = await client.automations.preview({
+  type: "transactional",
+  definition: {
+    schema_version: 1,
+    triggers: [{ type: "event", event: "order.created" }],
+    entry: { mode: "every_time" },
+  },
+});
+console.log("Automation previewed.", { triggers: preview.triggers.length });`,
+  ),
+  entry(
+    "simulateAutomation",
+    "POST /v2/accounts/{account_id}/automations/simulate",
+    "client.automations.simulate",
+    `// Nothing is stored, sent or changed, and the clock jumps over each wait.
+const simulation = await client.automations.simulate({
+  type: "transactional",
+  definition: {
+    schema_version: 1,
+    triggers: [{ type: "event", event: "order.created" }],
+    entry: { mode: "once" },
+    start: "wait",
+    steps: [{ id: "wait", type: "delay", config: { duration: "3d" } }],
+  },
+  email: "User+Tag@Example.COM",
+  data: { order_id: "A-1001" },
+});
+console.log("Automation simulated.", {
+  status: simulation.status,
+  steps: simulation.steps.length,
+});`,
+  ),
+  entry(
+    "getAutomation",
+    "GET /v2/accounts/{account_id}/automations/{automation_id}",
+    "client.automations.get",
+    `const automationId = "00000000-0000-4000-8000-000000000017";
+const automation = await client.automations.get(automationId);
+console.log("Automation found.", { state: automation.state, revision: automation.revision });`,
+  ),
+  entry(
+    "updateAutomation",
+    "PUT /v2/accounts/{account_id}/automations/{automation_id}",
+    "client.automations.update",
+    `const automationId = "00000000-0000-4000-8000-000000000017";
+// The update answers 412 and changes nothing when another save came after the read of revision 3.
+const automation = await client.automations.update(
+  automationId,
+  { name: "Order follow-up v2" },
+  { ifRevision: 3 },
+);
+console.log("Automation updated.", { id: automation.id, revision: automation.revision });`,
+  ),
+  entry(
+    "deleteAutomation",
+    "DELETE /v2/accounts/{account_id}/automations/{automation_id}",
+    "client.automations.delete",
+    `const automationId = "00000000-0000-4000-8000-000000000017";
+// An automation with live runs cannot be deleted: cancel its runs, or wait for them to end, first.
+const result = await client.automations.delete(automationId);
+console.log("Automation deleted.", { message: result.message });`,
+  ),
+  entry(
+    "publishAutomation",
+    "POST /v2/accounts/{account_id}/automations/{automation_id}/publish",
+    "client.automations.publish",
+    `const automationId = "00000000-0000-4000-8000-000000000017";
+// A draft that waits for the content checks of its emails is validating until they pass.
+const automation = await client.automations.publish(automationId, { ifRevision: 4 });
+console.log("Automation published.", { state: automation.state, revision: automation.revision });`,
+  ),
+  entry(
+    "pauseAutomation",
+    "POST /v2/accounts/{account_id}/automations/{automation_id}/pause",
+    "client.automations.pause",
+    `const automationId = "00000000-0000-4000-8000-000000000017";
+// No run starts, and each live run holds in its step until a resume.
+const automation = await client.automations.pause(automationId);
+console.log("Automation paused.", { state: automation.state });`,
+  ),
+  entry(
+    "resumeAutomation",
+    "POST /v2/accounts/{account_id}/automations/{automation_id}/resume",
+    "client.automations.resume",
+    `const automationId = "00000000-0000-4000-8000-000000000017";
+const automation = await client.automations.resume(automationId);
+console.log("Automation resumed.", { state: automation.state });`,
+  ),
+  entry(
+    "stopAutomation",
+    "POST /v2/accounts/{account_id}/automations/{automation_id}/stop",
+    "client.automations.stop",
+    `const automationId = "00000000-0000-4000-8000-000000000017";
+// No run starts, and the live runs go on to their end.
+const automation = await client.automations.stop(automationId);
+console.log("Automation stopped.", { state: automation.state });`,
+  ),
+  entry(
+    "cancelAutomationRuns",
+    "POST /v2/accounts/{account_id}/automations/{automation_id}/cancel-runs",
+    "client.automations.cancelRuns",
+    `const automationId = "00000000-0000-4000-8000-000000000017";
+// The live runs, test runs included, end shortly after the answer.
+const result = await client.automations.cancelRuns(automationId);
+console.log("Automation runs are being cancelled.", { message: result.message });`,
+  ),
+  entry(
+    "getAutomationVersions",
+    "GET /v2/accounts/{account_id}/automations/{automation_id}/versions",
+    "client.automations.versions.list",
+    `const automationId = "00000000-0000-4000-8000-000000000017";
+const page = await client.automations.versions.list(automationId, { limit: 10 });
+console.log("Automation versions listed.", { count: page.data.length });`,
+  ),
+  entry(
+    "getAutomationStatistics",
+    "GET /v2/accounts/{account_id}/automations/{automation_id}/statistics",
+    "client.automations.getStats",
+    `const automationId = "00000000-0000-4000-8000-000000000017";
+const stats = await client.automations.getStats(automationId, {
+  from_time: "2026-01-01T00:00:00Z",
+  to_time: "2026-02-01T00:00:00Z",
+});
+console.log("Automation statistics read.", { steps: stats.steps.length });`,
+  ),
+  entry(
+    "testAutomation",
+    "POST /v2/accounts/{account_id}/automations/{automation_id}/test",
+    "client.automations.test",
+    `// The SDK sends a fresh Idempotency-Key automatically and reuses it on its own retries.
+// A test run acts for real on its contact; with sandbox, its emails are not delivered.
+const automationId = "00000000-0000-4000-8000-000000000017";
+const run = await client.automations.test(automationId, {
+  version: "draft",
+  email: "User+Tag@Example.COM",
+  data: { order_id: "A-1001", total: 49.9 },
+  sandbox: true,
+});
+console.log("Test run started.", { id: run.id, status: run.status });`,
+  ),
+  entry(
+    "getAutomationRuns",
+    "GET /v2/accounts/{account_id}/automations/{automation_id}/runs",
+    "client.automations.runs.list",
+    `const automationId = "00000000-0000-4000-8000-000000000017";
+const page = await client.automations.runs.list(automationId, { status: "active", limit: 20 });
+console.log("Automation runs listed.", { count: page.data.length });`,
+  ),
+  entry(
+    "getAutomationRun",
+    "GET /v2/accounts/{account_id}/automations/{automation_id}/runs/{run_id}",
+    "client.automations.runs.get",
+    `const automationId = "00000000-0000-4000-8000-000000000017";
+const runId = "00000000-0000-4000-8000-000000000018";
+const run = await client.automations.runs.get(automationId, runId);
+console.log("Automation run found.", {
+  status: run.status,
+  stepId: run.step_id,
+  visits: run.visits.length,
+});`,
+  ),
+  entry(
+    "cancelAutomationRun",
+    "POST /v2/accounts/{account_id}/automations/{automation_id}/runs/{run_id}/cancel",
+    "client.automations.runs.cancel",
+    `const automationId = "00000000-0000-4000-8000-000000000017";
+const runId = "00000000-0000-4000-8000-000000000018";
+const result = await client.automations.runs.cancel(automationId, runId);
+console.log("Automation run cancelled.", { message: result.message });`,
+  ),
+  entry(
+    "skipAutomationRunWait",
+    "POST /v2/accounts/{account_id}/automations/{automation_id}/runs/{run_id}/skip-wait",
+    "client.automations.runs.skipWait",
+    `const automationId = "00000000-0000-4000-8000-000000000017";
+const runId = "00000000-0000-4000-8000-000000000018";
+// Name the step that the test run waits in, so that a repeated request changes nothing.
+const result = await client.automations.runs.skipWait(automationId, runId, { step_id: "wait" });
+console.log("Test run wait skipped.", { message: result.message });`,
+  ),
+  entry(
+    "sendAutomationRunEvent",
+    "POST /v2/accounts/{account_id}/automations/{automation_id}/runs/{run_id}/event",
+    "client.automations.runs.sendEvent",
+    `const automationId = "00000000-0000-4000-8000-000000000017";
+const runId = "00000000-0000-4000-8000-000000000018";
+// The event is for this test run alone; it is not stored.
+const result = await client.automations.runs.sendEvent(automationId, runId, {
+  step_id: "delivered",
+  data: { order_id: "A-1001" },
+});
+console.log("Test run event sent.", { message: result.message });`,
+  ),
+  entry(
+    "getContactAutomationRuns",
+    "GET /v2/accounts/{account_id}/contacts/{id_or_email}/automation-runs",
+    "client.contacts.automationRuns.list",
+    `const page = await client.contacts.automationRuns.list("User+Tag@Example.COM", { limit: 20 });
+console.log("Contact automation runs listed.", { count: page.data.length });`,
   ),
   entry(
     "getSuppressions",

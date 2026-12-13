@@ -126,6 +126,13 @@ describe("AhaSendClient", () => {
     expect(client.segments).toBeDefined();
     expect(client.segments.contacts).toBeDefined();
     expect(client.contacts.segments).toBeDefined();
+    expect(client.contacts.automationRuns).toBeDefined();
+    expect(client.contactFields).toBeDefined();
+    expect(client.events).toBeDefined();
+    expect(client.events.names).toBeDefined();
+    expect(client.automations).toBeDefined();
+    expect(client.automations.versions).toBeDefined();
+    expect(client.automations.runs).toBeDefined();
     expect(client.accountId).toBe("11111111-1111-4111-8111-111111111111");
   });
 
@@ -224,6 +231,13 @@ describe("AhaSendClient", () => {
       client.segments,
       client.segments.contacts,
       client.contacts.segments,
+      client.contacts.automationRuns,
+      client.contactFields,
+      client.events,
+      client.events.names,
+      client.automations,
+      client.automations.versions,
+      client.automations.runs,
       client.suppressions,
       client.routes,
       client.accounts,
@@ -239,6 +253,13 @@ describe("AhaSendClient", () => {
     expect(client.segments).toBe(client.segments);
     expect(client.segments.contacts).toBe(client.segments.contacts);
     expect(client.contacts.segments).toBe(client.contacts.segments);
+    expect(client.contacts.automationRuns).toBe(client.contacts.automationRuns);
+    expect(client.contactFields).toBe(client.contactFields);
+    expect(client.events).toBe(client.events);
+    expect(client.events.names).toBe(client.events.names);
+    expect(client.automations).toBe(client.automations);
+    expect(client.automations.versions).toBe(client.automations.versions);
+    expect(client.automations.runs).toBe(client.automations.runs);
     for (const facade of facades) {
       expect(Object.isFrozen(facade)).toBe(true);
       expect(Object.getOwnPropertyNames(facade)).not.toContain("http");
@@ -430,7 +451,7 @@ describe("AhaSendClient", () => {
     }
   });
 
-  it("exposes exactly seven contact methods and the lists and segments facades without leaking executor state", () => {
+  it("exposes exactly seven contact methods and the lists, segments and automation runs facades without leaking executor state", () => {
     const apiKey = "aha-sk-contact-facade-secret";
     const transport = mockFetch(() => new Response("{}", { status: 200 }));
     const client = new AhaSendClient({
@@ -452,9 +473,11 @@ describe("AhaSendClient", () => {
       "batchUpsert",
       "lists",
       "segments",
+      "automationRuns",
     ]);
     expect(Object.getOwnPropertyNames(facade.lists)).toEqual(["list", "iterate"]);
     expect(Object.getOwnPropertyNames(facade.segments)).toEqual(["list", "iterate"]);
+    expect(Object.getOwnPropertyNames(facade.automationRuns)).toEqual(["list", "iterate"]);
     expect(Object.getOwnPropertySymbols(facade)).toEqual([]);
     expect(JSON.stringify(facade)).toBe("{}");
 
@@ -528,6 +551,115 @@ describe("AhaSendClient", () => {
       inspect(facade, { showHidden: true }),
       inspect(facade.contacts, { showHidden: true }),
       inspect(client.contacts.segments, { showHidden: true }),
+    ]) {
+      expect(rendered).not.toContain(apiKey);
+      expect(rendered).not.toContain("OperationExecutor");
+      expect(rendered).not.toContain("#operations");
+    }
+  });
+
+  it("exposes the contact field methods without leaking executor state", () => {
+    const apiKey = "aha-sk-contact-field-facade-secret";
+    const client = new AhaSendClient({
+      apiKey,
+      accountId: "11111111-1111-4111-8111-111111111111",
+      fetch: mockFetch(() => new Response("{}", { status: 200 })),
+    });
+    const facade = client.contactFields;
+
+    expect(Object.isFrozen(facade)).toBe(true);
+    expect(Object.getOwnPropertyNames(facade)).toEqual([
+      "list",
+      "create",
+      "get",
+      "update",
+      "delete",
+    ]);
+    expect(Object.getOwnPropertySymbols(facade)).toEqual([]);
+    expect(JSON.stringify(facade)).toBe("{}");
+    for (const rendered of [inspect(facade), inspect(facade, { showHidden: true })]) {
+      expect(rendered).not.toContain(apiKey);
+      expect(rendered).not.toContain("OperationExecutor");
+      expect(rendered).not.toContain("#operations");
+    }
+  });
+
+  it("exposes the event methods and the names facade without leaking executor state", () => {
+    const apiKey = "aha-sk-event-facade-secret";
+    const client = new AhaSendClient({
+      apiKey,
+      accountId: "11111111-1111-4111-8111-111111111111",
+      fetch: mockFetch(() => new Response("{}", { status: 200 })),
+    });
+    const facade = client.events;
+
+    expect(Object.isFrozen(facade)).toBe(true);
+    expect(Object.isFrozen(facade.names)).toBe(true);
+    expect(Object.getOwnPropertyNames(facade)).toEqual([
+      "list",
+      "iterate",
+      "send",
+      "sendBatch",
+      "names",
+    ]);
+    expect(Object.getOwnPropertyNames(facade.names)).toEqual(["list", "get", "save", "delete"]);
+    expect(JSON.stringify(facade)).toBe("{}");
+    for (const rendered of [
+      inspect(facade, { showHidden: true }),
+      inspect(facade.names, { showHidden: true }),
+    ]) {
+      expect(rendered).not.toContain(apiKey);
+      expect(rendered).not.toContain("OperationExecutor");
+      expect(rendered).not.toContain("#operations");
+    }
+  });
+
+  it("exposes the automation methods and the versions and runs facades without leaking executor state", () => {
+    const apiKey = "aha-sk-automation-facade-secret";
+    const client = new AhaSendClient({
+      apiKey,
+      accountId: "11111111-1111-4111-8111-111111111111",
+      fetch: mockFetch(() => new Response("{}", { status: 200 })),
+    });
+    const facade = client.automations;
+
+    expect(Object.isFrozen(facade)).toBe(true);
+    expect(Object.isFrozen(facade.versions)).toBe(true);
+    expect(Object.isFrozen(facade.runs)).toBe(true);
+    expect(Object.getOwnPropertyNames(facade)).toEqual([
+      "list",
+      "iterate",
+      "create",
+      "preview",
+      "simulate",
+      "get",
+      "update",
+      "delete",
+      "publish",
+      "pause",
+      "resume",
+      "stop",
+      "cancelRuns",
+      "getStats",
+      "test",
+      "versions",
+      "runs",
+    ]);
+    expect(Object.getOwnPropertyNames(facade.versions)).toEqual(["list", "iterate"]);
+    expect(Object.getOwnPropertyNames(facade.runs)).toEqual([
+      "list",
+      "iterate",
+      "get",
+      "cancel",
+      "skipWait",
+      "sendEvent",
+    ]);
+    expect(JSON.stringify(facade)).toBe("{}");
+    for (const rendered of [
+      inspect(facade, { showHidden: true }),
+      inspect(facade.versions, { showHidden: true }),
+      inspect(facade.runs, { showHidden: true }),
+      inspect(client.contacts.automationRuns, { showHidden: true }),
     ]) {
       expect(rendered).not.toContain(apiKey);
       expect(rendered).not.toContain("OperationExecutor");

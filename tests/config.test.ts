@@ -483,6 +483,8 @@ describe("resolveConfig", () => {
     "Expect",
     "HOST",
     "Idempotency-Key",
+    "If-Match",
+    "if-match",
     "Keep-Alive",
     "Origin",
     "Proxy-Authenticate",
@@ -611,6 +613,8 @@ describe("resolveConfig", () => {
     "Expect",
     "Host",
     "IDEMPOTENCY-KEY",
+    "If-Match",
+    "if-match",
     "Keep-Alive",
     "Origin",
     "Proxy-Authenticate",
@@ -636,6 +640,24 @@ describe("resolveConfig", () => {
     expect(() => client.ping({ headers: { [header]: "override" } })).toThrow(
       /owned|cannot be overridden/i,
     );
+    expect(fetchImpl).not.toHaveBeenCalled();
+  });
+
+  it("rejects If-Match in automation update request headers before fetch", () => {
+    const fetchImpl = vi.fn<typeof fetch>();
+    const client = new AhaSendClient({
+      apiKey: "aha-sk-test",
+      accountId: "22222222-2222-4222-8222-222222222222",
+      fetch: fetchImpl,
+    });
+
+    expect(() =>
+      client.automations.update(
+        "33333333-3333-4333-8333-333333333333",
+        { name: "Renamed" },
+        { headers: { "If-Match": '"3"' } },
+      ),
+    ).toThrow(AhaSendConfigurationError);
     expect(fetchImpl).not.toHaveBeenCalled();
   });
 

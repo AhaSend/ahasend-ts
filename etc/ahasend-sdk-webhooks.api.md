@@ -247,6 +247,7 @@ interface components {
             created_at: string;
             updated_at: string;
             email: string;
+            external_id: string | null;
             first_name: string;
             last_name: string;
             language: string | null;
@@ -416,10 +417,10 @@ export function isKnownWebhookEventType(type: string): type is WebhookEventType;
 export function isKnownWebhookOrigin(origin: string): origin is KnownWebhookOrigin;
 
 // @public (undocumented)
-const KNOWN_COMPLAINT_REPORTERS: readonly ["yahoo", "microsoft", "comcast"];
+const KNOWN_COMPLAINT_REPORTERS: readonly ["yahoo", "microsoft", "comcast", "telenet", "validity"];
 
 // @public (undocumented)
-const KNOWN_CONTACT_CHANGED_FIELDS: readonly ["email", "first_name", "last_name", "language", "status", "status_reason", "attributes"];
+const KNOWN_CONTACT_CHANGED_FIELDS: readonly ["email", "external_id", "first_name", "last_name", "language", "status", "status_reason", "attributes"];
 
 // @public (undocumented)
 const KNOWN_DELIVERY_ATTEMPT_CLASSIFICATIONS: readonly ["InvalidRecipient", "BadDomain", "InactiveMailbox", "InvalidSender", "QuotaIssues", "NoAnswerFromHost", "BadConnection", "DNSFailure", "RoutingErrors", "TransientFailure", "MessageExpired", "ProtocolErrors", "AuthenticationFailed", "PolicyRelated", "Uncategorized"];

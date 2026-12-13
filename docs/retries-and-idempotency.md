@@ -47,6 +47,37 @@ Campaign audiences and segments have their own terminal `AhaSendConflictError` c
   key, and the refusal changes nothing, so call again later, or after the campaign no longer needs
   the segment.
 
+Contact fields, event names, automations and their runs have their own terminal
+`AhaSendConflictError` cases. None of these refusals changes anything:
+
+- `contactFields.create()` answers `409` when the account has 100 contact fields, when the key or
+  the label clashes, or when a field with that key is still being removed;
+  `contactFields.update()` when the new label clashes; and `contactFields.delete()` when a segment
+  or an automation uses the field.
+- `events.names.delete()` answers `409` for a name with a `last_event_on`, until its last event is
+  removed after the 180 days that events are kept.
+- `automations.create()` answers `409` when the account has 100 automations, and
+  `automations.test()` when the version is missing or the run cannot start for the contact. Like
+  every 4xx of these two operations, the refusal is not stored, so a retry with the same key runs
+  again.
+- A write to an automation while it is being changed answers `409`; so do `publish()` of an
+  automation without a draft, `pause()`, `resume()` and `stop()` of an automation in a state that
+  they do not take, and `delete()` of an automation with live runs.
+- `automations.runs.cancel()` answers `409` for a run that has ended, and `runs.skipWait()` and
+  `runs.sendEvent()` for a run that is not a test run waiting at the named step.
+- The `delete()` of a domain, template, campaign template, campaign, list or segment that an
+  automation uses answers `409` with a message that names the automations.
+
+`automations.update()` and `publish()` with `ifRevision` answer `412` (`AhaSendAPIError` with
+`status` 412) when a save came after the read of that revision, and change nothing; read the
+automation again. `update()` is a PUT, so the SDK retries it after a 5xx or a lost answer, and a
+retry whose first attempt went through answers `412` too.
+
+`automations.preview()`, `simulate()`, `publish()`, `pause()`, `resume()`, `stop()` and
+`cancelRuns()`, and `automations.runs.cancel()`, `skipWait()` and `sendEvent()`, are POSTs without
+an idempotency key, so the SDK sends each of them once, also after a 5xx, a timeout or a lost
+answer.
+
 For HTTP 408, 429 and 5xx, a valid `Retry-After` in seconds or HTTP-date form is authoritative
 and capped at `maxDelayMs`. An eligible idempotency-in-progress 409 accepts only the positive
 integer seconds form. Other retryable responses, and these without a valid `Retry-After`, use the
@@ -89,10 +120,11 @@ signals.
 
 ## Idempotency keys
 
-Every create, batch, send, publish and restore operation, every template, campaign template and
-campaign update, and the campaign duplicate, unschedule and test, documented by the API as
-idempotent receives an automatically generated
-UUID `Idempotency-Key` by default. The SDK generates it once for the logical call and reuses the
+Every operation that the API documents as idempotent receives an automatically generated UUID
+`Idempotency-Key` by default: every create, batch, message, campaign and event send, template
+publish and restore operation, the contact field and automation creates among them; every
+template, campaign template and campaign update; the campaign duplicate, unschedule and test; and
+the automation test. The SDK generates it once for the logical call and reuses the
 same value across all internal retry attempts.
 
 For a business operation that your application may retry later, supply a stable key:
@@ -120,11 +152,13 @@ if (result.idempotentReplayed) {
 }
 ```
 
-The API stores a 2xx or a deterministic 4xx for the key and replays it. `campaigns.test()` and
-`segments.create()` store only a 2xx: a 4xx releases the key, so a retry with the same key runs
-again. Server errors (5xx) are never stored. A retry of one with the same key and the same request
-is safe: the API does the operation of a key at most one time while the key lives, so the retry
-does not send a second message or create a second resource.
+The API stores a 2xx or a deterministic 4xx for the key and replays it; `events.send()` and
+`events.sendBatch()`, for example, store and replay the 202 and the 400. `campaigns.test()`,
+`segments.create()`, `contactFields.create()`, `automations.create()` and `automations.test()`
+store only a 2xx: a 4xx releases the key, so a retry with the same key runs again. Server errors
+(5xx) are never stored. A retry of one with the same key and the same request is safe: the API does
+the operation of a key at most one time while the key lives, so the retry does not send a second
+message or create a second resource.
 
 Non-secret idempotency results expire after 24 hours. API-key creation responses contain a
 one-time secret and have a 5-minute replay window; an exact replay during that window returns the

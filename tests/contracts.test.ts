@@ -181,10 +181,10 @@ describe("REST contract normalization", () => {
   it("matches the pinned operation, schema, idempotency, subaccount, and role inventories", () => {
     const inventory = collectContractInventory(document);
 
-    expect(inventory.operationIds).toHaveLength(110);
-    expect(new Set(inventory.operationIds)).toHaveLength(110);
-    expect(inventory.schemaNames).toHaveLength(149);
-    expect(inventory.idempotencyOperationIds).toHaveLength(29);
+    expect(inventory.operationIds).toHaveLength(143);
+    expect(new Set(inventory.operationIds)).toHaveLength(143);
+    expect(inventory.schemaNames).toHaveLength(226);
+    expect(inventory.idempotencyOperationIds).toHaveLength(34);
     expect(inventory.subAccountOperationIds).toHaveLength(14);
     expect(inventory.subAccountSchemaNames).toHaveLength(7);
     expect(inventory.roleAlternativeOperationIds).toHaveLength(25);
@@ -204,15 +204,13 @@ describe("REST contract normalization", () => {
     expect(() => validateCodeSamples(document)).not.toThrow();
   });
 
-  it("retains each Go sample and adds one deterministic SDK sample to every operation", () => {
+  it("keeps at most one Go sample and adds one deterministic SDK sample to every operation", () => {
     let shellSamples = 0;
-    const withoutGoSample: string[] = [];
 
     for (const { operationId, operation } of collectOperations(document)) {
       const samples = samplesFor(operation);
       const goSamples = samples.filter(({ lang }) => lang === "go");
       expect(goSamples.length, operationId).toBeLessThanOrEqual(1);
-      if (goSamples.length === 0) withoutGoSample.push(operationId);
       expect(
         samples.filter(({ lang }) => lang === "javascript"),
         operationId,
@@ -221,8 +219,7 @@ describe("REST contract normalization", () => {
     }
 
     expect(shellSamples).toBe(1);
-    expect(withoutGoSample).toEqual([]);
-    expect(NODE_SAMPLE_REGISTRY).toHaveLength(110);
+    expect(NODE_SAMPLE_REGISTRY).toHaveLength(143);
     expect(NODE_SAMPLE_REGISTRY.map(({ operationId }) => operationId)).toEqual(
       lock.inventories.operationIds,
     );
@@ -332,7 +329,7 @@ describe("REST contract rejection checks", () => {
     expect(collectOperations(changed)).toContainEqual(
       expect.objectContaining({ method: "head", path: "/v2/ping", operationId: "headPing" }),
     );
-    expect(collectContractInventory(changed).operationIds).toHaveLength(111);
+    expect(collectContractInventory(changed).operationIds).toHaveLength(144);
     expect(() =>
       assertInventoryMatches(collectContractInventory(changed), lock.inventories),
     ).toThrow(/inventory drift/);

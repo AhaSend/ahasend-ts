@@ -51,6 +51,22 @@ function hasIdempotencyKey(path: string, method: string): boolean {
   );
 }
 
+function responseStatuses(path: string, method: string): string[] {
+  return Object.keys(record(operation(path, method).responses, "responses"));
+}
+
+function componentParameter(name: string): JsonRecord {
+  const components = record(document.components, "OpenAPI components");
+  return record(record(components.parameters, "OpenAPI parameters")[name], name);
+}
+
+function queryParameter(path: string, method: string, name: string): JsonRecord {
+  const parameter = ((operation(path, method).parameters ?? []) as JsonRecord[]).find(
+    (value) => value.in === "query" && value.name === name,
+  );
+  return record(parameter, `${method} ${path} query ${name}`);
+}
+
 function nullableProperties(schemaName: string): string[] {
   return Object.entries(properties(schemaName))
     .filter(([, value]) => {
@@ -530,6 +546,226 @@ describe("authoritative OpenAPI model contracts", () => {
     expect(responseRef(`${campaigns}/{campaign_id}/duplicate`, "post", "409")).toBe(
       "#/components/responses/CampaignCreateConflict",
     );
+  });
+
+  it("pins the contact field operations and models", () => {
+    const fields = "/v2/accounts/{account_id}/contact-fields";
+    const field = `${fields}/{key}`;
+    expect(scopes(fields, "get")).toEqual(["contact-fields:read"]);
+    expect(scopes(fields, "post")).toEqual(["contact-fields:write"]);
+    expect(scopes(field, "get")).toEqual(["contact-fields:read"]);
+    expect(scopes(field, "put")).toEqual(["contact-fields:write"]);
+    expect(scopes(field, "delete")).toEqual(["contact-fields:delete"]);
+
+    // Only create takes a key, and its 409 refusal releases it.
+    expect(hasIdempotencyKey(fields, "post")).toBe(true);
+    expect(hasIdempotencyKey(field, "put")).toBe(false);
+    expect(hasIdempotencyKey(field, "delete")).toBe(false);
+    expect(responseRef(fields, "post", "409")).toBe(
+      "#/components/responses/ContactFieldCreateConflict",
+    );
+    expect(responseStatuses(field, "put")).toContain("409");
+    expect(responseStatuses(field, "delete")).toContain("409");
+
+    expect(schema("ContactField").required).toEqual(["object", "key", "label", "type"]);
+    expect(property("ContactField", "type").enum).toEqual([
+      "string",
+      "number",
+      "boolean",
+      "date",
+      "timestamp",
+    ]);
+    expect(schema("CreateContactFieldRequest").required).toEqual(["key", "type"]);
+    expect(nullableProperties("CreateContactFieldRequest")).toEqual(["label"]);
+    expect(schema("UpdateContactFieldRequest").required).toEqual(["label"]);
+    expect(nullableProperties("ContactField")).toEqual([]);
+  });
+
+  it("pins the event operations and models", () => {
+    const events = "/v2/accounts/{account_id}/events";
+    const names = `${events}/names`;
+    const name = `${names}/{name}`;
+    expect(scopes(events, "get")).toEqual(["events:read", "contacts:read"]);
+    expect(scopes(events, "post")).toEqual(["events:send"]);
+    expect(scopes(`${events}/batch`, "post")).toEqual(["events:send"]);
+    expect(scopes(names, "get")).toEqual(["events:read"]);
+    expect(scopes(name, "get")).toEqual(["events:read"]);
+    expect(scopes(name, "put")).toEqual(["events:write"]);
+    expect(scopes(name, "delete")).toEqual(["events:delete"]);
+
+    // The sends take a key and store their 202 and 400; the name writes take none.
+    expect(hasIdempotencyKey(events, "post")).toBe(true);
+    expect(hasIdempotencyKey(`${events}/batch`, "post")).toBe(true);
+    expect(hasIdempotencyKey(name, "put")).toBe(false);
+    expect(hasIdempotencyKey(name, "delete")).toBe(false);
+    expect(responseRef(events, "post", "409")).toBe("#/components/responses/IdempotencyConflict");
+    expect(responseStatuses(events, "post")).toEqual(expect.arrayContaining(["202", "413"]));
+    expect(responseStatuses(`${events}/batch`, "post")).toEqual(
+      expect.arrayContaining(["202", "413", "429"]),
+    );
+    expect(responseStatuses(events, "get")).toEqual(expect.arrayContaining(["404", "503"]));
+    expect(responseStatuses(name, "delete")).toContain("409");
+    expect(queryParameter(events, "get", "limit").schema).toMatchObject({ maximum: 100 });
+
+    expect(property("SendEventBatchRequest", "data")).toMatchObject({ minItems: 1, maxItems: 100 });
+    expect(schema("SendEventRequest").required).toEqual(["event"]);
+    expect(nullableProperties("SendEventRequest")).toEqual([
+      "contact_id",
+      "email",
+      "external_id",
+      "data",
+      "occurred_at",
+    ]);
+    expect(nullableProperties("Event")).toEqual(["data"]);
+    expect(nullableProperties("EventName")).toEqual(["last_event_on"]);
+    expect(property("BatchEventResult", "outcome").enum).toEqual([
+      "stored",
+      "stored_not_dispatched",
+      "failed",
+    ]);
+  });
+
+  it("pins the automation operations and models", () => {
+    const automations = "/v2/accounts/{account_id}/automations";
+    const automation = `${automations}/{automation_id}`;
+    const run = `${automation}/runs/{run_id}`;
+    expect(scopes(automations, "get")).toEqual(["automations:read"]);
+    expect(scopes(automations, "post")).toEqual(["automations:write"]);
+    expect(scopes(`${automations}/preview`, "post")).toEqual(["automations:read", "contacts:read"]);
+    expect(scopes(`${automations}/simulate`, "post")).toEqual([
+      "automations:read",
+      "contacts:read",
+    ]);
+    expect(scopes(automation, "get")).toEqual(["automations:read"]);
+    expect(scopes(automation, "put")).toEqual(["automations:write"]);
+    expect(scopes(automation, "delete")).toEqual(["automations:delete"]);
+    for (const action of ["publish", "pause", "resume", "stop", "cancel-runs"]) {
+      expect(scopes(`${automation}/${action}`, "post"), action).toEqual(["automations:write"]);
+    }
+    expect(scopes(`${automation}/versions`, "get")).toEqual(["automations:read"]);
+    expect(scopes(`${automation}/statistics`, "get")).toEqual(["automations:read"]);
+    expect(scopes(`${automation}/test`, "post")).toEqual(["automations:write", "contacts:read"]);
+    expect(scopes(`${automation}/runs`, "get")).toEqual(["automations:read", "contacts:read"]);
+    expect(scopes(run, "get")).toEqual(["automations:read", "contacts:read"]);
+    for (const action of ["cancel", "skip-wait", "event"]) {
+      expect(scopes(`${run}/${action}`, "post"), action).toEqual(["automations:write"]);
+    }
+    expect(
+      scopes("/v2/accounts/{account_id}/contacts/{id_or_email}/automation-runs", "get"),
+    ).toEqual(["automations:read", "contacts:read"]);
+
+    // Create and test take a key, and their 409 refusals release it; nothing else does.
+    expect(hasIdempotencyKey(automations, "post")).toBe(true);
+    expect(hasIdempotencyKey(`${automation}/test`, "post")).toBe(true);
+    for (const [path, method] of [
+      [`${automations}/preview`, "post"],
+      [`${automations}/simulate`, "post"],
+      [automation, "put"],
+      [automation, "delete"],
+      [`${automation}/publish`, "post"],
+      [`${run}/event`, "post"],
+    ] as const) {
+      expect(hasIdempotencyKey(path, method), `${method} ${path}`).toBe(false);
+    }
+    expect(responseRef(automations, "post", "409")).toBe(
+      "#/components/responses/AutomationCreateConflict",
+    );
+    expect(responseRef(`${automation}/test`, "post", "409")).toBe(
+      "#/components/responses/AutomationTestConflict",
+    );
+
+    // Update and publish take If-Match and answer 412 for a stale revision.
+    for (const [path, method] of [
+      [automation, "put"],
+      [`${automation}/publish`, "post"],
+    ] as const) {
+      expect(operation(path, method).parameters).toContainEqual({
+        $ref: "#/components/parameters/AutomationIfMatch",
+      });
+      expect(responseStatuses(path, method)).toContain("412");
+    }
+    expect(componentParameter("AutomationIfMatch")).toMatchObject({
+      name: "If-Match",
+      in: "header",
+      required: false,
+      schema: { type: "string" },
+    });
+    expect(responseStatuses(`${automation}/publish`, "post")).toEqual(
+      expect.arrayContaining(["200", "202"]),
+    );
+    expect(responseStatuses(`${automation}/cancel-runs`, "post")).toContain("202");
+    expect(queryParameter(`${automation}/versions`, "get", "limit").schema).toMatchObject({
+      maximum: 20,
+      default: 20,
+    });
+    expect(queryParameter(`${automation}/runs`, "get", "limit").schema).toMatchObject({
+      maximum: 100,
+    });
+
+    expect(nullableProperties("Automation")).toEqual([
+      "active_since",
+      "problems",
+      "problems_total",
+    ]);
+    for (const version of ["published", "draft"]) {
+      expect(property("Automation", version).oneOf).toEqual([
+        { $ref: "#/components/schemas/AutomationVersion" },
+        { type: "null" },
+      ]);
+    }
+    expect(schema("AutomationVersion").required).not.toContain("definition");
+    expect(nullableProperties("AutomationVersion")).toEqual(["check_note", "published_at"]);
+    expect(nullableProperties("UpdateAutomationRequest")).toEqual(["name", "type", "timezone"]);
+    expect(property("UpdateAutomationRequest", "definition").oneOf).toEqual([
+      { $ref: "#/components/schemas/AutomationDefinition" },
+      { type: "null" },
+    ]);
+    expect(nullableProperties("AutomationRun")).toEqual([
+      "reason",
+      "wake_at",
+      "clock_at",
+      "clock_wake_at",
+      "ended_at",
+    ]);
+    expect(nullableProperties("AutomationTriggerPreview")).toEqual(["events", "runs"]);
+    expect(nullableProperties("AutomationStepStatistics")).toEqual([
+      "step_type",
+      "entered",
+      "in_step",
+      "exits",
+    ]);
+    expect(property("AutomationDefinition", "schema_version").enum).toEqual([1]);
+    expect(schema("AutomationDefinition").required).toEqual(["schema_version"]);
+  });
+
+  it("pins external_id on contacts and the automation refusal of resource deletes", () => {
+    expect(schema("Contact").required).toContain("external_id");
+    expect(property("Contact", "external_id")).toMatchObject({
+      type: ["string", "null"],
+      maxLength: 255,
+    });
+    for (const request of [
+      "CreateContactRequest",
+      "UpdateContactRequest",
+      "BatchUpsertContactInput",
+    ]) {
+      expect(property(request, "external_id"), request).toMatchObject({
+        type: ["string", "null"],
+        maxLength: 255,
+      });
+      expect(schema(request).required ?? [], request).not.toContain("external_id");
+    }
+    const filter = queryParameter("/v2/accounts/{account_id}/contacts", "get", "external_id");
+    expect(filter.required).not.toBe(true);
+    expect(filter.schema).toEqual({ type: "string", maxLength: 255 });
+
+    for (const path of [
+      "/v2/accounts/{account_id}/domains/{domain}",
+      "/v2/accounts/{account_id}/templates/{template_id}",
+      "/v2/accounts/{account_id}/campaign-templates/{template_id}",
+    ]) {
+      expect(responseStatuses(path, "delete"), path).toContain("409");
+    }
   });
 
   it("gives template sends a request schema of their own", () => {

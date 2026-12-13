@@ -120,6 +120,10 @@ interface PublicSchemaContracts {
   UpdateContactRequest: SDK.UpdateContactRequest;
   ContactPagination: SDK.PaginationMeta;
   PaginatedContactsResponse: Awaited<ReturnType<SDK.ContactsClient["list"]>>;
+  ContactField: SDK.ContactField;
+  ContactFieldsResponse: SDK.ContactFieldsResponse;
+  CreateContactFieldRequest: SDK.CreateContactFieldRequest;
+  UpdateContactFieldRequest: SDK.UpdateContactFieldRequest;
   ContactList: SDK.ContactList;
   EmbeddedContactList: SDK.EmbeddedContactList;
   CreateContactListRequest: SDK.CreateContactListRequest;
@@ -146,6 +150,79 @@ interface PublicSchemaContracts {
   SegmentContact: SDK.SegmentContact;
   PaginatedSegmentsResponse: SDK.PaginatedResponse<SDK.Segment>;
   PaginatedSegmentContactsResponse: SDK.PaginatedResponse<SDK.SegmentContact>;
+  SendEventRequest: SDK.SendEventRequest;
+  SendEventBatchRequest: SDK.SendEventBatchRequest;
+  EventReceipt: SDK.EventReceipt;
+  BatchEventResult: SDK.BatchEventResult;
+  SendEventBatchResponse: SDK.SendEventBatchResponse;
+  Event: SDK.StoredEvent;
+  PaginatedEventsResponse: SDK.PaginatedResponse<SDK.StoredEvent>;
+  EventNameFields: SDK.EventNameFields;
+  EventName: SDK.EventName;
+  SaveEventNameRequest: SDK.SaveEventNameRequest;
+  EventNamesResponse: SDK.EventNamesResponse;
+  Automation: SDK.Automation;
+  AutomationProblem: SDK.AutomationProblem;
+  AutomationVersion: SDK.AutomationVersion;
+  PaginatedAutomationsResponse: SDK.PaginatedResponse<SDK.Automation>;
+  PaginatedAutomationVersionsResponse: SDK.PaginatedResponse<SDK.AutomationVersion>;
+  CreateAutomationRequest: SDK.CreateAutomationRequest;
+  UpdateAutomationRequest: SDK.UpdateAutomationRequest;
+  TestAutomationRequest: SDK.TestAutomationRequest;
+  AutomationRunSkipWaitRequest: SDK.AutomationRunSkipWaitRequest;
+  AutomationRunEventRequest: SDK.AutomationRunEventRequest;
+  PreviewAutomationRequest: SDK.PreviewAutomationRequest;
+  SimulateAutomationRequest: SDK.SimulateAutomationRequest;
+  AutomationRun: SDK.AutomationRun;
+  AutomationRunTrigger: SDK.AutomationRunTrigger;
+  AutomationRunDetail: SDK.AutomationRunDetail;
+  AutomationStepVisit: SDK.AutomationStepVisit;
+  PaginatedAutomationRunsResponse: SDK.PaginatedResponse<SDK.AutomationRun>;
+  AutomationPreview: SDK.AutomationPreview;
+  AutomationTriggerPreview: SDK.AutomationTriggerPreview;
+  AutomationSimulation: SDK.AutomationSimulation;
+  AutomationSimulatedStep: SDK.AutomationSimulatedStep;
+  AutomationStatistics: SDK.AutomationStatistics;
+  AutomationStepStatistics: SDK.AutomationStepStatistics;
+  AutomationExitCount: SDK.AutomationExitCount;
+  AutomationMessageCounts: SDK.AutomationMessageCounts;
+  AutomationDefinition: SDK.AutomationDefinition;
+  AutomationStepID: SDK.AutomationStepID;
+  AutomationStepName: SDK.AutomationStepName;
+  AutomationStepDescription: SDK.AutomationStepDescription;
+  AutomationDuration: SDK.AutomationDuration;
+  AutomationEventName: SDK.AutomationEventName;
+  AutomationTrigger: SDK.AutomationTrigger;
+  AutomationEventTrigger: SDK.AutomationEventTrigger;
+  AutomationListTrigger: SDK.AutomationListTrigger;
+  AutomationSegmentTrigger: SDK.AutomationSegmentTrigger;
+  AutomationContactTrigger: SDK.AutomationContactTrigger;
+  AutomationEntry: SDK.AutomationEntry;
+  AutomationExitRule: SDK.AutomationExitRule;
+  AutomationEventExitRule: SDK.AutomationEventExitRule;
+  AutomationSegmentExitRule: SDK.AutomationSegmentExitRule;
+  AutomationConditionGroup: SDK.AutomationConditionGroup;
+  AutomationNestedConditionGroup: SDK.AutomationNestedConditionGroup;
+  AutomationCondition: SDK.AutomationCondition;
+  AutomationPathValue: SDK.AutomationPathValue;
+  AutomationCampaignCount: SDK.AutomationCampaignCount;
+  AutomationStep: SDK.AutomationStep;
+  AutomationSendEmailStep: SDK.AutomationSendEmailStep;
+  AutomationSendEmailConfig: SDK.AutomationSendEmailConfig;
+  AutomationDelayStep: SDK.AutomationDelayStep;
+  AutomationDelayConfig: SDK.AutomationDelayConfig;
+  AutomationConditionStep: SDK.AutomationConditionStep;
+  AutomationConditionConfig: SDK.AutomationConditionConfig;
+  AutomationWaitForEventStep: SDK.AutomationWaitForEventStep;
+  AutomationWaitForEventConfig: SDK.AutomationWaitForEventConfig;
+  AutomationUpdateContactStep: SDK.AutomationUpdateContactStep;
+  AutomationUpdateContactConfig: SDK.AutomationUpdateContactConfig;
+  AutomationAddToListStep: SDK.AutomationAddToListStep;
+  AutomationAddToListConfig: SDK.AutomationAddToListConfig;
+  AutomationRemoveFromListStep: SDK.AutomationRemoveFromListStep;
+  AutomationRemoveFromListConfig: SDK.AutomationRemoveFromListConfig;
+  AutomationExitStep: SDK.AutomationExitStep;
+  AutomationExitConfig: SDK.AutomationExitConfig;
   Suppression: SDK.Suppression;
   CreateSuppressionResponse: SDK.CreateSuppressionResponse;
   CreateSuppressionRequest: SDK.CreateSuppressionRequest;
@@ -200,6 +277,22 @@ interface ReadonlyPublicSchemaRefinements {
   UpdateContactListRequest: "tags is readonly in the public request model";
   CreateCampaignRequest: "the audience ID arrays are readonly in the public request model";
   UpdateCampaignRequest: "the audience ID arrays are readonly in the public request model";
+  AutomationDefinition: "triggers, exit_on and steps are readonly in the public definition";
+  AutomationConditionGroup: "conditions is readonly in the public definition";
+  AutomationNestedConditionGroup: "conditions is readonly in the public definition";
+  AutomationConditionConfig: "conditions is readonly in the public definition";
+  AutomationEventTrigger: "the filter's conditions are readonly in the public definition";
+  AutomationTrigger: "the event trigger's filter conditions are readonly in the public definition";
+  AutomationConditionStep: "the config's conditions are readonly in the public definition";
+  AutomationWaitForEventConfig: "the filter's conditions are readonly in the public definition";
+  AutomationWaitForEventStep: "the filter's conditions are readonly in the public definition";
+  AutomationStep: "the condition and wait-for-event steps hold readonly conditions";
+  AutomationVersion: "the definition's arrays are readonly in the public model";
+  Automation: "the versions' definition arrays are readonly in the public model";
+  CreateAutomationRequest: "the definition's arrays are readonly in the public request model";
+  UpdateAutomationRequest: "the definition's arrays are readonly in the public request model";
+  PreviewAutomationRequest: "the definition's arrays are readonly in the public request model";
+  SimulateAutomationRequest: "the definition's arrays are readonly in the public request model";
 }
 
 type ReadonlyArrays<Value> = Value extends readonly unknown[]
@@ -295,6 +388,43 @@ type SegmentPageFetchersAcceptedBySharedPaginator = [
   >,
 ];
 
+type AutomationPageFetchersAcceptedBySharedPaginator = [
+  Expect<
+    Extends<
+      (params: SDK.ListEventsParams) => ReturnType<SDK.EventsClient["list"]>,
+      Parameters<typeof paginate<SDK.StoredEvent, SDK.ListEventsParams>>[0]
+    >
+  >,
+  Expect<
+    Extends<
+      (params: SDK.ListAutomationsParams) => ReturnType<SDK.AutomationsClient["list"]>,
+      Parameters<typeof paginate<SDK.Automation, SDK.ListAutomationsParams>>[0]
+    >
+  >,
+  Expect<
+    Extends<
+      (
+        params: SDK.ListAutomationVersionsParams,
+      ) => ReturnType<SDK.AutomationVersionsClient["list"]>,
+      Parameters<typeof paginate<SDK.AutomationVersion, SDK.ListAutomationVersionsParams>>[0]
+    >
+  >,
+  Expect<
+    Extends<
+      (params: SDK.ListAutomationRunsParams) => ReturnType<SDK.AutomationRunsClient["list"]>,
+      Parameters<typeof paginate<SDK.AutomationRun, SDK.ListAutomationRunsParams>>[0]
+    >
+  >,
+  Expect<
+    Extends<
+      (
+        params: SDK.ListContactAutomationRunsParams,
+      ) => ReturnType<SDK.ContactAutomationRunsClient["list"]>,
+      Parameters<typeof paginate<SDK.AutomationRun, SDK.ListContactAutomationRunsParams>>[0]
+    >
+  >,
+];
+
 type RefinedPublicSchemasAssignableToWire = Expect<
   Equal<
     {
@@ -355,6 +485,9 @@ type ClientSignatures = [
   Expect<Equal<SDK.AhaSendClient["contacts"], Readonly<SDK.ContactsClient>>>,
   Expect<Equal<SDK.AhaSendClient["lists"], Readonly<SDK.ListsClient>>>,
   Expect<Equal<SDK.AhaSendClient["segments"], Readonly<SDK.SegmentsClient>>>,
+  Expect<Equal<SDK.AhaSendClient["contactFields"], Readonly<SDK.ContactFieldsClient>>>,
+  Expect<Equal<SDK.AhaSendClient["events"], Readonly<SDK.EventsClient>>>,
+  Expect<Equal<SDK.AhaSendClient["automations"], Readonly<SDK.AutomationsClient>>>,
   Expect<Equal<SDK.AhaSendClient["suppressions"], Readonly<SDK.SuppressionsClient>>>,
   Expect<Equal<SDK.AhaSendClient["routes"], Readonly<SDK.RoutesClient>>>,
   Expect<Equal<SDK.AhaSendClient["accounts"], Readonly<SDK.AccountsClient>>>,
@@ -864,6 +997,14 @@ declare const contactListsPageResult: SDK.AhaSendPromise<SDK.PaginatedResponse<S
 declare const contactListsIteratorResult: AsyncGenerator<SDK.ListContact, void, undefined>;
 declare const contactSegmentsPageResult: SDK.AhaSendPromise<SDK.PaginatedResponse<SDK.Segment>>;
 declare const contactSegmentsIteratorResult: AsyncGenerator<SDK.Segment, void, undefined>;
+declare const contactAutomationRunsPageResult: SDK.AhaSendPromise<
+  SDK.PaginatedResponse<SDK.AutomationRun>
+>;
+declare const contactAutomationRunsIteratorResult: AsyncGenerator<
+  SDK.AutomationRun,
+  void,
+  undefined
+>;
 
 const structuralContactListsMock: SDK.ContactListsClient = {
   list: () => contactListsPageResult,
@@ -873,6 +1014,11 @@ const structuralContactListsMock: SDK.ContactListsClient = {
 const structuralContactSegmentsMock: SDK.ContactSegmentsClient = {
   list: () => contactSegmentsPageResult,
   iterate: () => contactSegmentsIteratorResult,
+};
+
+const structuralContactAutomationRunsMock: SDK.ContactAutomationRunsClient = {
+  list: () => contactAutomationRunsPageResult,
+  iterate: () => contactAutomationRunsIteratorResult,
 };
 
 const structuralContactMock: SDK.ContactsClient = {
@@ -885,6 +1031,7 @@ const structuralContactMock: SDK.ContactsClient = {
   batchUpsert: () => contactBatchResult,
   lists: structuralContactListsMock,
   segments: structuralContactSegmentsMock,
+  automationRuns: structuralContactAutomationRunsMock,
 };
 
 type ListSignatures = [
@@ -1995,6 +2142,7 @@ export type DeclarationContracts = [
   SubAccountSignatures,
   SubAccountAPIKeySignatures,
   RefinementContracts,
+  AutomationPageFetchersAcceptedBySharedPaginator,
   typeof structuralMessageMock,
   typeof structuralAPIKeyMock,
   typeof structuralWebhookMock,

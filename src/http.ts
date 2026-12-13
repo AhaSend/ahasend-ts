@@ -1,6 +1,11 @@
 import { concatBytes } from "./bytes.js";
 import type { ResolvedConfig } from "./config.js";
-import { assertHeaders, assertRequestRetryOverride, assertTimeoutMs } from "./config.js";
+import {
+  assertHeaders,
+  assertParameterHeaders,
+  assertRequestRetryOverride,
+  assertTimeoutMs,
+} from "./config.js";
 import {
   AhaSendAbortError,
   AhaSendConfigurationError,
@@ -38,6 +43,11 @@ export interface RequestOptions {
   query?: Record<string, unknown>;
   body?: unknown;
   headers?: Readonly<Record<string, string>>;
+  /**
+   * Header parameters that the operation declares, such as `If-Match`, forwarded separately from
+   * caller-controlled headers. They are written after the caller's headers.
+   */
+  parameterHeaders?: Readonly<Record<string, string>>;
   /** Validated explicit key forwarded separately from caller-controlled headers. */
   idempotencyKey?: string;
   signal?: AbortSignal;
@@ -46,11 +56,13 @@ export interface RequestOptions {
   /** Per-call restriction of the configured retry policy. */
   retry?: false | Partial<RetryConfig>;
   /**
-   * Resource clients set this on the 29 spec-documented idempotency
-   * endpoints (the create, batch, publish and restore operations, the
-   * template, campaign template and campaign updates, and the campaign
-   * duplicate, send, unschedule and test) so the transport layer will inject
-   * an `Idempotency-Key` when the caller hasn't supplied one.
+   * Resource clients set this on the 34 spec-documented idempotency
+   * endpoints (the create, batch, template publish and restore operations,
+   * the contact field and automation creates among them, the message and
+   * event sends, the template, campaign template and campaign updates, the
+   * campaign duplicate, send, unschedule and test, and the automation test)
+   * so the transport layer will inject an `Idempotency-Key` when the caller
+   * hasn't supplied one.
    * Other POSTs — notably `domains.checkDns()` and inbound webhook
    * handlers — leave this unset and never receive an auto-generated key.
    */
@@ -101,6 +113,7 @@ export class HttpClient {
 
   request<T>(options: RequestOptions): AhaSendPromise<T> {
     assertHeaders(options.headers, "request headers");
+    assertParameterHeaders(options.parameterHeaders, "request parameter headers");
     if (options.idempotencyKey !== undefined) {
       assertValidIdempotencyKey(options.idempotencyKey, "request idempotency key");
     }
@@ -327,6 +340,7 @@ export class HttpClient {
       authorization: `Bearer ${this.config.apiKey}`,
       ...lowercaseHeaders(this.config.defaultHeaders),
       ...lowercaseHeaders(options.headers),
+      ...lowercaseHeaders(options.parameterHeaders),
     };
 
     const init: RequestInit = {

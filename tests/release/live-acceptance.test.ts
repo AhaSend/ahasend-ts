@@ -6,14 +6,18 @@ import Ajv from "ajv";
 import { afterAll, describe, expect, expectTypeOf, it, vi } from "vitest";
 import { canonicalizeJson, digestJsonArtifact, sha256Hex } from "../../scripts/digest-artifact.mjs";
 import type { AhaSendClient } from "../../src/client.js";
+import { AhaSendIdempotencyConflictError } from "../../src/errors.js";
 import { RESOURCE_AUTHORIZATION } from "../../src/generated/operations.js";
 import {
   createAccountScenarioRegistry,
   createAPIKeyScenarioRegistry,
+  createAutomationScenarioRegistry,
   createCampaignScenarioRegistry,
   createCleanupRegistry,
+  createContactFieldScenarioRegistry,
   createContactScenarioRegistry,
   createDomainScenarioRegistry,
+  createEventScenarioRegistry,
   createListScenarioRegistry,
   createLiveReport,
   createMessageScenarioRegistry,
@@ -31,8 +35,11 @@ import {
   installLiveCandidate,
   loadLiveCandidate,
   runAccountLiveScenarios,
+  runAutomationLiveScenarios,
+  runContactFieldLiveScenarios,
   runContactLiveScenarios,
   runDomainLiveScenarios,
+  runEventLiveScenarios,
   runAPIKeyLiveScenarios,
   runCampaignLiveScenarios,
   runListLiveScenarios,
@@ -53,9 +60,12 @@ import {
   writeLiveReport,
   type APIKeyLiveClient,
   type AccountLiveClient,
+  type AutomationLiveClient,
   type CampaignLiveClient,
+  type ContactFieldLiveClient,
   type ContactLiveClient,
   type DomainLiveClient,
+  type EventLiveClient,
   type LiveCandidate,
   type LiveCandidateManifest,
   type ListLiveClient,
@@ -1811,6 +1821,670 @@ function segmentRegistry(fixture: ReturnType<typeof segmentClientFixture>) {
   });
 }
 
+type LiveCall = { method: string; args: unknown[] };
+
+function liveError(status: number, message: string) {
+  return Object.assign(new Error(message), { status });
+}
+
+function unpagedList<T>(data: T[]) {
+  return { object: "list" as const, data };
+}
+
+function cursorPage<T>(data: T[]) {
+  return {
+    object: "list" as const,
+    data,
+    pagination: { has_more: false, next_cursor: null, previous_cursor: null },
+  };
+}
+
+function contactFieldClientFixture(options: { listFailure?: unknown } = {}) {
+  interface FieldRecord {
+    object: "contact_field";
+    key: string;
+    label: string;
+    type: string;
+  }
+
+  const calls: LiveCall[] = [];
+  const fields = new Map<string, FieldRecord>();
+  const record = (method: string, ...args: unknown[]) => calls.push({ method, args });
+  const requireField = (key: string) => {
+    const field = fields.get(key);
+    if (field === undefined) throw liveError(404, "Contact field not found");
+    return field;
+  };
+  const client: ContactFieldLiveClient = {
+    contactFields: {
+      list: vi.fn(async () => {
+        record("contactFields.list");
+        if (Object.hasOwn(options, "listFailure")) throw options.listFailure;
+        return unpagedList([...fields.values()].map((field) => ({ ...field })));
+      }),
+      create: vi.fn(async (request: { key: string; label?: string | null; type: string }) => {
+        record("contactFields.create", request);
+        const field: FieldRecord = {
+          object: "contact_field",
+          key: request.key,
+          label: request.label ?? request.key,
+          type: request.type,
+        };
+        fields.set(field.key, field);
+        return { ...field };
+      }),
+      get: vi.fn(async (key: string) => {
+        record("contactFields.get", key);
+        return { ...requireField(key) };
+      }),
+      update: vi.fn(async (key: string, request: { label: string }) => {
+        record("contactFields.update", key, request);
+        const field = requireField(key);
+        field.label = request.label;
+        return { ...field };
+      }),
+      delete: vi.fn(async (key: string) => {
+        record("contactFields.delete", key);
+        requireField(key);
+        fields.delete(key);
+        return { message: "Contact field deleted" };
+      }),
+    },
+  };
+  return { calls, client, fields };
+}
+
+function contactFieldRegistry(
+  fixture: ReturnType<typeof contactFieldClientFixture>,
+  profile: LiveProfile = inspectFixture().profile,
+) {
+  return createContactFieldScenarioRegistry({
+    profile,
+    client: fixture.client,
+    key: "sdk_live_field",
+    label: "SDK live field",
+    updatedLabel: "SDK live field renamed",
+  });
+}
+
+function eventClientFixture(
+  options: { listedCounts?: number[]; getNameFailures?: unknown[] } = {},
+) {
+  interface EventRecord {
+    object: "event";
+    id: string;
+    event: string;
+    contact_id: string;
+    source: "api";
+    occurred_at: string;
+    received_at: string;
+    data: null;
+  }
+  interface EventNameRecord {
+    object: "event_name";
+    name: string;
+    fields: Record<string, string>;
+    last_event_on: string | null;
+  }
+
+  const timestamp = "2026-12-13T10:00:00Z";
+  const contactId = "88888888-8888-4888-8888-888888888888";
+  const contactEmail = "SDK-Live-Event+1@Example.com";
+  const calls: LiveCall[] = [];
+  const sleeps: number[] = [];
+  const contacts = new Map<string, { object: "contact"; id: string; email: string }>();
+  const events: EventRecord[] = [];
+  const names = new Map<string, EventNameRecord>();
+  // How many of the stored events each list read returns, read by read; the
+  // reads after the last count return them all.
+  const listedCounts = [...(options.listedCounts ?? [])];
+  const getNameFailures = [...(options.getNameFailures ?? [])];
+  const record = (method: string, ...args: unknown[]) => calls.push({ method, args });
+  const store = (input: { event: string; email?: string | null; contact_id?: string | null }) => {
+    let contact = [...contacts.values()].find(({ id }) => id === input.contact_id);
+    if (contact === undefined && typeof input.email === "string") {
+      const email = input.email.toLowerCase();
+      contact = contacts.get(email) ?? { object: "contact", id: contactId, email };
+      contacts.set(email, contact);
+    }
+    if (contact === undefined) throw liveError(404, "Contact not found");
+    const event: EventRecord = {
+      object: "event",
+      id: `99999999-9999-4999-8999-${String(events.length + 1).padStart(12, "0")}`,
+      event: input.event,
+      contact_id: contact.id,
+      source: "api",
+      occurred_at: timestamp,
+      received_at: timestamp,
+      data: null,
+    };
+    events.push(event);
+    const eventName = names.get(input.event) ?? {
+      object: "event_name",
+      name: input.event,
+      fields: {},
+      last_event_on: null,
+    };
+    eventName.last_event_on = "2026-12-13";
+    names.set(input.event, eventName);
+    return event;
+  };
+  const requireName = (name: string) => {
+    const eventName = names.get(name);
+    if (eventName === undefined) throw liveError(404, "Event name not found");
+    return eventName;
+  };
+  const client: EventLiveClient = {
+    events: {
+      list: vi.fn(async (params: { email?: string; event?: string; limit?: number }) => {
+        record("events.list", params);
+        // A new event can take a few seconds to show in the list.
+        const listed = listedCounts.length > 0 ? listedCounts.shift() : events.length;
+        return cursorPage(events.slice(0, listed).map((event) => ({ ...event })));
+      }),
+      iterate: vi.fn(async function* (params: unknown) {
+        record("events.iterate", params);
+        for (const event of events) yield { ...event };
+      }),
+      send: vi.fn(async (request: { event: string; email?: string }) => {
+        record("events.send", request);
+        const event = store(request);
+        return {
+          object: "event_receipt",
+          id: event.id,
+          contact_id: event.contact_id,
+          dispatched: true,
+        };
+      }),
+      sendBatch: vi.fn(
+        async (request: {
+          data: ReadonlyArray<{ event: string; email?: string; contact_id?: string }>;
+        }) => {
+          record("events.sendBatch", request);
+          const data = request.data.map((input, position) => ({
+            position,
+            outcome: "stored",
+            id: store(input).id,
+          }));
+          return { object: "list", stored: data.length, failed: 0, data };
+        },
+      ),
+      names: {
+        list: vi.fn(async () => {
+          record("events.names.list");
+          return unpagedList([...names.values()].map((name) => ({ ...name })));
+        }),
+        get: vi.fn(async (name: string) => {
+          record("events.names.get", name);
+          if (getNameFailures.length > 0) throw getNameFailures.shift();
+          return { ...requireName(name) };
+        }),
+        save: vi.fn(async (name: string, request: { fields: Record<string, string> }) => {
+          record("events.names.save", name, request);
+          const saved: EventNameRecord = {
+            object: "event_name",
+            name,
+            fields: { ...request.fields },
+            last_event_on: names.get(name)?.last_event_on ?? null,
+          };
+          names.set(name, saved);
+          return { ...saved };
+        }),
+        delete: vi.fn(async (name: string) => {
+          record("events.names.delete", name);
+          if (requireName(name).last_event_on !== null) {
+            throw liveError(409, "The event name has events.");
+          }
+          names.delete(name);
+          return { message: "Event name deleted" };
+        }),
+      },
+    },
+    contacts: {
+      get: vi.fn(async (email: string) => {
+        record("contacts.get", email);
+        const contact = contacts.get(email.toLowerCase());
+        if (contact === undefined) throw liveError(404, "Contact not found");
+        return { ...contact };
+      }),
+      delete: vi.fn(async (email: string) => {
+        record("contacts.delete", email);
+        if (!contacts.delete(email.toLowerCase())) throw liveError(404, "Contact not found");
+        // The stored events go in the background; the name stays.
+        events.length = 0;
+        return { message: "Contact deleted" };
+      }),
+    },
+  };
+  const sleep = vi.fn(async (ms: number) => {
+    sleeps.push(ms);
+  });
+  return { calls, client, contactEmail, contacts, events, names, sleep, sleeps };
+}
+
+function eventRegistry(
+  fixture: ReturnType<typeof eventClientFixture>,
+  profile: LiveProfile = inspectFixture().profile,
+) {
+  return createEventScenarioRegistry({
+    profile,
+    client: fixture.client,
+    contactEmail: fixture.contactEmail,
+    eventName: "sdk-live.event",
+    savedEventName: "sdk-live.saved.1",
+    sleep: fixture.sleep,
+  });
+}
+
+type AutomationFixtureMethod =
+  | "create"
+  | "update"
+  | "publish"
+  | "pause"
+  | "resume"
+  | "stop"
+  | "cancelRuns"
+  | "delete"
+  | "test"
+  | "runs.cancel"
+  | "runs.skipWait"
+  | "runs.sendEvent";
+
+function automationClientFixture(
+  options: {
+    failures?: Partial<Record<AutomationFixtureMethod, unknown[]>>;
+    loseCreateAnswer?: boolean;
+    // The name that a create whose answer is lost stores, in place of the request's.
+    lostCreateName?: string;
+    otherAutomations?: Array<{ id: string; name: string }>;
+    runLag?: number;
+  } = {},
+) {
+  interface AutomationRecord {
+    object: "automation";
+    id: string;
+    created_at: string;
+    updated_at: string;
+    name: string;
+    type: string;
+    state: string;
+    timezone: string;
+    revision: number;
+    active_since: string | null;
+    published: Record<string, unknown> | null;
+    draft: Record<string, unknown> | null;
+    problems: unknown[];
+    problems_total: number;
+  }
+  interface RunRecord {
+    object: "automation_run";
+    id: string;
+    automation_id: string;
+    version_id: string;
+    contact_id: string;
+    status: string;
+    reason: string | null;
+    step_id: string;
+    test: boolean;
+    sandbox: boolean;
+    clock_wake_at: string | null;
+    visits: unknown[];
+    // The step that the runner moves the run to, and the reads before it does.
+    moving: { stepId: string; reads: number } | null;
+  }
+
+  const timestamp = "2026-12-13T10:00:00Z";
+  const automationId = "aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa";
+  const runId = "bbbbbbbb-bbbb-4bbb-8bbb-bbbbbbbbbbbb";
+  const contactId = "cccccccc-cccc-4ccc-8ccc-cccccccccccc";
+  const contactEmail = "SDK-Live-Automation+1@Example.com";
+  const calls: LiveCall[] = [];
+  const sleeps: number[] = [];
+  const automations = new Map<string, AutomationRecord>();
+  const runs = new Map<string, RunRecord>();
+  const contacts = new Map<string, { object: "contact"; id: string; email: string }>();
+  const failures = new Map(
+    Object.entries(options.failures ?? {}).map(([method, errors]) => [method, [...errors]]),
+  );
+  const runLag = options.runLag ?? 0;
+  const record = (method: string, ...args: unknown[]) => calls.push({ method, args });
+  const failNext = (method: AutomationFixtureMethod) => {
+    const queued = failures.get(method);
+    if (queued !== undefined && queued.length > 0) throw queued.shift();
+  };
+  const version = (number: number, status: string) => ({
+    object: "automation_version",
+    id: `dddddddd-dddd-4ddd-8ddd-${String(number).padStart(12, "0")}`,
+    number,
+    status,
+    check_note: null,
+    created_at: timestamp,
+    published_at: status === "published" ? timestamp : null,
+  });
+  const automationRecord = (id: string, name: string, type: string, timezone: string) => ({
+    object: "automation" as const,
+    id,
+    created_at: timestamp,
+    updated_at: timestamp,
+    name,
+    type,
+    state: "draft",
+    timezone,
+    revision: 1,
+    active_since: null,
+    published: null,
+    draft: version(1, "draft"),
+    problems: [],
+    problems_total: 0,
+  });
+  for (const other of options.otherAutomations ?? []) {
+    automations.set(other.id, automationRecord(other.id, other.name, "marketing", "UTC"));
+  }
+  const requireAutomation = (id: string) => {
+    const automation = automations.get(id);
+    if (automation === undefined) throw liveError(404, "Automation not found");
+    return automation;
+  };
+  const requireRun = (id: string, run: string) => {
+    requireAutomation(id);
+    const found = runs.get(run);
+    if (found === undefined) throw liveError(404, "Automation run not found");
+    return found;
+  };
+  const copyRun = ({ moving: _moving, ...run }: RunRecord) => ({ ...run });
+  const move = (run: RunRecord, stepId: string, reads = runLag) => {
+    run.clock_wake_at = null;
+    run.moving = { stepId, reads };
+  };
+  const stateChange = (method: AutomationFixtureMethod, nextState: string) =>
+    vi.fn(async (id: string) => {
+      record(`automations.${method}`, id);
+      failNext(method);
+      const automation = requireAutomation(id);
+      automation.state = nextState;
+      return { ...automation };
+    });
+  const client: AutomationLiveClient = {
+    automations: {
+      list: vi.fn(async (params: unknown) => {
+        record("automations.list", params);
+        return cursorPage([...automations.values()].map((automation) => ({ ...automation })));
+      }),
+      iterate: vi.fn(async function* (params: unknown) {
+        record("automations.iterate", params);
+        for (const automation of automations.values()) yield { ...automation };
+      }),
+      create: vi.fn(async (request: { name: string; type: string; timezone?: string }) => {
+        record("automations.create", request);
+        failNext("create");
+        const lost = options.loseCreateAnswer === true;
+        const automation: AutomationRecord = automationRecord(
+          automationId,
+          lost ? (options.lostCreateName ?? request.name) : request.name,
+          request.type,
+          request.timezone ?? "UTC",
+        );
+        automations.set(automationId, automation);
+        if (lost) throw liveError(502, "The answer was lost.");
+        return { ...automation };
+      }),
+      preview: vi.fn(async (request: unknown) => {
+        record("automations.preview", request);
+        return {
+          object: "automation_preview",
+          from_time: timestamp,
+          to_time: timestamp,
+          triggers: [{ position: 0, events: 0, runs: 0 }],
+        };
+      }),
+      simulate: vi.fn(async (request: unknown) => {
+        record("automations.simulate", request);
+        return {
+          object: "automation_simulation",
+          status: "exited",
+          reason: "SDK live acceptance",
+          steps: ["wait", "await", "done"].map((step_id) => ({ step_id })),
+          data: {},
+        };
+      }),
+      get: vi.fn(async (id: string) => {
+        record("automations.get", id);
+        return { ...requireAutomation(id) };
+      }),
+      update: vi.fn(async (id: string, request: { name?: string }, writeOptions: unknown) => {
+        record("automations.update", id, request, writeOptions);
+        failNext("update");
+        const automation = requireAutomation(id);
+        if (request.name !== undefined) automation.name = request.name;
+        automation.revision += 1;
+        return { ...automation };
+      }),
+      delete: vi.fn(async (id: string) => {
+        record("automations.delete", id);
+        failNext("delete");
+        requireAutomation(id);
+        automations.delete(id);
+        return { message: "Automation deleted" };
+      }),
+      publish: vi.fn(async (id: string, writeOptions: unknown) => {
+        record("automations.publish", id, writeOptions);
+        failNext("publish");
+        const automation = requireAutomation(id);
+        automation.state = "active";
+        automation.published = version(1, "published");
+        automation.draft = null;
+        automation.revision += 1;
+        return { ...automation };
+      }),
+      pause: stateChange("pause", "paused"),
+      resume: stateChange("resume", "active"),
+      stop: stateChange("stop", "stopped"),
+      cancelRuns: vi.fn((id: string) => {
+        record("automations.cancelRuns", id);
+        const answer = (async () => {
+          failNext("cancelRuns");
+          requireAutomation(id);
+          for (const run of runs.values()) {
+            if (run.status === "active") run.status = "cancelled";
+          }
+          return { message: "Runs cancelled" };
+        })();
+        return Object.assign(answer, {
+          withResponse: async () => ({
+            data: await answer,
+            response: new Response(null, { status: 202 }),
+          }),
+        });
+      }),
+      getStats: vi.fn(async (id: string, params: unknown) => {
+        record("automations.getStats", id, params);
+        requireAutomation(id);
+        return {
+          object: "automation_statistics",
+          automation_id: id,
+          steps: ["wait", "await", "hold", "done"].map((step_id) => ({
+            step_id,
+            step_type: null,
+            entered: 0,
+            in_step: 0,
+            exits: [],
+            messages: null,
+          })),
+        };
+      }),
+      test: vi.fn(async (id: string, request: { email: string; sandbox?: boolean }) => {
+        record("automations.test", id, request);
+        failNext("test");
+        requireAutomation(id);
+        const run: RunRecord = {
+          object: "automation_run",
+          id: runId,
+          automation_id: id,
+          version_id: "dddddddd-dddd-4ddd-8ddd-000000000001",
+          contact_id: contactId,
+          status: "active",
+          reason: null,
+          step_id: "wait",
+          test: true,
+          sandbox: request.sandbox === true,
+          clock_wake_at: null,
+          visits: [],
+          moving: null,
+        };
+        move(run, "wait");
+        runs.set(run.id, run);
+        return copyRun(run);
+      }),
+      versions: {
+        list: vi.fn(async (id: string, params: unknown) => {
+          record("automations.versions.list", id, params);
+          const automation = requireAutomation(id);
+          return cursorPage([automation.draft ?? automation.published]);
+        }),
+        iterate: vi.fn(async function* (id: string, params: unknown) {
+          record("automations.versions.iterate", id, params);
+          const automation = requireAutomation(id);
+          yield automation.draft ?? automation.published;
+        }),
+      },
+      runs: {
+        list: vi.fn(async (id: string, params: unknown) => {
+          record("automations.runs.list", id, params);
+          requireAutomation(id);
+          return cursorPage([...runs.values()].map(copyRun));
+        }),
+        iterate: vi.fn(async function* (id: string, params: unknown) {
+          record("automations.runs.iterate", id, params);
+          requireAutomation(id);
+          for (const run of runs.values()) yield copyRun(run);
+        }),
+        get: vi.fn(async (id: string, run: string) => {
+          const found = requireRun(id, run);
+          // The runner moves the run after its lag.
+          if (found.moving !== null) {
+            if (found.moving.reads > 0) {
+              found.moving.reads -= 1;
+            } else {
+              found.step_id = found.moving.stepId;
+              found.clock_wake_at = timestamp;
+              found.moving = null;
+            }
+          }
+          record("automations.runs.get", id, run, found.step_id, found.clock_wake_at);
+          return copyRun(found);
+        }),
+        cancel: vi.fn(async (id: string, run: string) => {
+          record("automations.runs.cancel", id, run);
+          failNext("runs.cancel");
+          const found = requireRun(id, run);
+          found.status = "cancelled";
+          found.moving = null;
+          return { message: "automation run cancelled" };
+        }),
+        skipWait: vi.fn(async (id: string, run: string, request: { step_id: string }) => {
+          record("automations.runs.skipWait", id, run, request);
+          failNext("runs.skipWait");
+          const found = requireRun(id, run);
+          if (found.step_id !== request.step_id || found.clock_wake_at === null) {
+            throw liveError(409, "The run does not wait on its clock at that step.");
+          }
+          move(found, "await");
+          return { message: "the run's clock moved to the end of its wait" };
+        }),
+        sendEvent: vi.fn(async (id: string, run: string, request: { step_id: string }) => {
+          record("automations.runs.sendEvent", id, run, request);
+          failNext("runs.sendEvent");
+          const found = requireRun(id, run);
+          if (found.step_id !== request.step_id) {
+            throw liveError(409, "The run is not at that step.");
+          }
+          move(found, "hold");
+          return { message: "the run received the event" };
+        }),
+      },
+    },
+    contacts: {
+      create: vi.fn(async (request: { email: string }) => {
+        record("contacts.create", request);
+        const contact = {
+          object: "contact" as const,
+          id: contactId,
+          email: request.email.toLowerCase(),
+        };
+        contacts.set(contact.email, contact);
+        return { ...contact };
+      }),
+      get: vi.fn(async (email: string) => {
+        record("contacts.get", email);
+        const contact = contacts.get(email.toLowerCase());
+        if (contact === undefined) throw liveError(404, "Contact not found");
+        return { ...contact };
+      }),
+      delete: vi.fn(async (email: string) => {
+        record("contacts.delete", email);
+        if (!contacts.delete(email.toLowerCase())) throw liveError(404, "Contact not found");
+        // A contact's delete also removes its automation runs.
+        runs.clear();
+        return { message: "Contact deleted" };
+      }),
+      automationRuns: {
+        list: vi.fn(async (email: string, params: unknown) => {
+          record("contacts.automationRuns.list", email, params);
+          return cursorPage([...runs.values()].map(copyRun));
+        }),
+        iterate: vi.fn(async function* (email: string, params: unknown) {
+          record("contacts.automationRuns.iterate", email, params);
+          for (const run of runs.values()) yield copyRun(run);
+        }),
+      },
+    },
+  };
+  const sleep = vi.fn(async (ms: number) => {
+    sleeps.push(ms);
+  });
+  return { automations, calls, client, contactEmail, contacts, runs, sleep, sleeps };
+}
+
+function automationRegistry(
+  fixture: ReturnType<typeof automationClientFixture>,
+  profile: LiveProfile = inspectFixture().profile,
+) {
+  return createAutomationScenarioRegistry({
+    profile,
+    client: fixture.client,
+    contactEmail: fixture.contactEmail,
+    automationName: "SDK live automation",
+    updatedAutomationName: "Updated SDK live automation",
+    triggerEvent: "sdk-live.automation.1",
+    waitEvent: "sdk-live.automation.1.done",
+    sleep: fixture.sleep,
+  });
+}
+
+type EditableMapping = { operationId: string; facade: string; method: string };
+
+/** The sorted operationIds whose registry entry has a `run` function. */
+function executableOperationIds(registry: ReturnType<typeof createScenarioRegistry>) {
+  return [...registry.primary.values()]
+    .filter(({ run }) => typeof run === "function")
+    .map(({ operationId }) => operationId)
+    .sort();
+}
+
+/** A copy of the packaged profile whose mappings `edit` changed. */
+function profileWith(
+  edit: (profile: { operations: EditableMapping[]; iterators: EditableMapping[] }) => void,
+): LiveProfile {
+  const base = inspectFixture().profile;
+  const profile = {
+    ...base,
+    operations: base.operations.map((mapping) => ({ ...mapping })),
+    iterators: base.iterators.map((mapping) => ({ ...mapping })),
+  };
+  edit(profile);
+  return profile;
+}
+
 function contactClientFixture(
   options: { cleanupFailure?: unknown; omitBatchContact?: boolean } = {},
 ) {
@@ -2980,10 +3654,10 @@ describe("live candidate foundation", () => {
       name: "@ahasend/sdk",
       version: "0.1.0-live-test",
     });
-    expect(candidate.profile.operations).toHaveLength(110);
-    expect(candidate.profile.iterators).toHaveLength(21);
-    expect(candidate.registry.primary.size).toBe(110);
-    expect(candidate.registry.iterators).toHaveLength(21);
+    expect(candidate.profile.operations).toHaveLength(143);
+    expect(candidate.profile.iterators).toHaveLength(26);
+    expect(candidate.registry.primary.size).toBe(143);
+    expect(candidate.registry.iterators).toHaveLength(26);
     expect(Object.isFrozen(candidate.manifest)).toBe(true);
     expect(Object.isFrozen(candidate.manifest.contractSha256)).toBe(true);
     expect(Object.isFrozen(candidate.manifest.keysSha256)).toBe(true);
@@ -3066,8 +3740,8 @@ describe("live candidate foundation", () => {
     expect(candidate.package.version).toBe("0.1.0-archive-test");
     expect(candidate.profileSource).toEqual(profile.source);
     expect(candidate.profileSidecar).toEqual(profile.sidecar);
-    expect(candidate.profile.operations).toHaveLength(110);
-    expect(candidate.profile.iterators).toHaveLength(21);
+    expect(candidate.profile.operations).toHaveLength(143);
+    expect(candidate.profile.iterators).toHaveLength(26);
   });
 
   it("installs an immutable copy only after all candidate artifacts verify", async () => {
@@ -3123,7 +3797,7 @@ describe("live candidate foundation", () => {
 
     expect(runCommand).toHaveBeenCalledOnce();
     expect(readFileSync(resolve(installDirectory, basename(tarballPath)))).toEqual(fixture.tarball);
-    expect(installed.profile.operations).toHaveLength(110);
+    expect(installed.profile.operations).toHaveLength(143);
 
     const badDirectory = join(directory, "bad-install");
     writeFileSync(tarballPath, Buffer.from("substituted after candidate creation"));
@@ -3145,7 +3819,7 @@ describe("live candidate foundation", () => {
 });
 
 describe("live scenario inventory", () => {
-  it("creates 110 primary scenarios and 21 attached iterator subcases from the profile", () => {
+  it("creates 143 primary scenarios and 26 attached iterator subcases from the profile", () => {
     const profile = inspectFixture().profile;
     const registry = createScenarioRegistry(
       profile,
@@ -3155,9 +3829,9 @@ describe("live scenario inventory", () => {
       })),
     );
 
-    expect(registry.primary.size).toBe(110);
-    expect(registry.iterators).toHaveLength(21);
-    expect(new Set(registry.iterators.map(({ operationId }) => operationId))).toHaveLength(21);
+    expect(registry.primary.size).toBe(143);
+    expect(registry.iterators).toHaveLength(26);
+    expect(new Set(registry.iterators.map(({ operationId }) => operationId))).toHaveLength(26);
     for (const iterator of registry.iterators) {
       // A list operation's iterator yields its items; email statistics yields whole pages.
       const expected =
@@ -3177,7 +3851,7 @@ describe("live scenario inventory", () => {
     expect(Object.isFrozen(registry.primary)).toBe(true);
     expect(() => mutablePrimary.delete(profile.operations[0]!.operationId)).toThrow();
     expect(() => mutablePrimary.set("orphan", {})).toThrow();
-    expect(registry.primary.size).toBe(110);
+    expect(registry.primary.size).toBe(143);
   });
 
   it("rejects missing, orphaned, duplicate, and mapping-redefining scenarios", () => {
@@ -3274,7 +3948,7 @@ describe("live scenario inventory", () => {
     );
     expect(domainEntries).toHaveLength(6);
     expect(domainEntries.every(({ run }) => typeof run === "function")).toBe(true);
-    expect(registry.primary.size).toBe(110);
+    expect(registry.primary.size).toBe(143);
     expectTypeOf<IsAssignable<AhaSendClient, DomainLiveClient>>().toEqualTypeOf<true>();
   });
 
@@ -3464,7 +4138,7 @@ describe("live scenario inventory", () => {
       operationId: "getContacts",
       method: "iterate",
     });
-    expect(registry.primary.size).toBe(110);
+    expect(registry.primary.size).toBe(143);
     expectTypeOf<IsAssignable<AhaSendClient, ContactLiveClient>>().toEqualTypeOf<true>();
   });
 
@@ -3634,7 +4308,7 @@ describe("live scenario inventory", () => {
       operationId: "listTemplates",
       method: "iterate",
     });
-    expect(registry.primary.size).toBe(110);
+    expect(registry.primary.size).toBe(143);
     expectTypeOf<IsAssignable<AhaSendClient, TemplateLiveClient>>().toEqualTypeOf<true>();
   });
 
@@ -4006,7 +4680,7 @@ describe("live scenario inventory", () => {
         method: "iterate",
       });
     }
-    expect(registry.primary.size).toBe(110);
+    expect(registry.primary.size).toBe(143);
     expectTypeOf<IsAssignable<AhaSendClient, CampaignLiveClient>>().toEqualTypeOf<true>();
   });
 
@@ -4360,7 +5034,7 @@ describe("live scenario inventory", () => {
         .filter(({ facade }) => ["lists", "lists.contacts", "contacts.lists"].includes(facade))
         .map(({ operationId, method }) => `${operationId}.${method}`),
     ).toEqual(["getLists.iterate", "getListContacts.iterate", "getContactLists.iterate"]);
-    expect(registry.primary.size).toBe(110);
+    expect(registry.primary.size).toBe(143);
     expectTypeOf<IsAssignable<AhaSendClient, ListLiveClient>>().toEqualTypeOf<true>();
   });
 
@@ -4564,7 +5238,7 @@ describe("live scenario inventory", () => {
     );
     expect(messageEntries).toHaveLength(6);
     expect(messageEntries.every(({ run }) => typeof run === "function")).toBe(true);
-    expect(registry.primary.size).toBe(110);
+    expect(registry.primary.size).toBe(143);
     expectTypeOf<IsAssignable<AhaSendClient, MessageLiveClient>>().toEqualTypeOf<true>();
   });
 
@@ -4906,7 +5580,7 @@ describe("live scenario inventory", () => {
     );
     expect(apiKeyEntries).toHaveLength(5);
     expect(apiKeyEntries.every(({ run }) => typeof run === "function")).toBe(true);
-    expect(registry.primary.size).toBe(110);
+    expect(registry.primary.size).toBe(143);
     expectTypeOf<IsAssignable<AhaSendClient, APIKeyLiveClient>>().toEqualTypeOf<true>();
   });
 
@@ -5119,7 +5793,7 @@ describe("live scenario inventory", () => {
     );
     expect(routeEntries).toHaveLength(5);
     expect(routeEntries.every(({ run }) => typeof run === "function")).toBe(true);
-    expect(registry.primary.size).toBe(110);
+    expect(registry.primary.size).toBe(143);
     expectTypeOf<IsAssignable<AhaSendClient, RouteLiveClient>>().toEqualTypeOf<true>();
   });
 
@@ -5368,7 +6042,7 @@ describe("live scenario inventory", () => {
     );
     expect(webhookEntries).toHaveLength(5);
     expect(webhookEntries.every(({ run }) => typeof run === "function")).toBe(true);
-    expect(registry.primary.size).toBe(110);
+    expect(registry.primary.size).toBe(143);
     expectTypeOf<IsAssignable<AhaSendClient, WebhookLiveClient>>().toEqualTypeOf<true>();
   });
 
@@ -5617,7 +6291,7 @@ describe("live scenario inventory", () => {
         ({ operationId, method }) => operationId.includes("update") || method === "update",
       ),
     ).toBe(false);
-    expect(registry.primary.size).toBe(110);
+    expect(registry.primary.size).toBe(143);
     expectTypeOf<IsAssignable<AhaSendClient, SMTPCredentialLiveClient>>().toEqualTypeOf<true>();
   });
 
@@ -5822,7 +6496,7 @@ describe("live scenario inventory", () => {
     expect(accountEntries).toHaveLength(5);
     expect(accountEntries.every(({ run }) => typeof run === "function")).toBe(true);
     expect(registry.iterators.filter(({ facade }) => facade === "accounts")).toHaveLength(0);
-    expect(registry.primary.size).toBe(110);
+    expect(registry.primary.size).toBe(143);
     expectTypeOf<IsAssignable<AhaSendClient, AccountLiveClient>>().toEqualTypeOf<true>();
   });
 
@@ -6013,7 +6687,7 @@ describe("live scenario inventory", () => {
     );
     expect(suppressionEntries).toHaveLength(4);
     expect(suppressionEntries.every(({ run }) => typeof run === "function")).toBe(true);
-    expect(registry.primary.size).toBe(110);
+    expect(registry.primary.size).toBe(143);
     expectTypeOf<IsAssignable<AhaSendClient, SuppressionLiveClient>>().toEqualTypeOf<true>();
   });
 
@@ -6220,7 +6894,7 @@ describe("live scenario inventory", () => {
     );
     expect(entries).toHaveLength(9);
     expect(entries.every(({ run }) => typeof run === "function")).toBe(true);
-    expect(registry.primary.size).toBe(110);
+    expect(registry.primary.size).toBe(143);
     expectTypeOf<IsAssignable<AhaSendClient, SubAccountLiveClient>>().toEqualTypeOf<true>();
   });
 
@@ -6654,7 +7328,7 @@ describe("live scenario inventory", () => {
     );
     expect(entries).toHaveLength(5);
     expect(entries.every(({ run }) => typeof run === "function")).toBe(true);
-    expect(registry.primary.size).toBe(110);
+    expect(registry.primary.size).toBe(143);
     expectTypeOf<IsAssignable<AhaSendClient, SubAccountAPIKeyLiveClient>>().toEqualTypeOf<true>();
   });
 
@@ -6929,7 +7603,7 @@ describe("live scenario inventory", () => {
       facade: "statistics",
       method: "emailsPages",
     });
-    expect(registry.primary.size).toBe(110);
+    expect(registry.primary.size).toBe(143);
     expectTypeOf<IsAssignable<AhaSendClient, StatisticsLiveClient>>().toEqualTypeOf<true>();
   });
 
@@ -7203,7 +7877,7 @@ describe("segment live scenarios", () => {
         .filter(({ facade }) => facades.includes(facade))
         .map(({ operationId, method }) => `${operationId}.${method}`),
     ).toEqual(["getSegments.iterate", "getSegmentContacts.iterate", "getContactSegments.iterate"]);
-    expect(registry.primary.size).toBe(110);
+    expect(registry.primary.size).toBe(143);
     expectTypeOf<IsAssignable<AhaSendClient, SegmentLiveClient>>().toEqualTypeOf<true>();
   });
 
@@ -7344,6 +8018,661 @@ describe("segment live scenarios", () => {
         contactEmail: fixture.contactEmail,
         segmentName: "Same name",
         updatedSegmentName: "Same name",
+      }),
+    ).toThrow("must differ from the created name");
+  });
+});
+
+describe("contact field live scenarios", () => {
+  it("registers every contact field primary on its facade without an iterator", () => {
+    const registry = contactFieldRegistry(contactFieldClientFixture());
+    const entries = [...registry.primary.values()].filter(
+      ({ facade }) => facade === "contactFields",
+    );
+
+    expect(entries.map(({ operationId }) => operationId).sort()).toEqual(
+      [
+        "createContactField",
+        "deleteContactField",
+        "getContactField",
+        "getContactFields",
+        "updateContactField",
+      ].sort(),
+    );
+    expect(entries.every(({ run }) => typeof run === "function")).toBe(true);
+    expect(executableOperationIds(registry)).toEqual(
+      entries.map(({ operationId }) => operationId).sort(),
+    );
+    expect(registry.iterators.filter(({ facade }) => facade === "contactFields")).toEqual([]);
+    expect(registry.primary.size).toBe(143);
+    expectTypeOf<IsAssignable<AhaSendClient, ContactFieldLiveClient>>().toEqualTypeOf<true>();
+  });
+
+  it("runs the disposable field lifecycle in order and passes the cleanup on a 404", async () => {
+    const fixture = contactFieldClientFixture();
+    const result = await runContactFieldLiveScenarios(contactFieldRegistry(fixture));
+
+    expect(result.failure).toBeNull();
+    expect(result.operationResults.map(({ operationId }) => operationId)).toEqual([
+      "createContactField",
+      "getContactField",
+      "getContactFields",
+      "updateContactField",
+      "deleteContactField",
+    ]);
+    expect(result.operationResults.every(({ status }) => status === "passed")).toBe(true);
+    expect(result.iteratorResults).toEqual([]);
+    expect(result.cleanupResults).toEqual([
+      { label: "delete and verify disposable contact field", status: "passed" },
+    ]);
+    expect(fixture.fields.size).toBe(0);
+    expect(fixture.calls.find(({ method }) => method === "contactFields.create")?.args).toEqual([
+      { key: "sdk_live_field", label: "SDK live field", type: "string" },
+    ]);
+    expect(fixture.calls.find(({ method }) => method === "contactFields.update")?.args).toEqual([
+      "sdk_live_field",
+      { label: "SDK live field renamed" },
+    ]);
+    // The scenario deleted the field, so the cleanup's delete answered 404.
+    expect(fixture.calls.filter(({ method }) => method === "contactFields.delete")).toHaveLength(2);
+  });
+
+  it("removes the field when a scenario fails part way", async () => {
+    const fixture = contactFieldClientFixture({ listFailure: liveError(500, "server error") });
+    const result = await runContactFieldLiveScenarios(contactFieldRegistry(fixture));
+
+    expect(result.failure).toEqual({ phase: "operation", operationId: "getContactFields" });
+    expect(result.cleanupResults).toEqual([
+      { label: "delete and verify disposable contact field", status: "passed" },
+    ]);
+    expect(fixture.fields.size).toBe(0);
+  });
+
+  it.each([
+    [
+      "a missing operation",
+      (profile: { operations: EditableMapping[] }) => {
+        profile.operations = profile.operations.filter(
+          ({ operationId }) => operationId !== "updateContactField",
+        );
+      },
+    ],
+    [
+      "an orphaned operation",
+      (profile: { operations: EditableMapping[] }) => {
+        profile.operations.push({
+          operationId: "renameContactField",
+          facade: "contactFields",
+          method: "rename",
+        });
+      },
+    ],
+    [
+      "a wrong method name",
+      (profile: { operations: EditableMapping[] }) => {
+        profile.operations.find(({ operationId }) => operationId === "getContactField")!.method =
+          "read";
+      },
+    ],
+    [
+      "an iterator",
+      (profile: { iterators: EditableMapping[] }) => {
+        profile.iterators.push({
+          operationId: "getContactFields",
+          facade: "contactFields",
+          method: "iterate",
+        });
+      },
+    ],
+  ])("refuses a packaged profile with %s on contactFields", (_case, edit) => {
+    expect(() =>
+      contactFieldRegistry(
+        contactFieldClientFixture(),
+        profileWith(
+          edit as (profile: {
+            operations: EditableMapping[];
+            iterators: EditableMapping[];
+          }) => void,
+        ),
+      ),
+    ).toThrow(/^Packaged contact field operation mismatch/u);
+  });
+});
+
+describe("event live scenarios", () => {
+  it("registers every event primary across its two facades and links the event iterator", () => {
+    const registry = eventRegistry(eventClientFixture());
+    const facades = ["events", "events.names"];
+    const entries = [...registry.primary.values()].filter(({ facade }) => facades.includes(facade));
+
+    expect(entries.map(({ operationId }) => operationId).sort()).toEqual(
+      [
+        "deleteEventName",
+        "getEventName",
+        "getEventNames",
+        "getEvents",
+        "saveEventName",
+        "sendEvent",
+        "sendEventBatch",
+      ].sort(),
+    );
+    expect(entries.every(({ run }) => typeof run === "function")).toBe(true);
+    expect(executableOperationIds(registry)).toEqual(
+      entries.map(({ operationId }) => operationId).sort(),
+    );
+    expect(
+      registry.iterators
+        .filter(({ facade }) => facades.includes(facade))
+        .map(({ operationId, method }) => `${operationId}.${method}`),
+    ).toEqual(["getEvents.iterate"]);
+    expect(registry.primary.size).toBe(143);
+    expectTypeOf<IsAssignable<AhaSendClient, EventLiveClient>>().toEqualTypeOf<true>();
+  });
+
+  it("runs the event lifecycle in order and leaves only the sent event name", async () => {
+    const fixture = eventClientFixture();
+    const result = await runEventLiveScenarios(eventRegistry(fixture));
+
+    expect(result.failure).toBeNull();
+    expect(result.operationResults.map(({ operationId }) => operationId)).toEqual([
+      "sendEvent",
+      "sendEventBatch",
+      "getEvents",
+      "getEventNames",
+      "saveEventName",
+      "getEventName",
+      "deleteEventName",
+    ]);
+    expect(result.operationResults.every(({ status }) => status === "passed")).toBe(true);
+    expect(result.iteratorResults).toEqual([
+      {
+        operationId: "getEvents",
+        status: "passed",
+        evidence: { direction: "forward", items: 1, limit: 1 },
+      },
+    ]);
+    expect(result.cleanupResults).toEqual([
+      { label: "delete and verify disposable event name", status: "passed" },
+      { label: "delete and verify event contact fixture", status: "passed" },
+    ]);
+    expect(fixture.contacts.size).toBe(0);
+    expect([...fixture.names.keys()]).toEqual(["sdk-live.event"]);
+    expect(fixture.sleeps).toEqual([]);
+
+    const call = (method: string) => fixture.calls.find((entry) => entry.method === method)?.args;
+    expect(call("events.send")).toEqual([{ event: "sdk-live.event", email: fixture.contactEmail }]);
+    expect(call("events.sendBatch")).toEqual([
+      {
+        data: [
+          { event: "sdk-live.event", contact_id: "88888888-8888-4888-8888-888888888888" },
+          { event: "sdk-live.event", email: fixture.contactEmail },
+        ],
+      },
+    ]);
+    expect(
+      fixture.calls.filter(({ method }) => method === "events.list").map(({ args }) => args[0]),
+    ).toEqual([
+      { email: fixture.contactEmail, event: "sdk-live.event" },
+      { email: fixture.contactEmail, event: "sdk-live.event", limit: 1 },
+    ]);
+    expect(call("events.names.save")).toEqual([
+      "sdk-live.saved.1",
+      { fields: { total: "number" } },
+    ]);
+    // The scenario deleted the saved name, so the cleanup's delete answered 404.
+    expect(fixture.calls.filter(({ method }) => method === "events.names.delete")).toHaveLength(2);
+  });
+
+  it("reads the event list again until it holds all three sent events", async () => {
+    // The second read holds only the first event; the third holds all three.
+    const fixture = eventClientFixture({ listedCounts: [0, 1] });
+    const result = await runEventLiveScenarios(eventRegistry(fixture));
+
+    expect(result.failure).toBeNull();
+    expect(
+      result.operationResults.find(({ operationId }) => operationId === "getEvents")?.evidence,
+    ).toMatchObject({ listed: true, reads: 3 });
+    expect(fixture.sleeps).toEqual([5_000, 5_000]);
+  });
+
+  it("fails after twelve reads that hold only one of the sent events and still removes the contact", async () => {
+    const fixture = eventClientFixture({ listedCounts: Array.from({ length: 20 }, () => 1) });
+    const result = await runEventLiveScenarios(eventRegistry(fixture));
+
+    expect(result.failure).toEqual({ phase: "operation", operationId: "getEvents" });
+    expect(String((result.failure as unknown as { error: Error }).error.message)).toContain(
+      "after 12 reads",
+    );
+    expect(fixture.calls.filter(({ method }) => method === "events.list")).toHaveLength(12);
+    expect(fixture.sleeps).toEqual(Array.from({ length: 11 }, () => 5_000));
+    expect(result.cleanupResults).toEqual([
+      { label: "delete and verify event contact fixture", status: "passed" },
+    ]);
+    expect(fixture.contacts.size).toBe(0);
+  });
+
+  it("removes the saved name and the contact when a scenario fails part way", async () => {
+    const fixture = eventClientFixture({ getNameFailures: [liveError(500, "server error")] });
+    const result = await runEventLiveScenarios(eventRegistry(fixture));
+
+    expect(result.failure).toEqual({ phase: "operation", operationId: "getEventName" });
+    expect(result.cleanupResults).toEqual([
+      { label: "delete and verify disposable event name", status: "passed" },
+      { label: "delete and verify event contact fixture", status: "passed" },
+    ]);
+    expect([...fixture.names.keys()]).toEqual(["sdk-live.event"]);
+    expect(fixture.contacts.size).toBe(0);
+  });
+
+  it.each([
+    [
+      "a missing operation",
+      (profile: { operations: EditableMapping[] }) => {
+        profile.operations = profile.operations.filter(
+          ({ operationId }) => operationId !== "saveEventName",
+        );
+      },
+    ],
+    [
+      "an orphaned operation",
+      (profile: { operations: EditableMapping[] }) => {
+        profile.operations.push({
+          operationId: "renameEventName",
+          facade: "events.names",
+          method: "rename",
+        });
+      },
+    ],
+    [
+      "a wrong method name",
+      (profile: { operations: EditableMapping[] }) => {
+        profile.operations.find(({ operationId }) => operationId === "saveEventName")!.method =
+          "put";
+      },
+    ],
+    [
+      "an iterator",
+      (profile: { iterators: EditableMapping[] }) => {
+        profile.iterators.push({
+          operationId: "getEventNames",
+          facade: "events.names",
+          method: "iterate",
+        });
+      },
+    ],
+  ])("refuses a packaged profile with %s on events.names", (_case, edit) => {
+    expect(() =>
+      eventRegistry(
+        eventClientFixture(),
+        profileWith(
+          edit as (profile: {
+            operations: EditableMapping[];
+            iterators: EditableMapping[];
+          }) => void,
+        ),
+      ),
+    ).toThrow(/^Packaged event name operation mismatch/u);
+  });
+});
+
+describe("automation live scenarios", () => {
+  const automationId = "aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa";
+  const evidenceOf = (
+    result: Awaited<ReturnType<typeof runAutomationLiveScenarios>>,
+    operationId: string,
+  ) => result.operationResults.find((entry) => entry.operationId === operationId)?.evidence;
+  const busy = () => liveError(409, "The automation is being changed.");
+
+  it("registers every automation primary across its four facades and links all four iterators", () => {
+    const registry = automationRegistry(automationClientFixture());
+    const facades = [
+      "automations",
+      "automations.versions",
+      "automations.runs",
+      "contacts.automationRuns",
+    ];
+    const entries = [...registry.primary.values()].filter(({ facade }) => facades.includes(facade));
+
+    expect(entries.map(({ operationId }) => operationId).sort()).toEqual(
+      [
+        "cancelAutomationRun",
+        "cancelAutomationRuns",
+        "createAutomation",
+        "deleteAutomation",
+        "getAutomation",
+        "getAutomationRun",
+        "getAutomationRuns",
+        "getAutomationStatistics",
+        "getAutomationVersions",
+        "getAutomations",
+        "getContactAutomationRuns",
+        "pauseAutomation",
+        "previewAutomation",
+        "publishAutomation",
+        "resumeAutomation",
+        "sendAutomationRunEvent",
+        "simulateAutomation",
+        "skipAutomationRunWait",
+        "stopAutomation",
+        "testAutomation",
+        "updateAutomation",
+      ].sort(),
+    );
+    expect(entries.every(({ run }) => typeof run === "function")).toBe(true);
+    expect(executableOperationIds(registry)).toEqual(
+      entries.map(({ operationId }) => operationId).sort(),
+    );
+    expect(
+      registry.iterators
+        .filter(({ facade }) => facades.includes(facade))
+        .map(({ operationId, method }) => `${operationId}.${method}`),
+    ).toEqual([
+      "getAutomations.iterate",
+      "getAutomationVersions.iterate",
+      "getAutomationRuns.iterate",
+      "getContactAutomationRuns.iterate",
+    ]);
+    expect(registry.primary.size).toBe(143);
+    expectTypeOf<IsAssignable<AhaSendClient, AutomationLiveClient>>().toEqualTypeOf<true>();
+  });
+
+  it("runs the automation lifecycle in order with one sandbox test run and sends no mail", async () => {
+    const fixture = automationClientFixture();
+    const result = await runAutomationLiveScenarios(automationRegistry(fixture));
+
+    expect(result.failure).toBeNull();
+    expect(result.operationResults.map(({ operationId }) => operationId)).toEqual([
+      "createAutomation",
+      "getAutomation",
+      "getAutomations",
+      "updateAutomation",
+      "getAutomationVersions",
+      "previewAutomation",
+      "simulateAutomation",
+      "publishAutomation",
+      "pauseAutomation",
+      "resumeAutomation",
+      "testAutomation",
+      "getAutomationRuns",
+      "getContactAutomationRuns",
+      "getAutomationRun",
+      "skipAutomationRunWait",
+      "sendAutomationRunEvent",
+      "cancelAutomationRun",
+      "cancelAutomationRuns",
+      "getAutomationStatistics",
+      "stopAutomation",
+      "deleteAutomation",
+    ]);
+    expect(result.operationResults.every(({ status }) => status === "passed")).toBe(true);
+    expect(result.iteratorResults.map(({ operationId, status }) => [operationId, status])).toEqual([
+      ["getAutomations", "passed"],
+      ["getAutomationVersions", "passed"],
+      ["getAutomationRuns", "passed"],
+      ["getContactAutomationRuns", "passed"],
+    ]);
+    expect(result.cleanupResults).toEqual([
+      { label: "delete and verify disposable automation", status: "passed" },
+      { label: "delete and verify automation contact fixture", status: "passed" },
+    ]);
+    expect(fixture.automations.size).toBe(0);
+    expect(fixture.contacts.size).toBe(0);
+    expect(fixture.sleeps).toEqual([]);
+    expect(evidenceOf(result, "cancelAutomationRuns")).toEqual({
+      accepted: true,
+      busyRetries: 0,
+      status: 202,
+    });
+
+    const call = (method: string) => fixture.calls.find((entry) => entry.method === method)?.args;
+    const definition = (holdDuration: string) => ({
+      schema_version: 1,
+      triggers: [{ type: "event", event: "sdk-live.automation.1" }],
+      entry: { mode: "every_time" },
+      start: "wait",
+      steps: [
+        { id: "wait", type: "delay", config: { duration: "1d" }, next: { default: "await" } },
+        {
+          id: "await",
+          type: "wait_for_event",
+          config: { event: "sdk-live.automation.1.done", timeout: "1d" },
+          next: { received: "hold", timeout: "done" },
+        },
+        {
+          id: "hold",
+          type: "delay",
+          config: { duration: holdDuration },
+          next: { default: "done" },
+        },
+        { id: "done", type: "exit", config: { reason: "SDK live acceptance" } },
+      ],
+    });
+    expect(call("automations.create")).toEqual([
+      {
+        name: "SDK live automation",
+        type: "transactional",
+        timezone: "UTC",
+        definition: definition("1d"),
+      },
+    ]);
+    expect(call("automations.update")).toEqual([
+      automationId,
+      { name: "Updated SDK live automation", definition: definition("2d") },
+      { ifRevision: 1 },
+    ]);
+    expect(call("automations.publish")).toEqual([automationId, { ifRevision: 2 }]);
+    const normalizedEmail = fixture.contactEmail.toLowerCase();
+    expect(call("automations.test")).toEqual([
+      automationId,
+      { version: "published", email: normalizedEmail, sandbox: true },
+    ]);
+    expect(call("contacts.automationRuns.list")?.[0]).toBe(normalizedEmail);
+    const methods = fixture.calls.map(({ method }) => method);
+    expect(methods.slice(0, 2)).toEqual(["contacts.create", "automations.create"]);
+    expect(methods.lastIndexOf("automations.delete")).toBeLessThan(
+      methods.lastIndexOf("contacts.delete"),
+    );
+  });
+
+  it("reads the test run until it waits at wait, await and hold in turn", async () => {
+    const fixture = automationClientFixture({ runLag: 2 });
+    const result = await runAutomationLiveScenarios(automationRegistry(fixture));
+
+    expect(result.failure).toBeNull();
+    expect(evidenceOf(result, "getAutomationRun")).toEqual({
+      reads: 3,
+      stepId: "wait",
+      visits: 0,
+    });
+    expect(evidenceOf(result, "skipAutomationRunWait")).toEqual({ reads: 3, stepId: "await" });
+    expect(evidenceOf(result, "sendAutomationRunEvent")).toEqual({ reads: 3, stepId: "hold" });
+    expect(fixture.sleeps).toEqual(Array.from({ length: 6 }, () => 5_000));
+    const steps = fixture.calls
+      .filter(({ method }) => method === "automations.runs.get")
+      .map(({ args }) => `${args[2]}:${args[3] === null ? "moving" : "waiting"}`);
+    expect(steps).toEqual([
+      "wait:moving",
+      "wait:moving",
+      "wait:waiting",
+      "wait:moving",
+      "wait:moving",
+      "await:waiting",
+      "await:moving",
+      "await:moving",
+      "hold:waiting",
+      // The cancel scenario reads the cancelled run.
+      "hold:waiting",
+    ]);
+    const methods = fixture.calls.map(({ method }) => method);
+    expect(methods.indexOf("automations.runs.skipWait")).toBeGreaterThan(
+      methods.indexOf("automations.runs.get"),
+    );
+    expect(
+      fixture.calls.find(({ method }) => method === "automations.runs.skipWait")?.args[2],
+    ).toEqual({ step_id: "wait" });
+    expect(
+      fixture.calls.find(({ method }) => method === "automations.runs.sendEvent")?.args[2],
+    ).toEqual({ step_id: "await" });
+  });
+
+  it("fails after twelve reads of a run that does not reach its wait and still removes everything", async () => {
+    const fixture = automationClientFixture({ runLag: 20 });
+    const result = await runAutomationLiveScenarios(automationRegistry(fixture));
+
+    expect(result.failure).toEqual({ phase: "operation", operationId: "getAutomationRun" });
+    expect(String((result.failure as unknown as { error: Error }).error.message)).toContain(
+      "after 12 reads",
+    );
+    expect(fixture.calls.filter(({ method }) => method === "automations.runs.get")).toHaveLength(
+      12,
+    );
+    expect(fixture.sleeps).toEqual(Array.from({ length: 11 }, () => 5_000));
+    expect(result.cleanupResults).toEqual([
+      { label: "delete and verify disposable automation", status: "passed" },
+      { label: "delete and verify automation contact fixture", status: "passed" },
+    ]);
+    expect(fixture.automations.size).toBe(0);
+    expect(fixture.contacts.size).toBe(0);
+  });
+
+  const busyWrites = [
+    ["update", "updateAutomation"],
+    ["publish", "publishAutomation"],
+    ["pause", "pauseAutomation"],
+    ["resume", "resumeAutomation"],
+    ["stop", "stopAutomation"],
+    ["cancelRuns", "cancelAutomationRuns"],
+    ["delete", "deleteAutomation"],
+  ] as const;
+
+  it.each(busyWrites)(
+    "tries a busy %s again up to five times, ten seconds apart",
+    async (method, operationId) => {
+      const fixture = automationClientFixture({
+        failures: { [method]: Array.from({ length: 5 }, busy) },
+      });
+      const result = await runAutomationLiveScenarios(automationRegistry(fixture));
+
+      expect(result.failure).toBeNull();
+      expect(evidenceOf(result, operationId)).toMatchObject({ busyRetries: 5 });
+      expect(fixture.sleeps).toEqual(Array.from({ length: 5 }, () => 10_000));
+      expect(fixture.automations.size).toBe(0);
+    },
+  );
+
+  it.each(busyWrites)(
+    "gives up on a %s that stays busy after five retries",
+    async (method, operationId) => {
+      const fixture = automationClientFixture({
+        failures: { [method]: Array.from({ length: 6 }, busy) },
+      });
+      const result = await runAutomationLiveScenarios(automationRegistry(fixture));
+
+      expect(result.failure).toEqual({ phase: "operation", operationId });
+      expect((result.failure as unknown as { error: unknown }).error).toMatchObject({
+        status: 409,
+      });
+      expect(fixture.sleeps).toEqual(Array.from({ length: 5 }, () => 10_000));
+      expect(fixture.automations.size).toBe(0);
+      expect(fixture.contacts.size).toBe(0);
+    },
+  );
+
+  it.each(busyWrites)(
+    "rethrows an error of %s that is not a 409 without a wait",
+    async (method, operationId) => {
+      const fixture = automationClientFixture({
+        failures: { [method]: [liveError(500, "server error")] },
+      });
+      const result = await runAutomationLiveScenarios(automationRegistry(fixture));
+
+      expect(result.failure).toEqual({ phase: "operation", operationId });
+      expect(fixture.sleeps).toEqual([]);
+      expect(fixture.automations.size).toBe(0);
+    },
+  );
+
+  it.each([
+    ["create", "createAutomation", "automations.create"],
+    ["test", "testAutomation", "automations.test"],
+    ["runs.cancel", "cancelAutomationRun", "automations.runs.cancel"],
+    ["runs.skipWait", "skipAutomationRunWait", "automations.runs.skipWait"],
+    ["runs.sendEvent", "sendAutomationRunEvent", "automations.runs.sendEvent"],
+  ] as const)("rethrows a 409 of %s at once", async (method, operationId, recorded) => {
+    const fixture = automationClientFixture({ failures: { [method]: [busy()] } });
+    const result = await runAutomationLiveScenarios(automationRegistry(fixture));
+
+    expect(result.failure).toEqual({ phase: "operation", operationId });
+    expect(fixture.calls.filter((entry) => entry.method === recorded)).toHaveLength(1);
+    expect(fixture.sleeps).toEqual([]);
+    expect(fixture.automations.size).toBe(0);
+    expect(fixture.contacts.size).toBe(0);
+  });
+
+  it("sends no second create after an idempotency conflict", async () => {
+    const conflict = new AhaSendIdempotencyConflictError({
+      status: 409,
+      message: "A request with this Idempotency-Key is still in progress.",
+      body: null,
+      retryAfterSeconds: 1,
+    });
+    const fixture = automationClientFixture({ failures: { create: [conflict] } });
+    const result = await runAutomationLiveScenarios(automationRegistry(fixture));
+
+    expect(result.failure).toEqual({ phase: "operation", operationId: "createAutomation" });
+    expect((result.failure as unknown as { error: unknown }).error).toBe(conflict);
+    expect(fixture.calls.filter(({ method }) => method === "automations.create")).toHaveLength(1);
+    expect(fixture.sleeps).toEqual([]);
+    expect(result.cleanupResults).toEqual([
+      { label: "delete and verify disposable automation", status: "passed" },
+      { label: "delete and verify automation contact fixture", status: "passed" },
+    ]);
+  });
+
+  it.each(["SDK live automation", "Updated SDK live automation"])(
+    "finds by the name %s an automation whose create answer was lost, and leaves other automations alone",
+    async (lostCreateName) => {
+      const otherId = "eeeeeeee-eeee-4eee-8eee-eeeeeeeeeeee";
+      const fixture = automationClientFixture({
+        loseCreateAnswer: true,
+        lostCreateName,
+        otherAutomations: [{ id: otherId, name: "Order follow-up" }],
+      });
+      const result = await runAutomationLiveScenarios(automationRegistry(fixture));
+
+      expect(result.failure).toEqual({ phase: "operation", operationId: "createAutomation" });
+      expect(fixture.calls.find(({ method }) => method === "automations.list")?.args).toEqual([
+        { limit: 100 },
+      ]);
+      expect(
+        fixture.calls.filter(({ method }) =>
+          ["automations.cancelRuns", "automations.delete"].includes(method),
+        ),
+      ).toEqual([
+        { method: "automations.cancelRuns", args: [automationId] },
+        { method: "automations.delete", args: [automationId] },
+      ]);
+      expect(result.cleanupResults).toEqual([
+        { label: "delete and verify disposable automation", status: "passed" },
+        { label: "delete and verify automation contact fixture", status: "passed" },
+      ]);
+      expect([...fixture.automations.keys()]).toEqual([otherId]);
+      expect(fixture.contacts.size).toBe(0);
+    },
+  );
+
+  it("refuses an updated name that matches the created one", () => {
+    const fixture = automationClientFixture();
+
+    expect(() =>
+      createAutomationScenarioRegistry({
+        profile: inspectFixture().profile,
+        client: fixture.client,
+        contactEmail: fixture.contactEmail,
+        automationName: "Same name",
+        updatedAutomationName: "Same name",
+        triggerEvent: "sdk-live.automation.1",
+        waitEvent: "sdk-live.automation.1.done",
       }),
     ).toThrow("must differ from the created name");
   });
@@ -7953,16 +9282,16 @@ describe("live cleanup and reporting", () => {
       package: candidate.package,
       tarballSha256: candidate.tarballSha256,
     });
-    expect(parsed.operations).toHaveLength(110);
-    expect(parsed.operations.filter(({ status }) => status === "passed")).toHaveLength(110);
-    expect(parsed.iterators).toHaveLength(21);
-    expect(parsed.iterators.filter(({ status }) => status === "passed")).toHaveLength(21);
+    expect(parsed.operations).toHaveLength(143);
+    expect(parsed.operations.filter(({ status }) => status === "passed")).toHaveLength(143);
+    expect(parsed.iterators).toHaveLength(26);
+    expect(parsed.iterators.filter(({ status }) => status === "passed")).toHaveLength(26);
     expect(
       validateLiveReportArtifacts({ reportSource, reportSidecar: sidecar, candidate }),
     ).toMatchObject({
       reportSha256: written.reportSha256,
-      operations: 110,
-      iterators: 21,
+      operations: 143,
+      iterators: 26,
       authorizationOutcomes: 12,
       sandboxOutcomes: 3,
       unexpectedFailures: 0,
@@ -8102,11 +9431,11 @@ describe("live cleanup and reporting", () => {
 
     const missing = structuredClone(report);
     missing.operations.pop();
-    expect(() => validate(missing)).toThrow("must contain exactly 110 results");
+    expect(() => validate(missing)).toThrow("must contain exactly 143 results");
 
     const missingIterator = structuredClone(report);
     missingIterator.iterators.pop();
-    expect(() => validate(missingIterator)).toThrow("must contain exactly 21 results");
+    expect(() => validate(missingIterator)).toThrow("must contain exactly 26 results");
 
     const orphan = structuredClone(report);
     orphan.operations[0]!.operationId = "orphanedOperation";

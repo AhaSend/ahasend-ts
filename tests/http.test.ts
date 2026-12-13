@@ -220,6 +220,43 @@ describe("HttpClient", () => {
     expect(headers["x-trace-id"]).toBe("trace-1");
   });
 
+  it("writes parameter headers after caller headers and before content-type and idempotency-key", async () => {
+    let seenInit: RequestInit | undefined;
+    const client = makeClient(
+      mockFetch((_url, init) => {
+        seenInit = init;
+        return new Response("{}", { status: 200 });
+      }),
+    );
+
+    await client.request({
+      method: "PUT",
+      path: "/x",
+      body: {},
+      headers: { "X-Trace-Id": "trace-1" },
+      parameterHeaders: { "If-Match": '"7"' },
+      idempotencyKey: "parameter-header-key",
+    });
+
+    const headers = seenInit?.headers as Record<string, string>;
+    expect(headers["if-match"]).toBe('"7"');
+    const names = Object.keys(headers);
+    expect(names.slice(-4)).toEqual(["x-trace-id", "if-match", "content-type", "idempotency-key"]);
+  });
+
+  it.each([
+    ["a name with a line break", { "If-Match\r\nx-evil": '"7"' }],
+    ["a value with a line break", { "If-Match": '"7"\r\nx-evil: 1' }],
+  ])("refuses parameter headers with %s before fetch", (_label, parameterHeaders) => {
+    const transport = mockFetch(() => new Response("{}", { status: 200 }));
+    const client = makeClient(transport);
+
+    expect(() => client.request({ method: "PUT", path: "/x", body: {}, parameterHeaders })).toThrow(
+      AhaSendConfigurationError,
+    );
+    expect(transport).not.toHaveBeenCalled();
+  });
+
   it("maps non-2xx responses to typed errors", async () => {
     const client = makeClient(
       mockFetch(

@@ -29,6 +29,7 @@ import type {
   NodeStyleResponse,
   WebhookAdapterOptions,
   WebhookDeliveryAttempt,
+  WebhookContact,
   WebhookRawBody,
 } from "@ahasend/sdk/webhooks";
 import {
@@ -524,6 +525,165 @@ const nestedGroup: SDK.SegmentGroup = {
 void client.segments.preview({ definition: segmentDefinition }, { idempotencyKey: "not-accepted" });
 // @ts-expect-error A segment update takes no idempotency key.
 void client.segments.update(uuid, {}, { idempotencyKey: "not-accepted" });
+
+void client.contactFields.list().withResponse();
+void client.contactFields
+  .create({ key: "plan_tier", label: null, type: "string" }, { idempotencyKey: "package-field" })
+  .withResponse();
+void client.contactFields.get("plan_tier").withResponse();
+void client.contactFields.update("plan_tier", { label: "Plan" }).withResponse();
+void client.contactFields.delete("plan_tier").withResponse();
+
+void client.events
+  .list({ email: "package+event@example.com", event: "order.created", limit: 20 })
+  .withResponse();
+void client.events.iterate({ external_id: "crm-1042" }).next();
+void client.events
+  .send({ event: "order.created", email: "package@example.com", data: { total: 49.9 } })
+  .withResponse();
+void client.events
+  .sendBatch({ data: [{ event: "order.created", contact_id: uuid }] }, { idempotencyKey: "b" })
+  .withResponse();
+void client.events.names.list().withResponse();
+void client.events.names.get("order.created").withResponse();
+void client.events.names.save("order.created", { fields: { total: "number" } }).withResponse();
+void client.events.names.delete("order.created").withResponse();
+// @ts-expect-error A list of events names a contact or an event, so it takes its params.
+void client.events.list();
+
+const automationDefinition: SDK.AutomationDefinition = {
+  schema_version: 1,
+  triggers: [
+    {
+      type: "event",
+      event: "order.created",
+      filter: {
+        match: "all",
+        conditions: [
+          { field: "event.data.total", op: "greater", value: 50 },
+          {
+            match: "any",
+            conditions: [{ field: "campaign_count", value: { count: 2, since: "30 days ago" } }],
+          },
+        ],
+      },
+    },
+    { type: "list", list_id: uuid, on: "subscribed" },
+    { type: "segment", segment_id: uuid, on: "entered" },
+    { type: "contact", on: "created" },
+  ],
+  entry: { mode: "after", duration: "7d", key: "trigger.data.order_id" },
+  exit_on: [
+    { type: "event", event: "order.cancelled" },
+    { type: "segment", segment_id: uuid, on: "exited" },
+  ],
+  start: "email",
+  steps: [
+    {
+      id: "email",
+      name: "Confirmation",
+      description: "Thanks the contact.",
+      type: "send_email",
+      config: { template_id: uuid, domain_id: uuid, from: "orders", subject: "Thanks" },
+      next: { default: "wait", not_sent: "done" },
+    },
+    { id: "wait", type: "delay", config: { duration: "3d" }, next: { default: "check" } },
+    {
+      id: "check",
+      type: "condition",
+      config: { match: "any", conditions: [{ field: "segment", op: "in", value: uuid }] },
+      next: { true: "await", false: "done" },
+    },
+    {
+      id: "await",
+      type: "wait_for_event",
+      config: {
+        event: "order.delivered",
+        timeout: "7d",
+        filter: {
+          match: "all",
+          conditions: [
+            { field: "event.data.order_id", op: "equal", value: { path: "trigger.data.order_id" } },
+          ],
+        },
+      },
+      next: { received: "tag", timeout: "list" },
+    },
+    {
+      id: "tag",
+      type: "update_contact",
+      config: { fields: { first_name: "Ada", "attributes.last_order": { path: "trigger.event" } } },
+      next: { default: "list" },
+    },
+    { id: "list", type: "add_to_list", config: { list_id: uuid }, next: { default: "unlist" } },
+    { id: "unlist", type: "remove_from_list", config: { list_id: uuid }, next: {} },
+    { id: "done", type: "exit", config: { reason: "Done" } },
+  ],
+};
+const constantDefinition = {
+  schema_version: 1,
+  triggers: [{ type: "event", event: "order.created" }],
+  entry: { mode: "every_time" },
+  start: "wait",
+  steps: [{ id: "wait", type: "delay", config: { duration: "1d" } }],
+} as const;
+void client.automations.list({ limit: 20 }).withResponse();
+void client.automations.iterate().next();
+void client.automations
+  .create(
+    { name: "Package automation", type: "transactional", definition: automationDefinition },
+    { idempotencyKey: "package-automation" },
+  )
+  .withResponse();
+void client.automations
+  .create({ name: "Constant automation", type: "marketing", definition: constantDefinition })
+  .withResponse();
+void client.automations
+  .preview({ type: "transactional", definition: constantDefinition, to_time: null })
+  .withResponse();
+void client.automations
+  .simulate({ type: "transactional", definition: constantDefinition, external_id: "crm-1042" })
+  .withResponse();
+void client.automations.get(uuid).withResponse();
+void client.automations
+  .update(uuid, { name: "Renamed", definition: automationDefinition }, { ifRevision: 3 })
+  .withResponse();
+void client.automations.delete(uuid).withResponse();
+void client.automations.publish(uuid, { ifRevision: 4, timeoutMs: 5_000 }).withResponse();
+void client.automations.publish(uuid).withResponse();
+void client.automations.pause(uuid).withResponse();
+void client.automations.resume(uuid).withResponse();
+void client.automations.stop(uuid).withResponse();
+void client.automations.cancelRuns(uuid).withResponse();
+void client.automations.getStats(uuid, { from_time: "2026-01-01T00:00:00Z" }).withResponse();
+void client.automations
+  .test(uuid, { version: "draft", email: "package@example.com", sandbox: true })
+  .withResponse();
+void client.automations.versions.list(uuid, { limit: 20 }).withResponse();
+void client.automations.versions.iterate(uuid).next();
+void client.automations.runs.list(uuid, { status: "active" }).withResponse();
+void client.automations.runs.iterate(uuid, { status: "completed", limit: 10 }).next();
+void client.automations.runs.get(uuid, uuid).withResponse();
+void client.automations.runs.cancel(uuid, uuid).withResponse();
+void client.automations.runs.skipWait(uuid, uuid, { step_id: "wait" }).withResponse();
+void client.automations.runs
+  .sendEvent(uuid, uuid, { step_id: "await", data: { order_id: "A-1" } })
+  .withResponse();
+void client.contacts.automationRuns.list("package+runs@example.com", { limit: 5 }).withResponse();
+void client.contacts.automationRuns.iterate("package+runs@example.com").next();
+// @ts-expect-error ifRevision is a revision number, not an entity tag.
+void client.automations.update(uuid, {}, { ifRevision: '"3"' });
+// @ts-expect-error A publish takes no idempotency key.
+void client.automations.publish(uuid, { idempotencyKey: "not-accepted" });
+
+declare const packageAutomation: SDK.Automation;
+const draftDefinition: SDK.AutomationDefinition | undefined = packageAutomation.draft?.definition;
+void client.automations.update(uuid, { definition: draftDefinition ?? null });
+declare const packageContact: SDK.Contact;
+const packageExternalId: string | null = packageContact.external_id;
+declare const packageWebhookContact: WebhookContact;
+const packageWebhookExternalId: string | null = packageWebhookContact.external_id;
+void [packageExternalId, packageWebhookExternalId];
 const sentMessage: SDK.SendMessageResult = {
   object: "message",
   id: uuid,
@@ -716,6 +876,10 @@ const contactsMock: SDK.ContactsClient = {
   segments: {
     list: () => result<SDK.PaginatedResponse<SDK.Segment>>(),
     iterate: () => iterator<SDK.Segment>(),
+  },
+  automationRuns: {
+    list: () => result<SDK.PaginatedResponse<SDK.AutomationRun>>(),
+    iterate: () => iterator<SDK.AutomationRun>(),
   },
 };
 

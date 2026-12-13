@@ -122,7 +122,8 @@ export interface CampaignTemplatesClient {
   ): AhaSendPromise<CampaignTemplate>;
 
   /**
-   * Delete a campaign template. Campaigns made from it keep their own copies.
+   * Delete a campaign template. Campaigns made from it keep their own copies. A template that
+   * automations use answers 409 (`AhaSendConflictError`), with a message that names them.
    * Authorization requires `templates:delete`.
    */
   delete(templateId: UUID, options?: RequestOptions): AhaSendPromise<SuccessResponse>;

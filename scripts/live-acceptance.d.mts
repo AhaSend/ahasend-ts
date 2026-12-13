@@ -1,7 +1,7 @@
 /// <reference types="node" />
 
-export const EXPECTED_LIVE_OPERATION_COUNT: 110;
-export const EXPECTED_LIVE_ITERATOR_COUNT: 21;
+export const EXPECTED_LIVE_OPERATION_COUNT: 143;
+export const EXPECTED_LIVE_ITERATOR_COUNT: 26;
 
 export interface LiveMapping {
   readonly operationId: string;
@@ -458,6 +458,134 @@ export function createSegmentScenarioRegistry(
 export type SegmentLiveRun = DomainLiveRun;
 
 export function runSegmentLiveScenarios(registry: ScenarioRegistry): Promise<SegmentLiveRun>;
+
+export interface ContactFieldLiveClient {
+  readonly contactFields: {
+    readonly list: (...args: never[]) => unknown;
+    readonly create: (...args: never[]) => unknown;
+    readonly get: (...args: never[]) => unknown;
+    readonly update: (...args: never[]) => unknown;
+    readonly delete: (...args: never[]) => unknown;
+  };
+}
+
+export interface CreateContactFieldScenarioRegistryOptions {
+  readonly profile: LiveProfile;
+  readonly client: ContactFieldLiveClient;
+  readonly key: string;
+  readonly label: string;
+  readonly updatedLabel: string;
+}
+
+export function createContactFieldScenarioRegistry(
+  options: CreateContactFieldScenarioRegistryOptions,
+): ScenarioRegistry;
+
+export type ContactFieldLiveRun = DomainLiveRun;
+
+export function runContactFieldLiveScenarios(
+  registry: ScenarioRegistry,
+): Promise<ContactFieldLiveRun>;
+
+export interface EventLiveClient {
+  readonly events: {
+    readonly list: (...args: never[]) => unknown;
+    readonly iterate: (...args: never[]) => unknown;
+    readonly send: (...args: never[]) => unknown;
+    readonly sendBatch: (...args: never[]) => unknown;
+    readonly names: {
+      readonly list: (...args: never[]) => unknown;
+      readonly get: (...args: never[]) => unknown;
+      readonly save: (...args: never[]) => unknown;
+      readonly delete: (...args: never[]) => unknown;
+    };
+  };
+  readonly contacts: {
+    readonly get: (...args: never[]) => unknown;
+    readonly delete: (...args: never[]) => unknown;
+  };
+}
+
+export interface CreateEventScenarioRegistryOptions {
+  readonly profile: LiveProfile;
+  readonly client: EventLiveClient;
+  readonly contactEmail: string;
+  readonly eventName: string;
+  readonly savedEventName: string;
+  readonly pagination?: DomainLivePagination;
+  /** Waits before the event list is read again. */
+  readonly sleep?: (ms: number) => Promise<void>;
+}
+
+export function createEventScenarioRegistry(
+  options: CreateEventScenarioRegistryOptions,
+): ScenarioRegistry;
+
+export type EventLiveRun = DomainLiveRun;
+
+export function runEventLiveScenarios(registry: ScenarioRegistry): Promise<EventLiveRun>;
+
+export interface AutomationLiveClient {
+  readonly automations: {
+    readonly list: (...args: never[]) => unknown;
+    readonly iterate: (...args: never[]) => unknown;
+    readonly create: (...args: never[]) => unknown;
+    readonly preview: (...args: never[]) => unknown;
+    readonly simulate: (...args: never[]) => unknown;
+    readonly get: (...args: never[]) => unknown;
+    readonly update: (...args: never[]) => unknown;
+    readonly delete: (...args: never[]) => unknown;
+    readonly publish: (...args: never[]) => unknown;
+    readonly pause: (...args: never[]) => unknown;
+    readonly resume: (...args: never[]) => unknown;
+    readonly stop: (...args: never[]) => unknown;
+    readonly cancelRuns: (...args: never[]) => unknown;
+    readonly getStats: (...args: never[]) => unknown;
+    readonly test: (...args: never[]) => unknown;
+    readonly versions: {
+      readonly list: (...args: never[]) => unknown;
+      readonly iterate: (...args: never[]) => unknown;
+    };
+    readonly runs: {
+      readonly list: (...args: never[]) => unknown;
+      readonly iterate: (...args: never[]) => unknown;
+      readonly get: (...args: never[]) => unknown;
+      readonly cancel: (...args: never[]) => unknown;
+      readonly skipWait: (...args: never[]) => unknown;
+      readonly sendEvent: (...args: never[]) => unknown;
+    };
+  };
+  readonly contacts: {
+    readonly create: (...args: never[]) => unknown;
+    readonly get: (...args: never[]) => unknown;
+    readonly delete: (...args: never[]) => unknown;
+    readonly automationRuns: {
+      readonly list: (...args: never[]) => unknown;
+      readonly iterate: (...args: never[]) => unknown;
+    };
+  };
+}
+
+export interface CreateAutomationScenarioRegistryOptions {
+  readonly profile: LiveProfile;
+  readonly client: AutomationLiveClient;
+  readonly contactEmail: string;
+  readonly automationName: string;
+  readonly updatedAutomationName: string;
+  readonly triggerEvent: string;
+  readonly waitEvent: string;
+  readonly pagination?: DomainLivePagination;
+  /** Waits before a test run is read again, and before a busy write is tried again. */
+  readonly sleep?: (ms: number) => Promise<void>;
+}
+
+export function createAutomationScenarioRegistry(
+  options: CreateAutomationScenarioRegistryOptions,
+): ScenarioRegistry;
+
+export type AutomationLiveRun = DomainLiveRun;
+
+export function runAutomationLiveScenarios(registry: ScenarioRegistry): Promise<AutomationLiveRun>;
 
 export interface TemplateLiveClient {
   readonly templates: {

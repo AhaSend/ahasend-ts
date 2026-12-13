@@ -86,14 +86,14 @@ describe("SDK artifact generation", () => {
     expect(OPERATION_PROFILE).toEqual(profile);
   });
 
-  it("pins 149 wire schemas and validates complete profile parity", () => {
+  it("pins 226 wire schemas and validates complete profile parity", () => {
     const components = document["components"] as JsonRecord;
     const schemas = components["schemas"] as JsonRecord;
 
-    expect(Object.keys(schemas)).toHaveLength(149);
+    expect(Object.keys(schemas)).toHaveLength(226);
     expect(() => validateOperationProfile(document, profile)).not.toThrow();
-    expect(OPERATION_PROFILE.operations).toHaveLength(110);
-    expect(OPERATION_PROFILE.iterators).toHaveLength(21);
+    expect(OPERATION_PROFILE.operations).toHaveLength(143);
+    expect(OPERATION_PROFILE.iterators).toHaveLength(26);
   });
 
   it("carries the read-only template scope onto both template descriptors", () => {
@@ -256,6 +256,134 @@ describe("SDK artifact generation", () => {
     ]);
   });
 
+  it("carries the contact field scopes and the create key", () => {
+    const contactFieldOperations = Object.fromEntries(
+      Object.entries(OPERATION_DESCRIPTORS)
+        .filter(([, descriptor]) => /\/contact-fields(?:\/|$)/u.test(descriptor.path))
+        .map(([operationId, descriptor]) => [
+          operationId,
+          [descriptor.security, descriptor.idempotency, descriptor.retry],
+        ]),
+    );
+    expect(contactFieldOperations).toEqual({
+      getContactFields: [[["contact-fields:read"]], false, "safe"],
+      createContactField: [[["contact-fields:write"]], true, "idempotency_key"],
+      getContactField: [[["contact-fields:read"]], false, "safe"],
+      updateContactField: [[["contact-fields:write"]], false, "idempotent"],
+      deleteContactField: [[["contact-fields:delete"]], false, "idempotent"],
+    });
+    expect(OPERATION_DESCRIPTORS.createContactField.success).toEqual([
+      { status: 201, schema: "ContactField" },
+    ]);
+  });
+
+  it("carries the event scopes, the send keys and the 202 sends", () => {
+    const eventOperations = Object.fromEntries(
+      Object.entries(OPERATION_DESCRIPTORS)
+        .filter(([, descriptor]) => /\/events(?:\/|$)/u.test(descriptor.path))
+        .map(([operationId, descriptor]) => [
+          operationId,
+          [descriptor.security, descriptor.idempotency, descriptor.retry],
+        ]),
+    );
+    expect(eventOperations).toEqual({
+      getEvents: [[["events:read", "contacts:read"]], false, "safe"],
+      sendEvent: [[["events:send"]], true, "idempotency_key"],
+      sendEventBatch: [[["events:send"]], true, "idempotency_key"],
+      getEventNames: [[["events:read"]], false, "safe"],
+      getEventName: [[["events:read"]], false, "safe"],
+      saveEventName: [[["events:write"]], false, "idempotent"],
+      deleteEventName: [[["events:delete"]], false, "idempotent"],
+    });
+    expect(OPERATION_DESCRIPTORS.sendEvent.success).toEqual([
+      { status: 202, schema: "EventReceipt" },
+    ]);
+    expect(OPERATION_DESCRIPTORS.sendEventBatch.success).toEqual([
+      { status: 202, schema: "SendEventBatchResponse" },
+    ]);
+  });
+
+  it("carries the automation scopes, keys and retry modes, and the 202 answers", () => {
+    const automationOperations = Object.fromEntries(
+      Object.entries(OPERATION_DESCRIPTORS)
+        .filter(([, descriptor]) => /\/automation(?:s|-runs)(?:\/|$)/u.test(descriptor.path))
+        .map(([operationId, descriptor]) => [
+          operationId,
+          [descriptor.security, descriptor.idempotency, descriptor.retry],
+        ]),
+    );
+    expect(automationOperations).toEqual({
+      getAutomations: [[["automations:read"]], false, "safe"],
+      createAutomation: [[["automations:write"]], true, "idempotency_key"],
+      previewAutomation: [[["automations:read", "contacts:read"]], false, "never"],
+      simulateAutomation: [[["automations:read", "contacts:read"]], false, "never"],
+      getAutomation: [[["automations:read"]], false, "safe"],
+      updateAutomation: [[["automations:write"]], false, "idempotent"],
+      deleteAutomation: [[["automations:delete"]], false, "idempotent"],
+      publishAutomation: [[["automations:write"]], false, "never"],
+      pauseAutomation: [[["automations:write"]], false, "never"],
+      resumeAutomation: [[["automations:write"]], false, "never"],
+      stopAutomation: [[["automations:write"]], false, "never"],
+      cancelAutomationRuns: [[["automations:write"]], false, "never"],
+      getAutomationVersions: [[["automations:read"]], false, "safe"],
+      getAutomationStatistics: [[["automations:read"]], false, "safe"],
+      testAutomation: [[["automations:write", "contacts:read"]], true, "idempotency_key"],
+      getAutomationRuns: [[["automations:read", "contacts:read"]], false, "safe"],
+      getAutomationRun: [[["automations:read", "contacts:read"]], false, "safe"],
+      cancelAutomationRun: [[["automations:write"]], false, "never"],
+      skipAutomationRunWait: [[["automations:write"]], false, "never"],
+      sendAutomationRunEvent: [[["automations:write"]], false, "never"],
+      getContactAutomationRuns: [[["automations:read", "contacts:read"]], false, "safe"],
+    });
+    expect(OPERATION_DESCRIPTORS.publishAutomation.success).toEqual([
+      { status: 200, schema: "Automation" },
+      { status: 202, schema: "Automation" },
+    ]);
+    expect(OPERATION_DESCRIPTORS.cancelAutomationRuns.success).toEqual([
+      { status: 202, schema: "SuccessResponse" },
+    ]);
+    expect(OPERATION_DESCRIPTORS.testAutomation.success).toEqual([
+      { status: 201, schema: "AutomationRun" },
+    ]);
+    expect(OPERATION_DESCRIPTORS.getAutomationVersions.query).toEqual([
+      { name: "limit", required: false, format: null },
+      { name: "after", required: false, format: null },
+      { name: "before", required: false, format: null },
+    ]);
+  });
+
+  it("declares If-Match on the automation update and publish, and no header elsewhere", () => {
+    for (const [operationId, descriptor] of Object.entries(OPERATION_DESCRIPTORS)) {
+      expect(descriptor.headers, operationId).toEqual(
+        operationId === "updateAutomation" || operationId === "publishAutomation"
+          ? [{ name: "If-Match", required: false, format: null }]
+          : [],
+      );
+    }
+    expectTypeOf<OperationInputById["updateAutomation"]["header"]>().toEqualTypeOf<{
+      "If-Match"?: string | undefined;
+    }>();
+    expectTypeOf<OperationInputById["publishAutomation"]["header"]>().toEqualTypeOf<{
+      "If-Match"?: string | undefined;
+    }>();
+  });
+
+  it("refuses a parameter reference outside the defined component parameters", async () => {
+    const ifMatch = "$ref: '#/components/parameters/AutomationIfMatch'";
+    expect(openApiSource).toContain(ifMatch);
+    for (const reference of [
+      "#/components/schemas/AutomationIfMatch",
+      "#/components/parameters/MissingParameter",
+    ]) {
+      await expect(
+        generateSdkArtifacts(
+          openApiSource.replaceAll(ifMatch, `$ref: '${reference}'`),
+          webhookSource,
+        ),
+      ).rejects.toThrow(`Unsupported parameter reference ${JSON.stringify(reference)}`);
+    }
+  });
+
   it("types an optional request body as an optional input", () => {
     type RestoreInput = OperationInputById["restoreTemplateVersion"];
     type CreateInput = OperationInputById["createTemplate"];
@@ -408,6 +536,8 @@ describe("SDK artifact generation", () => {
       "yahoo",
       "microsoft",
       "comcast",
+      "telenet",
+      "validity",
     ]);
     expect(
       knownValues(webhookSchemas, "ContactUpdatedWebhookData", "changed_fields", "x-known-values"),
@@ -561,8 +691,8 @@ describe("SDK artifact generation", () => {
     expectTypeOf<readonly []>().toExtend<WireSchemas["CreateMessageRequest"]["recipients"]>();
   });
 
-  it("indexes parameters, request bodies, inputs, and successes for all 110 operations", () => {
-    expect(Object.keys(OPERATION_DESCRIPTORS)).toHaveLength(110);
+  it("indexes parameters, request bodies, inputs, and successes for all 143 operations", () => {
+    expect(Object.keys(OPERATION_DESCRIPTORS)).toHaveLength(143);
     expectTypeOf<keyof OperationParametersById>().toEqualTypeOf<OperationId>();
     expectTypeOf<keyof OperationRequestBodyById>().toEqualTypeOf<OperationId>();
     expectTypeOf<keyof OperationInputById>().toEqualTypeOf<OperationId>();

@@ -823,6 +823,7 @@ const CONTACT_RESPONSE = {
   created_at: "2026-09-10T10:00:00Z",
   updated_at: "2026-09-10T11:00:00Z",
   email: "User+Tag/Segment@Example.COM",
+  external_id: "crm-1042",
   first_name: "Pat",
   last_name: "Example",
   language: "de",
@@ -1097,6 +1098,54 @@ describe("ContactsClient", () => {
     });
     expect(JSON.parse(calls[1]!.body as string)).toEqual({ language: "" });
     expect(created.language).toBe("de");
+  });
+
+  it("sends external_id as given on create, update, batch and list, and reads it back", async () => {
+    const { fetch, calls } = captureFetch((_call, index) =>
+      Promise.resolve(
+        new Response(
+          JSON.stringify(
+            index === 2
+              ? { object: "list", created: 0, updated: 0, failed: 0, data: [] }
+              : index === 3
+                ? {
+                    object: "list",
+                    data: [CONTACT_RESPONSE],
+                    pagination: { has_more: false, next_cursor: null, previous_cursor: null },
+                  }
+                : CONTACT_RESPONSE,
+          ),
+          { status: 200, headers: { "content-type": "application/json" } },
+        ),
+      ),
+    );
+    const client = makeClient(fetch);
+
+    const created = await client.contacts.create({
+      email: "new@example.com",
+      external_id: "crm-1042",
+    });
+    await client.contacts.update(CONTACT_RESPONSE.id, { external_id: "" });
+    await client.contacts.batchUpsert({
+      data: [{ email: "existing@example.com", external_id: "crm-2048" }],
+    });
+    const page = await client.contacts.list({ external_id: "crm-1042" });
+
+    expect(JSON.parse(calls[0]!.body as string)).toEqual({
+      email: "new@example.com",
+      external_id: "crm-1042",
+    });
+    expect(JSON.parse(calls[1]!.body as string)).toEqual({ external_id: "" });
+    expect(JSON.parse(calls[2]!.body as string)).toEqual({
+      data: [{ email: "existing@example.com", external_id: "crm-2048" }],
+    });
+    expect(calls[3]!.operationId).toBe("getContacts");
+    expect(Object.fromEntries(new URL(calls[3]!.url).searchParams)).toEqual({
+      external_id: "crm-1042",
+    });
+    expect(created.external_id).toBe("crm-1042");
+    expect(page.data[0]!.external_id).toBe("crm-1042");
+    expectTypeOf<Contact["external_id"]>().toEqualTypeOf<string | null>();
   });
 
   it("batchUpsert() rejects an empty data array before dispatch", () => {

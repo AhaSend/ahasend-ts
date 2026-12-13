@@ -13,10 +13,15 @@ import { beforeAll, describe, expect, it } from "vitest";
 import type { AhaSendClient } from "../src/client.js";
 import type {
   AddAccountMemberRequest,
+  AutomationDefinition,
+  AutomationRunEventRequest,
+  AutomationRunSkipWaitRequest,
+  CreateAutomationRequest,
   CreateCampaignRequest,
   CreateCampaignTemplateRequest,
   CreateAPIKeyRequest,
   BatchAddListContactsRequest,
+  CreateContactFieldRequest,
   CreateContactListRequest,
   CreateContactRequest,
   CreateConversationMessageRequest,
@@ -26,7 +31,14 @@ import type {
   CreateTemplateMessageRequest,
   CreateTemplateRequest,
   CreateWebhookRequest,
+  PreviewAutomationRequest,
   PreviewSegmentRequest,
+  SaveEventNameRequest,
+  SendEventBatchRequest,
+  SendEventRequest,
+  SimulateAutomationRequest,
+  TestAutomationRequest,
+  UpdateAutomationRequest,
   UpdateCampaignRequest,
   UpdateCampaignTemplateRequest,
   UpdateSegmentRequest,
@@ -41,6 +53,8 @@ import type { ResourceCall } from "./helpers/resource-call.js";
 import {
   ACCOUNT_ID,
   API_KEY_ID,
+  AUTOMATION_ID,
+  AUTOMATION_RUN_ID,
   CAMPAIGN_ID,
   CAMPAIGN_TEMPLATE_ID,
   captureFetch,
@@ -81,7 +95,22 @@ const IDS = {
   campaignTemplate: CAMPAIGN_TEMPLATE_ID,
   campaign: CAMPAIGN_ID,
   segment: SEGMENT_ID,
+  contactField: "plan_tier",
+  eventName: "order.created",
+  automation: AUTOMATION_ID,
+  automationRun: AUTOMATION_RUN_ID,
 } as const;
+
+const AUTOMATION_DEFINITION = {
+  schema_version: 1,
+  triggers: [{ type: "event", event: "order.created" }],
+  entry: { mode: "every_time" },
+  start: "wait",
+  steps: [
+    { id: "wait", type: "delay", config: { duration: "1d" }, next: { default: "done" } },
+    { id: "done", type: "exit", config: { reason: "Matrix" } },
+  ],
+} satisfies AutomationDefinition;
 
 const REQUEST_OPTIONS: RequestOptions = {
   headers: { "x-contract-test": CONTRACT_HEADER },
@@ -147,7 +176,10 @@ interface OpenAPIOperation {
 interface OpenAPIDocument {
   readonly security?: readonly Readonly<Record<string, readonly string[]>>[];
   readonly paths: Readonly<Record<string, Readonly<Record<string, unknown>>>>;
-  readonly components?: { readonly schemas?: Readonly<Record<string, unknown>> };
+  readonly components?: {
+    readonly schemas?: Readonly<Record<string, unknown>>;
+    readonly parameters?: Readonly<Record<string, OpenAPIParameter>>;
+  };
 }
 
 interface SpecOperation {
@@ -160,6 +192,7 @@ interface ExpectedInput {
   readonly path: string;
   readonly query?: Readonly<Record<string, string>>;
   readonly body?: unknown;
+  readonly headers?: Readonly<Record<string, string>>;
 }
 
 interface Invocation {
@@ -673,6 +706,36 @@ const PRIMARY_MATRIX = [
     result: client.contacts.delete(IDS.contact, REQUEST_OPTIONS),
     input: { path: `${ACCOUNT_PATH}/contacts/User%2BTag%2FSegment%40Example.COM` },
   })),
+  primary("getContactFields", "contactFields", "list", (client) => ({
+    result: client.contactFields.list(REQUEST_OPTIONS),
+    input: { path: `${ACCOUNT_PATH}/contact-fields` },
+  })),
+  primary("createContactField", "contactFields", "create", (client) => {
+    const body = {
+      key: "plan_tier",
+      label: "Plan tier",
+      type: "string",
+    } satisfies CreateContactFieldRequest;
+    return {
+      result: client.contactFields.create(body, IDEMPOTENCY_OPTIONS),
+      input: { path: `${ACCOUNT_PATH}/contact-fields`, body },
+    };
+  }),
+  primary("getContactField", "contactFields", "get", (client) => ({
+    result: client.contactFields.get(IDS.contactField, REQUEST_OPTIONS),
+    input: { path: `${ACCOUNT_PATH}/contact-fields/plan_tier` },
+  })),
+  primary("updateContactField", "contactFields", "update", (client) => {
+    const body = { label: "Subscription plan" };
+    return {
+      result: client.contactFields.update(IDS.contactField, body, REQUEST_OPTIONS),
+      input: { path: `${ACCOUNT_PATH}/contact-fields/plan_tier`, body },
+    };
+  }),
+  primary("deleteContactField", "contactFields", "delete", (client) => ({
+    result: client.contactFields.delete(IDS.contactField, REQUEST_OPTIONS),
+    input: { path: `${ACCOUNT_PATH}/contact-fields/plan_tier` },
+  })),
   primary("getLists", "lists", "list", (client) => ({
     result: client.lists.list({ ...PAGINATION_PARAMS, name: "news" }, REQUEST_OPTIONS),
     input: { path: `${ACCOUNT_PATH}/lists`, query: { name: "news", ...PAGINATION_QUERY } },
@@ -829,6 +892,233 @@ const PRIMARY_MATRIX = [
     result: client.contacts.segments.list(IDS.contact, PAGINATION_PARAMS, REQUEST_OPTIONS),
     input: {
       path: `${ACCOUNT_PATH}/contacts/User%2BTag%2FSegment%40Example.COM/segments`,
+      query: PAGINATION_QUERY,
+    },
+  })),
+  primary("getEvents", "events", "list", (client) => ({
+    result: client.events.list(
+      { ...PAGINATION_PARAMS, email: "person+tag@example.test", event: "order.created" },
+      REQUEST_OPTIONS,
+    ),
+    input: {
+      path: `${ACCOUNT_PATH}/events`,
+      query: { email: "person+tag@example.test", event: "order.created", ...PAGINATION_QUERY },
+    },
+  })),
+  primary("sendEvent", "events", "send", (client) => {
+    const body = {
+      event: "order.created",
+      email: "person@example.test",
+      data: { order_id: "A-1001", total: 49.9 },
+    } satisfies SendEventRequest;
+    return {
+      result: client.events.send(body, IDEMPOTENCY_OPTIONS),
+      input: { path: `${ACCOUNT_PATH}/events`, body },
+    };
+  }),
+  primary("sendEventBatch", "events", "sendBatch", (client) => {
+    const body = {
+      data: [
+        { event: "order.created", email: "person@example.test" },
+        { event: "order.created", external_id: "crm-1042", email: "other@example.test" },
+      ],
+    } satisfies SendEventBatchRequest;
+    return {
+      result: client.events.sendBatch(body, IDEMPOTENCY_OPTIONS),
+      input: { path: `${ACCOUNT_PATH}/events/batch`, body },
+    };
+  }),
+  primary("getEventNames", "events.names", "list", (client) => ({
+    result: client.events.names.list(REQUEST_OPTIONS),
+    input: { path: `${ACCOUNT_PATH}/events/names` },
+  })),
+  primary("getEventName", "events.names", "get", (client) => ({
+    result: client.events.names.get(IDS.eventName, REQUEST_OPTIONS),
+    input: { path: `${ACCOUNT_PATH}/events/names/order.created` },
+  })),
+  primary("saveEventName", "events.names", "save", (client) => {
+    const body = { fields: { total: "number", paid_at: "date" } } satisfies SaveEventNameRequest;
+    return {
+      result: client.events.names.save(IDS.eventName, body, REQUEST_OPTIONS),
+      input: { path: `${ACCOUNT_PATH}/events/names/order.created`, body },
+    };
+  }),
+  primary("deleteEventName", "events.names", "delete", (client) => ({
+    result: client.events.names.delete(IDS.eventName, REQUEST_OPTIONS),
+    input: { path: `${ACCOUNT_PATH}/events/names/order.created` },
+  })),
+  primary("getAutomations", "automations", "list", (client) => ({
+    result: client.automations.list(PAGINATION_PARAMS, REQUEST_OPTIONS),
+    input: { path: `${ACCOUNT_PATH}/automations`, query: PAGINATION_QUERY },
+  })),
+  primary("createAutomation", "automations", "create", (client) => {
+    const body = {
+      name: "Matrix automation",
+      type: "transactional",
+      timezone: "Europe/Berlin",
+      definition: AUTOMATION_DEFINITION,
+    } satisfies CreateAutomationRequest;
+    return {
+      result: client.automations.create(body, IDEMPOTENCY_OPTIONS),
+      input: { path: `${ACCOUNT_PATH}/automations`, body },
+    };
+  }),
+  primary("previewAutomation", "automations", "preview", (client) => {
+    const body = {
+      type: "transactional",
+      definition: AUTOMATION_DEFINITION,
+      from_time: "2026-01-01T00:00:00Z",
+    } satisfies PreviewAutomationRequest;
+    return {
+      result: client.automations.preview(body, REQUEST_OPTIONS),
+      input: { path: `${ACCOUNT_PATH}/automations/preview`, body },
+    };
+  }),
+  primary("simulateAutomation", "automations", "simulate", (client) => {
+    const body = {
+      type: "transactional",
+      definition: AUTOMATION_DEFINITION,
+      email: "person@example.test",
+      data: { order_id: "A-1001" },
+    } satisfies SimulateAutomationRequest;
+    return {
+      result: client.automations.simulate(body, REQUEST_OPTIONS),
+      input: { path: `${ACCOUNT_PATH}/automations/simulate`, body },
+    };
+  }),
+  primary("getAutomation", "automations", "get", (client) => ({
+    result: client.automations.get(IDS.automation, REQUEST_OPTIONS),
+    input: { path: `${ACCOUNT_PATH}/automations/${AUTOMATION_ID}` },
+  })),
+  primary("updateAutomation", "automations", "update", (client) => {
+    const body = { name: "Renamed automation", definition: null } satisfies UpdateAutomationRequest;
+    return {
+      result: client.automations.update(IDS.automation, body, {
+        ...REQUEST_OPTIONS,
+        ifRevision: 3,
+      }),
+      input: {
+        path: `${ACCOUNT_PATH}/automations/${AUTOMATION_ID}`,
+        body,
+        headers: { "if-match": '"3"' },
+      },
+    };
+  }),
+  primary("deleteAutomation", "automations", "delete", (client) => ({
+    result: client.automations.delete(IDS.automation, REQUEST_OPTIONS),
+    input: { path: `${ACCOUNT_PATH}/automations/${AUTOMATION_ID}` },
+  })),
+  primary("publishAutomation", "automations", "publish", (client) => ({
+    result: client.automations.publish(IDS.automation, { ...REQUEST_OPTIONS, ifRevision: 3 }),
+    input: {
+      path: `${ACCOUNT_PATH}/automations/${AUTOMATION_ID}/publish`,
+      headers: { "if-match": '"3"' },
+    },
+  })),
+  primary("pauseAutomation", "automations", "pause", (client) => ({
+    result: client.automations.pause(IDS.automation, REQUEST_OPTIONS),
+    input: { path: `${ACCOUNT_PATH}/automations/${AUTOMATION_ID}/pause` },
+  })),
+  primary("resumeAutomation", "automations", "resume", (client) => ({
+    result: client.automations.resume(IDS.automation, REQUEST_OPTIONS),
+    input: { path: `${ACCOUNT_PATH}/automations/${AUTOMATION_ID}/resume` },
+  })),
+  primary("stopAutomation", "automations", "stop", (client) => ({
+    result: client.automations.stop(IDS.automation, REQUEST_OPTIONS),
+    input: { path: `${ACCOUNT_PATH}/automations/${AUTOMATION_ID}/stop` },
+  })),
+  primary("cancelAutomationRuns", "automations", "cancelRuns", (client) => ({
+    result: client.automations.cancelRuns(IDS.automation, REQUEST_OPTIONS),
+    input: { path: `${ACCOUNT_PATH}/automations/${AUTOMATION_ID}/cancel-runs` },
+  })),
+  primary("getAutomationVersions", "automations.versions", "list", (client) => ({
+    result: client.automations.versions.list(IDS.automation, PAGINATION_PARAMS, REQUEST_OPTIONS),
+    input: {
+      path: `${ACCOUNT_PATH}/automations/${AUTOMATION_ID}/versions`,
+      query: PAGINATION_QUERY,
+    },
+  })),
+  primary("getAutomationStatistics", "automations", "getStats", (client) => ({
+    result: client.automations.getStats(
+      IDS.automation,
+      { from_time: "2026-01-01T00:00:00Z", to_time: "2026-02-01T00:00:00Z" },
+      REQUEST_OPTIONS,
+    ),
+    input: {
+      path: `${ACCOUNT_PATH}/automations/${AUTOMATION_ID}/statistics`,
+      query: { from_time: "2026-01-01T00:00:00Z", to_time: "2026-02-01T00:00:00Z" },
+    },
+  })),
+  primary("testAutomation", "automations", "test", (client) => {
+    const body = {
+      version: "draft",
+      email: "person@example.test",
+      data: { order_id: "A-1001" },
+      sandbox: true,
+    } satisfies TestAutomationRequest;
+    return {
+      result: client.automations.test(IDS.automation, body, IDEMPOTENCY_OPTIONS),
+      input: { path: `${ACCOUNT_PATH}/automations/${AUTOMATION_ID}/test`, body },
+    };
+  }),
+  primary("getAutomationRuns", "automations.runs", "list", (client) => ({
+    result: client.automations.runs.list(
+      IDS.automation,
+      { ...PAGINATION_PARAMS, status: "active" },
+      REQUEST_OPTIONS,
+    ),
+    input: {
+      path: `${ACCOUNT_PATH}/automations/${AUTOMATION_ID}/runs`,
+      query: { status: "active", ...PAGINATION_QUERY },
+    },
+  })),
+  primary("getAutomationRun", "automations.runs", "get", (client) => ({
+    result: client.automations.runs.get(IDS.automation, IDS.automationRun, REQUEST_OPTIONS),
+    input: { path: `${ACCOUNT_PATH}/automations/${AUTOMATION_ID}/runs/${AUTOMATION_RUN_ID}` },
+  })),
+  primary("cancelAutomationRun", "automations.runs", "cancel", (client) => ({
+    result: client.automations.runs.cancel(IDS.automation, IDS.automationRun, REQUEST_OPTIONS),
+    input: {
+      path: `${ACCOUNT_PATH}/automations/${AUTOMATION_ID}/runs/${AUTOMATION_RUN_ID}/cancel`,
+    },
+  })),
+  primary("skipAutomationRunWait", "automations.runs", "skipWait", (client) => {
+    const body = { step_id: "wait" } satisfies AutomationRunSkipWaitRequest;
+    return {
+      result: client.automations.runs.skipWait(
+        IDS.automation,
+        IDS.automationRun,
+        body,
+        REQUEST_OPTIONS,
+      ),
+      input: {
+        path: `${ACCOUNT_PATH}/automations/${AUTOMATION_ID}/runs/${AUTOMATION_RUN_ID}/skip-wait`,
+        body,
+      },
+    };
+  }),
+  primary("sendAutomationRunEvent", "automations.runs", "sendEvent", (client) => {
+    const body = {
+      step_id: "await",
+      data: { order_id: "A-1001" },
+    } satisfies AutomationRunEventRequest;
+    return {
+      result: client.automations.runs.sendEvent(
+        IDS.automation,
+        IDS.automationRun,
+        body,
+        REQUEST_OPTIONS,
+      ),
+      input: {
+        path: `${ACCOUNT_PATH}/automations/${AUTOMATION_ID}/runs/${AUTOMATION_RUN_ID}/event`,
+        body,
+      },
+    };
+  }),
+  primary("getContactAutomationRuns", "contacts.automationRuns", "list", (client) => ({
+    result: client.contacts.automationRuns.list(IDS.contact, PAGINATION_PARAMS, REQUEST_OPTIONS),
+    input: {
+      path: `${ACCOUNT_PATH}/contacts/User%2BTag%2FSegment%40Example.COM/automation-runs`,
       query: PAGINATION_QUERY,
     },
   })),
@@ -1102,6 +1392,46 @@ const ITERATOR_MATRIX = [
       query: PAGINATION_QUERY,
     },
   })),
+  iterator("getEvents", "events", (client) => ({
+    result: client.events
+      .iterate({ ...PAGINATION_PARAMS, event: "order.created" }, REQUEST_OPTIONS)
+      .next(),
+    input: {
+      path: `${ACCOUNT_PATH}/events`,
+      query: { event: "order.created", ...PAGINATION_QUERY },
+    },
+  })),
+  iterator("getAutomations", "automations", (client) => ({
+    result: client.automations.iterate(PAGINATION_PARAMS, REQUEST_OPTIONS).next(),
+    input: { path: `${ACCOUNT_PATH}/automations`, query: PAGINATION_QUERY },
+  })),
+  iterator("getAutomationVersions", "automations.versions", (client) => ({
+    result: client.automations.versions
+      .iterate(IDS.automation, PAGINATION_PARAMS, REQUEST_OPTIONS)
+      .next(),
+    input: {
+      path: `${ACCOUNT_PATH}/automations/${AUTOMATION_ID}/versions`,
+      query: PAGINATION_QUERY,
+    },
+  })),
+  iterator("getAutomationRuns", "automations.runs", (client) => ({
+    result: client.automations.runs
+      .iterate(IDS.automation, { ...PAGINATION_PARAMS, status: "completed" }, REQUEST_OPTIONS)
+      .next(),
+    input: {
+      path: `${ACCOUNT_PATH}/automations/${AUTOMATION_ID}/runs`,
+      query: { status: "completed", ...PAGINATION_QUERY },
+    },
+  })),
+  iterator("getContactAutomationRuns", "contacts.automationRuns", (client) => ({
+    result: client.contacts.automationRuns
+      .iterate(IDS.contact, PAGINATION_PARAMS, REQUEST_OPTIONS)
+      .next(),
+    input: {
+      path: `${ACCOUNT_PATH}/contacts/User%2BTag%2FSegment%40Example.COM/automation-runs`,
+      query: PAGINATION_QUERY,
+    },
+  })),
   iterator("getSuppressions", "suppressions", (client) => ({
     result: client.suppressions
       .iterate({ ...PAGINATION_PARAMS, domain: "example.test" }, REQUEST_OPTIONS)
@@ -1145,10 +1475,10 @@ const ITERATOR_MATRIX = [
 ] as const satisfies readonly IteratorMatrixRow[];
 
 describe("Facade operation conformance matrix", () => {
-  it("accounts for all 110 implemented operations", () => {
-    expect(PRIMARY_MATRIX).toHaveLength(110);
-    expect(new Set(PRIMARY_MATRIX.map(({ operationId }) => operationId)).size).toBe(110);
-    expect(OPERATION_PROFILE.operations).toHaveLength(110);
+  it("accounts for all 143 implemented operations", () => {
+    expect(PRIMARY_MATRIX).toHaveLength(143);
+    expect(new Set(PRIMARY_MATRIX.map(({ operationId }) => operationId)).size).toBe(143);
+    expect(OPERATION_PROFILE.operations).toHaveLength(143);
     expect(profileShape(OPERATION_PROFILE.operations)).toEqual(profileShape(PRIMARY_MATRIX));
   });
 
@@ -1160,12 +1490,12 @@ describe("Facade operation conformance matrix", () => {
 });
 
 describe("Facade iterator conformance matrix", () => {
-  it("accounts for all 21 implemented iterator aliases", () => {
-    expect(ITERATOR_MATRIX).toHaveLength(21);
+  it("accounts for all 26 implemented iterator aliases", () => {
+    expect(ITERATOR_MATRIX).toHaveLength(26);
     expect(new Set(ITERATOR_MATRIX.map(({ facade, method }) => `${facade}.${method}`)).size).toBe(
-      21,
+      26,
     );
-    expect(OPERATION_PROFILE.iterators).toHaveLength(21);
+    expect(OPERATION_PROFILE.iterators).toHaveLength(26);
     expect(profileShape(OPERATION_PROFILE.iterators)).toEqual(profileShape(ITERATOR_MATRIX));
   });
 
@@ -1224,7 +1554,7 @@ describe("Non-empty request array coverage", () => {
 describe("Generated operation inventory", () => {
   it("maps every OpenAPI operation to one descriptor and profile row", () => {
     const operationIds = [...specOperations.keys()];
-    expect(operationIds).toHaveLength(110);
+    expect(operationIds).toHaveLength(143);
     expect(Object.keys(OPERATION_DESCRIPTORS)).toEqual(operationIds);
     expect(OPERATION_PROFILE.operations.map(({ operationId }) => operationId)).toEqual(
       operationIds,
@@ -1285,6 +1615,12 @@ async function expectMatrixRow(
   expect(descriptor.query, row.operationId).toEqual(
     parameters.filter((parameter) => parameter.in === "query").map(parameterDescriptorFact),
   );
+  expect(descriptor.headers, row.operationId).toEqual(
+    parameters
+      .map(resolveParameter)
+      .filter((parameter) => parameter.in === "header" && parameter.name !== "Idempotency-Key")
+      .map(parameterDescriptorFact),
+  );
   expect(descriptor.body, row.operationId).toEqual(requestBodyFact(spec!.operation));
   expect(descriptor.success, row.operationId).toEqual(successFacts(spec!.operation));
   expect(descriptor.idempotency, row.operationId).toBe(idempotency);
@@ -1333,6 +1669,12 @@ function expectSerializedInput(
   expect(Object.fromEntries(url.searchParams)).toEqual(input.query ?? {});
   expect(call.body).toBe(input.body === undefined ? undefined : JSON.stringify(input.body));
   expect(call.headers["x-contract-test"]).toBe(CONTRACT_HEADER);
+  for (const [name, value] of Object.entries(input.headers ?? {})) {
+    expect(call.headers[name], name).toBe(value);
+  }
+  if (input.headers?.["if-match"] === undefined) {
+    expect(call.headers).not.toHaveProperty("if-match");
+  }
   if (idempotency) {
     expect(call.headers["idempotency-key"]).toBe(IDEMPOTENCY_KEY);
   } else {
@@ -1354,6 +1696,15 @@ function collectSpecOperations(document: OpenAPIDocument): SpecOperation[] {
     }
   }
   return entries;
+}
+
+function resolveParameter(parameter: OpenAPIParameter): OpenAPIParameter {
+  const prefix = "#/components/parameters/";
+  if (parameter.$ref === undefined) return parameter;
+  expect(parameter.$ref.startsWith(prefix), parameter.$ref).toBe(true);
+  const resolved = specDocument.components?.parameters?.[parameter.$ref.slice(prefix.length)];
+  expect(resolved, parameter.$ref).toBeDefined();
+  return resolved!;
 }
 
 function parameterDescriptorFact(parameter: OpenAPIParameter): {

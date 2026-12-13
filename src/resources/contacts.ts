@@ -16,6 +16,8 @@ import {
   forwardOptions,
   forwardWithIdempotency,
 } from "./_helpers.js";
+import { createContactAutomationRunsClient } from "./contact-automation-runs.js";
+import type { ContactAutomationRunsClient } from "./contact-automation-runs.js";
 import { createContactListsClient } from "./contact-lists.js";
 import type { ContactListsClient } from "./contact-lists.js";
 import { createContactSegmentsClient } from "./contact-segments.js";
@@ -31,9 +33,10 @@ export type ContactJSONValue =
   | { [key: string]: ContactJSONValue };
 
 /**
- * A non-null value written to a contact attribute. The account's attribute
- * definition picks the accepted form: a string, a finite number, a boolean, a
- * strict `YYYY-MM-DD` date string, or an RFC3339 timestamp string.
+ * A non-null value written to a contact attribute. The type of the account's
+ * contact field with the attribute's key picks the accepted form: a string, a
+ * finite number, a boolean, a strict `YYYY-MM-DD` date string, or an RFC3339
+ * timestamp string.
  */
 export type CanonicalContactAttributeValue = string | number | boolean;
 
@@ -44,6 +47,8 @@ export interface Contact {
   created_at: ISODateTime;
   updated_at: ISODateTime;
   email: string;
+  /** Your own ID for the contact, unique in the account; `null` when it has none. */
+  external_id: string | null;
   first_name: string;
   last_name: string;
   /**
@@ -64,6 +69,12 @@ export interface Contact {
 /** Fields accepted when creating one contact. Attribute members cannot be null. */
 export interface CreateContactRequest {
   email: string;
+  /**
+   * Your own ID for the contact, at most 255 characters, unique in the account and stored as given.
+   * An empty string, `null` or leaving it out creates the contact without one. An ID that another
+   * contact has answers 409.
+   */
+  external_id?: string | null | undefined;
   first_name?: string | null | undefined;
   last_name?: string | null | undefined;
   /**
@@ -82,6 +93,13 @@ export interface CreateContactRequest {
 /** Partial contact changes. A null attribute member removes the stored attribute. */
 export interface UpdateContactRequest {
   email?: string | null | undefined;
+  /**
+   * Your own ID for the contact, at most 255 characters, unique in the account. An empty string
+   * removes it; `null` or leaving it out leaves it as it is. An ID that another contact has answers
+   * 409 to an update. In a batch upsert it fails only that input, as does an ID that another input
+   * of the batch has, and the batch answers 200.
+   */
+  external_id?: string | null | undefined;
   first_name?: string | null | undefined;
   last_name?: string | null | undefined;
   /**
@@ -127,6 +145,8 @@ export interface BatchUpsertContactsResponse {
 /** Filters and cursor controls accepted by the contact list operation. */
 export type ListContactsParams = PaginationParams & {
   email?: string | undefined;
+  /** The contact with exactly this external ID. */
+  external_id?: string | undefined;
   status?: "enabled" | "disabled" | "blocked" | undefined;
   subscribed?: boolean | undefined;
   from_time?: ISODateTime | undefined;
@@ -150,20 +170,33 @@ export interface ContactsClient {
   /** Retrieve one contact by UUID or raw email; the SDK encodes the path segment once. */
   get(idOrEmail: string, options?: RequestOptions): AhaSendPromise<Contact>;
 
-  /** Create an account-global contact without list membership. */
+  /**
+   * Create an account-global contact without list membership. An email that the account has, or an
+   * `external_id` that another contact has, answers 409 (`AhaSendConflictError`).
+   */
   create(body: CreateContactRequest, options?: IdempotencyRequestOptions): AhaSendPromise<Contact>;
 
-  /** Partially update one contact by UUID or raw email. */
+  /**
+   * Partially update one contact by UUID or raw email. A new email or an `external_id` that another
+   * contact has answers 409 (`AhaSendConflictError`).
+   */
   update(
     idOrEmail: string,
     body: UpdateContactRequest,
     options?: RequestOptions,
   ): AhaSendPromise<Contact>;
 
-  /** Permanently delete one contact and its contact history. */
+  /**
+   * Permanently delete one contact and its contact history, its automation runs included. A
+   * background job then removes the contact's stored events.
+   */
   delete(idOrEmail: string, options?: RequestOptions): AhaSendPromise<SuccessResponse>;
 
-  /** Synchronously create or update one through 1,000 contacts in input order. */
+  /**
+   * Synchronously create or update one through 1,000 contacts in input order. Inputs that share an
+   * email or an `external_id` all fail, and so does an input whose `external_id` another contact
+   * has; the other inputs are applied.
+   */
   batchUpsert(
     body: BatchUpsertContactsRequest,
     options?: IdempotencyRequestOptions,
@@ -177,6 +210,12 @@ export interface ContactsClient {
    * `contacts:read`.
    */
   readonly segments: Readonly<ContactSegmentsClient>;
+
+  /**
+   * Read the automation runs of one contact. Authorization requires `automations:read` and
+   * `contacts:read`.
+   */
+  readonly automationRuns: Readonly<ContactAutomationRunsClient>;
 }
 
 class ContactsClientImplementation implements ContactsClient {
@@ -184,12 +223,16 @@ class ContactsClientImplementation implements ContactsClient {
   readonly #accountId: UUID;
   readonly #lists: Readonly<ContactListsClient>;
   readonly #segments: Readonly<ContactSegmentsClient>;
+  readonly #automationRuns: Readonly<ContactAutomationRunsClient>;
 
   constructor(operations: OperationExecutor, accountId: UUID) {
     this.#operations = operations;
     this.#accountId = accountId;
     this.#lists = createFrozenFacade(createContactListsClient(operations, accountId));
     this.#segments = createFrozenFacade(createContactSegmentsClient(operations, accountId));
+    this.#automationRuns = createFrozenFacade(
+      createContactAutomationRunsClient(operations, accountId),
+    );
   }
 
   list(
@@ -282,6 +325,14 @@ class ContactsClientImplementation implements ContactsClient {
    */
   get segments(): Readonly<ContactSegmentsClient> {
     return this.#segments;
+  }
+
+  /**
+   * Read the automation runs of one contact. Authorization requires `automations:read` and
+   * `contacts:read`.
+   */
+  get automationRuns(): Readonly<ContactAutomationRunsClient> {
+    return this.#automationRuns;
   }
 }
 

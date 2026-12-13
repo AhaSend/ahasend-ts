@@ -327,7 +327,8 @@ export interface SegmentsClient {
 
   /**
    * Delete one segment; its members are removed shortly after. A segment that an unfinished
-   * campaign still needs, as an included or an excluded segment, answers 409.
+   * campaign still needs, as an included or an excluded segment, answers 409, and so does a segment
+   * that automations use, with a message that names them.
    * Authorization requires `segments:delete`.
    */
   delete(segmentId: UUID, options?: RequestOptions): AhaSendPromise<SuccessResponse>;

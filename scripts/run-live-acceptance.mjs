@@ -7,10 +7,13 @@ import { canonicalizeJson, sha256Hex } from "./digest-artifact.mjs";
 import {
   createAccountScenarioRegistry,
   createAPIKeyScenarioRegistry,
+  createAutomationScenarioRegistry,
   createCampaignScenarioRegistry,
+  createContactFieldScenarioRegistry,
   createContactScenarioRegistry,
   createListScenarioRegistry,
   createDomainScenarioRegistry,
+  createEventScenarioRegistry,
   createLiveReport,
   createMessageScenarioRegistry,
   createRouteScenarioRegistry,
@@ -26,10 +29,13 @@ import {
   redactLiveValue,
   runAccountLiveScenarios,
   runAPIKeyLiveScenarios,
+  runAutomationLiveScenarios,
   runCampaignLiveScenarios,
+  runContactFieldLiveScenarios,
   runContactLiveScenarios,
   runListLiveScenarios,
   runDomainLiveScenarios,
+  runEventLiveScenarios,
   runMessageLiveScenarios,
   runRouteLiveScenarios,
   runSegmentLiveScenarios,
@@ -537,6 +543,53 @@ async function executeLiveAcceptance({ candidate, AhaSendClient, apiKey, account
           contactEmail: `sdk-live-segment+${suffix}@${config.suppressionDomain}`,
           segmentName: `SDK live segment ${suffix}`,
           updatedSegmentName: `Updated SDK live segment ${suffix}`,
+          pagination,
+        }),
+      ),
+    ),
+  );
+  runs.push(
+    collectRun(
+      "contact field scenarios",
+      await runContactFieldLiveScenarios(
+        createContactFieldScenarioRegistry({
+          profile,
+          client,
+          key: `sdk_live_${suffix.replaceAll("-", "_")}`,
+          label: `SDK live field ${suffix.slice(0, 8)}`,
+          updatedLabel: `SDK live field ${suffix.slice(0, 8)} renamed`,
+        }),
+      ),
+    ),
+  );
+  runs.push(
+    collectRun(
+      "event scenarios",
+      await runEventLiveScenarios(
+        createEventScenarioRegistry({
+          profile,
+          client,
+          contactEmail: `sdk-live-event+${suffix}@${config.suppressionDomain}`,
+          // Every run sends its events under this one name, which stays on the account.
+          eventName: "sdk-live.event",
+          savedEventName: `sdk-live.saved.${suffix}`,
+          pagination,
+        }),
+      ),
+    ),
+  );
+  runs.push(
+    collectRun(
+      "automation scenarios",
+      await runAutomationLiveScenarios(
+        createAutomationScenarioRegistry({
+          profile,
+          client,
+          contactEmail: `sdk-live-automation+${suffix}@${config.suppressionDomain}`,
+          automationName: `SDK live automation ${suffix}`,
+          updatedAutomationName: `Updated SDK live automation ${suffix}`,
+          triggerEvent: `sdk-live.automation.${suffix}`,
+          waitEvent: `sdk-live.automation.${suffix}.done`,
           pagination,
         }),
       ),

@@ -33,15 +33,17 @@ Put a required-reviewer protection rule on `npm-latest` at minimum. `live-gates`
 mutates a real account, so `live-release` deserves one too.
 
 **What live-gates actually does.** The live report needs a passed result for all
-110 operations, and live acceptance exercises every one of them against a real
+143 operations, and live acceptance exercises every one of them against a real
 account. It does **not** deliver mail: every send sets `sandbox: true`, and
 `requireSandboxMessageRequest` in `scripts/live-acceptance.mjs` refuses to run a
 request without it. No campaign is ever sent or test-sent: the campaign send and
 test are checked only through their refusals (see below). Routes and webhooks
 are created `enabled: false`. What it _does_ do to the real account: creates and
-deletes domains, routes, webhooks, SMTP credentials, API keys, contacts, lists,
-segments, templates, campaign templates, campaigns, suppressions and sub-accounts; updates
-the account settings (only the `about` text, which is restored afterwards — the
+deletes domains, routes, webhooks, SMTP credentials, API keys, contacts, contact
+fields, lists, segments, automations with their test runs, saved event names,
+templates, campaign templates, campaigns, suppressions and sub-accounts; sends
+custom events of a disposable contact; updates the account settings (only the
+`about` text, which is restored afterwards — the
 `createAccountScenarioRegistry` call in `scripts/run-live-acceptance.mjs`);
 wipes all suppressions for `suppressionDomain` (`methods.wipe({ domain })`); and
 adds then removes a real account member. Treat it as destructive to the account,
@@ -61,11 +63,15 @@ paused or unpaused, so the run changes nothing there.
 The run therefore needs a server that has the domain sending type and pause fields,
 the unpause route, the template send route, the template write routes, the
 template default sender, the message `template_id`, the campaign routes, the
-segment routes and the email statistics route: deploy the API before tagging a
-release that includes them, or live-gates fails on `getDomains`, `createDomain`,
-`unpauseSubAccountDomain`, `listTemplates`, `getTemplate`, `createTemplateMessage`,
-`createTemplate`, `getMessages`, `getMessage`, `createCampaignTemplate`,
-`createSegment` and `getEmailStatistics`.
+segment routes, the email statistics route and the contact field, event and
+automation routes: deploy the API before tagging a release that includes them,
+or live-gates fails on `getDomains`, `createDomain`, `unpauseSubAccountDomain`,
+`listTemplates`, `getTemplate`, `createTemplateMessage`, `createTemplate`,
+`getMessages`, `getMessage`, `createCampaignTemplate`, `createSegment`,
+`getEmailStatistics`, `createContactField`, `sendEvent` and `createAutomation`.
+The account also needs automations switched on: without them the event and
+automation routes answer 404 even when the API is deployed and the key holds
+every scope, and live-gates fails on `sendEvent` and `createAutomation`.
 
 The statistics scenarios call each statistics method with the authorized sender
 domain, with the unauthorized one, and with both, and require the last two to
@@ -155,17 +161,58 @@ build holds it, so those two scenarios try again a few times, ten seconds apart.
 Cleanup deletes the contact and finds the segment by either name, so a segment
 whose create response was lost is still removed.
 
+The contact field scenarios create one field with a unique `sdk_live_` key and
+the `string` type, read it, list it, change its label, which must keep its key
+and type, and delete it. Cleanup deletes the field by its key, so a field whose
+create response was lost is still removed.
+
+The event scenarios send one custom event that names a plus-addressed contact
+under `suppressionDomain` by its address, which makes the contact, then a batch
+of two events of that contact, one by its ID and one by its address; the API
+must store both. A new event can take a few seconds to show in the event
+list, so they read the contact's events until all three are there, a few
+times, five seconds apart, and then list them through the iterator too. They
+list the event names, save a run-unique name with one field type, read it and
+delete it. Every run sends its events under the one name `sdk-live.event`, and
+the run keeps that name on the account by design: a name with events cannot be
+deleted, it leaves the account by itself 180 days after its last event, and
+deleting the contact does not clear it. A run-unique name for the sends would
+leave a new name behind on every run, and an account holds at most 500 event
+names. Cleanup deletes the contact, whose events the API then removes in the
+background, and the saved name.
+
+The automation scenarios create one plus-addressed contact under
+`suppressionDomain` and one uniquely named transactional automation. Its
+trigger and wait events have run-unique names that no one sends, so no real run
+starts. Its definition waits a day, waits up to a day for an event, waits again
+and exits; it has no email step, so a publish answers at once and nothing is
+delivered. They read the automation and list it, through the iterator too,
+update it with `ifRevision: 1`, list its versions, preview and simulate the
+definition, publish it with `ifRevision: 2`, pause and resume it, and start a
+sandbox test run of the published version for the contact. They list the runs
+of the automation and of the contact, move the test run through its steps with
+`runs.skipWait()` and `runs.sendEvent()`, cancel it, cancel all runs of the
+automation, read its statistics, stop it and delete it. A test run moves on by
+itself, shortly after its wait ends or is skipped, so the run reads each test
+run until it reaches its next step, a few times, five seconds apart. An
+automation can answer a write with 409 while it is being changed, so the
+update, the publish, the pause, the resume, the stop, the cancel of all runs
+and the delete try again a few times, ten seconds apart; the create, the test
+and the run controls are sent once. Cleanup cancels the automation's runs and
+deletes it, finding it by either name when its create response was lost, and
+deletes the contact.
+
 One caveat the repo cannot verify: adding an account member is a platform
 action, so AhaSend itself may email an invitation to `disposableMailbox`. "Sends
 no real mail" covers the messages and campaign APIs, which this repo controls — not that.
 
 ### Secrets
 
-| Secret                     | Consumed by  | Notes                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                              |
-| -------------------------- | ------------ | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ |
-| `AHASEND_API_KEY`          | `live-gates` | Needs **every** scope — live acceptance exercises every operation that has a scenario, and a missing scope fails mid-run as a 403. The ones habitually left off a broad key: `contacts:read`, `contacts:write`, `contacts:delete`, `lists:read`, `lists:write`, `lists:delete`, `templates:read`, `templates:write`, `templates:delete`, `campaigns:read`, `campaigns:write`, `campaigns:delete`, `campaigns:send`, `segments:read`, `segments:write`, `segments:delete`, `suppressions:wipe` (deliberately separate from `suppressions:delete`), the `sub-accounts:*` family (read/write/delete/suspend/usage), and `sub-account-api-keys:*` (read/write/delete). |
-| `AHASEND_ACCOUNT_ID`       | `live-gates` | The account the live scenarios run against.                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                        |
-| `AHASEND_LIVE_CONFIG_JSON` | `live-gates` | Schema below. Validated with **exact** key matching.                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                               |
+| Secret                     | Consumed by  | Notes                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                    |
+| -------------------------- | ------------ | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ |
+| `AHASEND_API_KEY`          | `live-gates` | Needs **every** scope — live acceptance exercises every operation that has a scenario, and a missing scope fails mid-run as a 403. The ones habitually left off a broad key: `contacts:read`, `contacts:write`, `contacts:delete`, `lists:read`, `lists:write`, `lists:delete`, `templates:read`, `templates:write`, `templates:delete`, `campaigns:read`, `campaigns:write`, `campaigns:delete`, `campaigns:send`, `segments:read`, `segments:write`, `segments:delete`, `contact-fields:read`, `contact-fields:write`, `contact-fields:delete`, `events:send`, `events:read`, `events:write`, `events:delete`, `automations:read`, `automations:write`, `automations:delete`, `suppressions:wipe` (deliberately separate from `suppressions:delete`), the `sub-accounts:*` family (read/write/delete/suspend/usage), and `sub-account-api-keys:*` (read/write/delete). |
+| `AHASEND_ACCOUNT_ID`       | `live-gates` | The account the live scenarios run against.                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                              |
+| `AHASEND_LIVE_CONFIG_JSON` | `live-gates` | Schema below. Validated with **exact** key matching.                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                     |
 
 ### npm trusted publishing
 
