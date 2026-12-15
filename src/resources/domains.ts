@@ -142,8 +142,8 @@ export interface DomainsClient {
 
   /**
    * Delete a domain by domain name. While sending from the domain is paused, the API refuses the
-   * delete with HTTP 403 (`AhaSendPermissionError`). A domain that automations use answers 409
-   * (`AhaSendConflictError`), with a message that names them.
+   * delete with HTTP 403 (`AhaSendPermissionError`). A domain that automations or sign-up forms
+   * use answers 409 (`AhaSendConflictError`), with a message that names them.
    */
   delete(domain: string, options?: RequestOptions): AhaSendPromise<SuccessResponse>;
 

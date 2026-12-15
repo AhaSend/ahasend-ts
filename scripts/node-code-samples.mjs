@@ -818,6 +818,118 @@ const page = await client.contacts.lists.list(idOrEmail, { subscription_status: 
 console.log("Contact lists listed.", { count: page.data.length });`,
   ),
   entry(
+    "getConsentRecords",
+    "GET /v2/accounts/{account_id}/consent-records",
+    "client.consentRecords.list",
+    `// Records of deleted contacts are listed too, newest first.
+const page = await client.consentRecords.list({ email: "User+Tag@Example.COM", limit: 20 });
+console.log("Consent records listed.", { count: page.data.length });`,
+  ),
+  entry(
+    "getConsentRecord",
+    "GET /v2/accounts/{account_id}/consent-records/{record_id}",
+    "client.consentRecords.get",
+    `const recordId = "00000000-0000-4000-8000-000000000022";
+const record = await client.consentRecords.get(recordId);
+console.log("Consent record found.", {
+  id: record.id,
+  source: record.source,
+  lists: record.lists.length,
+});`,
+  ),
+  entry(
+    "getForms",
+    "GET /v2/accounts/{account_id}/forms",
+    "client.forms.list",
+    `const page = await client.forms.list({ limit: 20 });
+console.log("Forms listed.", { count: page.data.length });`,
+  ),
+  entry(
+    "createForm",
+    "POST /v2/accounts/{account_id}/forms",
+    "client.forms.create",
+    `// The SDK sends a fresh Idempotency-Key automatically and reuses it on its own retries.
+// The fields left out come from the account's Branding and the texts of the form's language.
+const form = await client.forms.create({
+  name: "Newsletter sign-up",
+  list_ids: ["00000000-0000-4000-8000-000000000010"],
+  from: { email: "news@example.com", name: "Example News" },
+  content: {
+    heading: "Get our newsletter",
+    privacy_url: "https://example.com/privacy",
+  },
+});
+// A new form is off until it is published.
+console.log("Form created.", { id: form.id, state: form.state });`,
+  ),
+  entry(
+    "getForm",
+    "GET /v2/accounts/{account_id}/forms/{form_id}",
+    "client.forms.get",
+    `const formId = "00000000-0000-4000-8000-000000000021";
+const form = await client.forms.get(formId);
+// publish is null when the last publish went through, or there was none.
+console.log("Form found.", {
+  id: form.id,
+  state: form.state,
+  publishStatus: form.publish?.status,
+  page: form.urls.page,
+});`,
+  ),
+  entry(
+    "updateForm",
+    "PUT /v2/accounts/{account_id}/forms/{form_id}",
+    "client.forms.update",
+    `// The SDK sends a fresh Idempotency-Key automatically and reuses it on its own retries.
+const formId = "00000000-0000-4000-8000-000000000021";
+// Only the named fields change; visitors see them after the next publish.
+const form = await client.forms.update(formId, {
+  content: { heading: "Join our newsletter" },
+  design: { button: "#0b5fff" },
+});
+console.log("Form updated.", { id: form.id, unpublishedChanges: form.unpublished_changes });`,
+  ),
+  entry(
+    "deleteForm",
+    "DELETE /v2/accounts/{account_id}/forms/{form_id}",
+    "client.forms.delete",
+    `const formId = "00000000-0000-4000-8000-000000000021";
+const result = await client.forms.delete(formId);
+console.log("Form deleted.", { message: result.message });`,
+  ),
+  entry(
+    "publishForm",
+    "POST /v2/accounts/{account_id}/forms/{form_id}/publish",
+    "client.forms.publish",
+    `// The SDK sends a fresh Idempotency-Key automatically and reuses it on its own retries.
+const formId = "00000000-0000-4000-8000-000000000021";
+// A content check may run first; read the form again until publish.status is not "publishing".
+const form = await client.forms.publish(formId);
+console.log("Form publish started.", {
+  state: form.state,
+  publishStatus: form.publish?.status,
+});`,
+  ),
+  entry(
+    "turnOnForm",
+    "POST /v2/accounts/{account_id}/forms/{form_id}/turn-on",
+    "client.forms.turnOn",
+    `// The SDK sends a fresh Idempotency-Key automatically and reuses it on its own retries.
+const formId = "00000000-0000-4000-8000-000000000021";
+const form = await client.forms.turnOn(formId);
+console.log("Form turned on.", { id: form.id, state: form.state });`,
+  ),
+  entry(
+    "turnOffForm",
+    "POST /v2/accounts/{account_id}/forms/{form_id}/turn-off",
+    "client.forms.turnOff",
+    `// The SDK sends a fresh Idempotency-Key automatically and reuses it on its own retries.
+const formId = "00000000-0000-4000-8000-000000000021";
+// The form's page and embed then say that sign-ups are closed.
+const form = await client.forms.turnOff(formId);
+console.log("Form turned off.", { id: form.id, state: form.state });`,
+  ),
+  entry(
     "getSegments",
     "GET /v2/accounts/{account_id}/segments",
     "client.segments.list",

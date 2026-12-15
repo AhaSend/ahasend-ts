@@ -56,11 +56,12 @@ export interface RequestOptions {
   /** Per-call restriction of the configured retry policy. */
   retry?: false | Partial<RetryConfig>;
   /**
-   * Resource clients set this on the 34 spec-documented idempotency
+   * Resource clients set this on the 39 spec-documented idempotency
    * endpoints (the create, batch, template publish and restore operations,
-   * the contact field and automation creates among them, the message and
-   * event sends, the template, campaign template and campaign updates, the
-   * campaign duplicate, send, unschedule and test, and the automation test)
+   * the contact field, automation and form creates among them, the message
+   * and event sends, the template, campaign template, campaign and form
+   * updates, the campaign duplicate, send, unschedule and test, the
+   * automation test, and the form publish, turn on and turn off)
    * so the transport layer will inject an `Idempotency-Key` when the caller
    * hasn't supplied one.
    * Other POSTs — notably `domains.checkDns()` and inbound webhook

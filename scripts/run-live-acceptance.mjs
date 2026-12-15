@@ -10,6 +10,7 @@ import {
   createAutomationScenarioRegistry,
   createCampaignScenarioRegistry,
   createContactFieldScenarioRegistry,
+  createFormScenarioRegistry,
   createContactScenarioRegistry,
   createListScenarioRegistry,
   createDomainScenarioRegistry,
@@ -32,6 +33,7 @@ import {
   runAutomationLiveScenarios,
   runCampaignLiveScenarios,
   runContactFieldLiveScenarios,
+  runFormLiveScenarios,
   runContactLiveScenarios,
   runListLiveScenarios,
   runDomainLiveScenarios,
@@ -528,6 +530,24 @@ async function executeLiveAcceptance({ candidate, AhaSendClient, apiKey, account
             `sdk-live-list-batch+${suffix}@${config.suppressionDomain}`,
           ],
           unknownEmail: `sdk-live-list-absent+${suffix}@${config.suppressionDomain}`,
+          pagination,
+        }),
+      ),
+    ),
+  );
+  runs.push(
+    collectRun(
+      "form scenarios",
+      await runFormLiveScenarios(
+        createFormScenarioRegistry({
+          profile,
+          client,
+          senderEmail: `sdk-live-form@${config.verifiedDomain}`,
+          privacyUrl: `https://${config.verifiedDomain}/privacy`,
+          listName: `SDK live form list ${suffix}`,
+          formName: `SDK live form ${suffix}`,
+          updatedFormName: `Updated SDK live form ${suffix}`,
+          contactEmail: `sdk-live-consent+${suffix}@${config.suppressionDomain}`,
           pagination,
         }),
       ),

@@ -136,6 +136,31 @@ interface PublicSchemaContracts {
   BatchAddListContactsResponse: SDK.BatchAddListContactsResponse;
   PaginatedContactListsResponse: Awaited<ReturnType<SDK.ListsClient["list"]>>;
   PaginatedListContactsResponse: Awaited<ReturnType<SDK.ListContactsClient["list"]>>;
+  // The wire schema is nullable as a whole; the public request fields add the null themselves.
+  ListContactConsent: SDK.ListContactConsent | null;
+  ListContactAddResult: SDK.ListContactAddResult;
+  ConsentRecord: SDK.ConsentRecord;
+  ConsentRecordEmail: SDK.ConsentRecordEmail;
+  ConsentRecordList: SDK.ConsentRecordList;
+  PaginatedConsentRecordsResponse: SDK.PaginatedResponse<SDK.ConsentRecord>;
+  Form: SDK.Form;
+  FormSender: SDK.FormSender;
+  FormContent: SDK.FormContent;
+  FormField: SDK.FormField;
+  FormFooterLink: SDK.FormFooterLink;
+  FormDesign: SDK.FormDesign;
+  FormTexts: SDK.FormTexts;
+  FormURLs: SDK.FormURLs;
+  FormPublish: SDK.FormPublish;
+  FormSenderInput: SDK.FormSenderInput;
+  FormContentInput: SDK.FormContentInput;
+  FormFieldInput: SDK.FormFieldInput;
+  FormFooterLinkInput: SDK.FormFooterLinkInput;
+  FormDesignInput: SDK.FormDesignInput;
+  FormTextsInput: SDK.FormTextsInput;
+  CreateFormRequest: SDK.CreateFormRequest;
+  UpdateFormRequest: SDK.UpdateFormRequest;
+  PaginatedFormsResponse: SDK.PaginatedResponse<SDK.Form>;
   Segment: SDK.Segment;
   SegmentDetail: SDK.SegmentDetail;
   SegmentDefinition: SDK.SegmentDefinition;
@@ -277,6 +302,10 @@ interface ReadonlyPublicSchemaRefinements {
   UpdateContactListRequest: "tags is readonly in the public request model";
   CreateCampaignRequest: "the audience ID arrays are readonly in the public request model";
   UpdateCampaignRequest: "the audience ID arrays are readonly in the public request model";
+  CreateFormRequest: "list_ids and the content arrays are readonly in the public request model";
+  UpdateFormRequest: "list_ids and the content arrays are readonly in the public request model";
+  FormContentInput: "fields, their options and footer are readonly in the public request model";
+  FormFieldInput: "options is readonly in the public request model";
   AutomationDefinition: "triggers, exit_on and steps are readonly in the public definition";
   AutomationConditionGroup: "conditions is readonly in the public definition";
   AutomationNestedConditionGroup: "conditions is readonly in the public definition";
@@ -363,6 +392,21 @@ type ListPageFetchersAcceptedBySharedPaginator = [
     Extends<
       (params: SDK.ListContactListsParams) => ReturnType<SDK.ContactListsClient["list"]>,
       Parameters<typeof paginate<SDK.ListContact, SDK.ListContactListsParams>>[0]
+    >
+  >,
+];
+
+type FormPageFetchersAcceptedBySharedPaginator = [
+  Expect<
+    Extends<
+      (params: SDK.ListFormsParams) => ReturnType<SDK.FormsClient["list"]>,
+      Parameters<typeof paginate<SDK.Form, SDK.ListFormsParams>>[0]
+    >
+  >,
+  Expect<
+    Extends<
+      (params: SDK.ListConsentRecordsParams) => ReturnType<SDK.ConsentRecordsClient["list"]>,
+      Parameters<typeof paginate<SDK.ConsentRecord, SDK.ListConsentRecordsParams>>[0]
     >
   >,
 ];
@@ -484,6 +528,8 @@ type ClientSignatures = [
   Expect<Equal<SDK.AhaSendClient["statistics"], Readonly<SDK.StatisticsClient>>>,
   Expect<Equal<SDK.AhaSendClient["contacts"], Readonly<SDK.ContactsClient>>>,
   Expect<Equal<SDK.AhaSendClient["lists"], Readonly<SDK.ListsClient>>>,
+  Expect<Equal<SDK.AhaSendClient["forms"], Readonly<SDK.FormsClient>>>,
+  Expect<Equal<SDK.AhaSendClient["consentRecords"], Readonly<SDK.ConsentRecordsClient>>>,
   Expect<Equal<SDK.AhaSendClient["segments"], Readonly<SDK.SegmentsClient>>>,
   Expect<Equal<SDK.AhaSendClient["contactFields"], Readonly<SDK.ContactFieldsClient>>>,
   Expect<Equal<SDK.AhaSendClient["events"], Readonly<SDK.EventsClient>>>,
@@ -1134,7 +1180,7 @@ type ListSignatures = [
         idOrEmail: string,
         body?: SDK.UpsertListContactRequest,
         options?: SDK.RequestOptions,
-      ) => SDK.AhaSendPromise<SDK.ListContact>
+      ) => SDK.AhaSendPromise<SDK.ListContactAddResult>
     >
   >,
   Expect<
@@ -1165,7 +1211,7 @@ declare const listResult: SDK.AhaSendPromise<SDK.ContactList>;
 declare const listDeleteResult: SDK.AhaSendPromise<SDK.SuccessResponse>;
 declare const listContactPageResult: SDK.AhaSendPromise<SDK.PaginatedResponse<SDK.ListContact>>;
 declare const listContactIteratorResult: AsyncGenerator<SDK.ListContact, void, undefined>;
-declare const listContactResult: SDK.AhaSendPromise<SDK.ListContact>;
+declare const listContactResult: SDK.AhaSendPromise<SDK.ListContactAddResult>;
 declare const listContactBatchResult: SDK.AhaSendPromise<SDK.BatchAddListContactsResponse>;
 
 const structuralListContactMock: SDK.ListContactsClient = {
@@ -1184,6 +1230,131 @@ const structuralListMock: SDK.ListsClient = {
   update: () => listResult,
   delete: () => listDeleteResult,
   contacts: structuralListContactMock,
+};
+
+type FormSignatures = [
+  Expect<
+    Equal<
+      SDK.FormsClient["list"],
+      (
+        params?: SDK.ListFormsParams,
+        options?: SDK.RequestOptions,
+      ) => SDK.AhaSendPromise<SDK.PaginatedResponse<SDK.Form>>
+    >
+  >,
+  Expect<
+    Equal<
+      SDK.FormsClient["iterate"],
+      (
+        params?: SDK.ListFormsParams,
+        options?: SDK.RequestOptions,
+      ) => AsyncGenerator<SDK.Form, void, undefined>
+    >
+  >,
+  Expect<
+    Equal<
+      SDK.FormsClient["create"],
+      (
+        body: SDK.CreateFormRequest,
+        options?: SDK.IdempotencyRequestOptions,
+      ) => SDK.AhaSendPromise<SDK.Form>
+    >
+  >,
+  Expect<
+    Equal<
+      SDK.FormsClient["get"],
+      (formId: SDK.UUID, options?: SDK.RequestOptions) => SDK.AhaSendPromise<SDK.Form>
+    >
+  >,
+  Expect<
+    Equal<
+      SDK.FormsClient["update"],
+      (
+        formId: SDK.UUID,
+        body: SDK.UpdateFormRequest,
+        options?: SDK.IdempotencyRequestOptions,
+      ) => SDK.AhaSendPromise<SDK.Form>
+    >
+  >,
+  Expect<
+    Equal<
+      SDK.FormsClient["delete"],
+      (formId: SDK.UUID, options?: SDK.RequestOptions) => SDK.AhaSendPromise<SDK.SuccessResponse>
+    >
+  >,
+  Expect<
+    Equal<
+      SDK.FormsClient["publish"],
+      (formId: SDK.UUID, options?: SDK.IdempotencyRequestOptions) => SDK.AhaSendPromise<SDK.Form>
+    >
+  >,
+  Expect<
+    Equal<
+      SDK.FormsClient["turnOn"],
+      (formId: SDK.UUID, options?: SDK.IdempotencyRequestOptions) => SDK.AhaSendPromise<SDK.Form>
+    >
+  >,
+  Expect<
+    Equal<
+      SDK.FormsClient["turnOff"],
+      (formId: SDK.UUID, options?: SDK.IdempotencyRequestOptions) => SDK.AhaSendPromise<SDK.Form>
+    >
+  >,
+  Expect<
+    Equal<
+      SDK.ConsentRecordsClient["list"],
+      (
+        params?: SDK.ListConsentRecordsParams,
+        options?: SDK.RequestOptions,
+      ) => SDK.AhaSendPromise<SDK.PaginatedResponse<SDK.ConsentRecord>>
+    >
+  >,
+  Expect<
+    Equal<
+      SDK.ConsentRecordsClient["iterate"],
+      (
+        params?: SDK.ListConsentRecordsParams,
+        options?: SDK.RequestOptions,
+      ) => AsyncGenerator<SDK.ConsentRecord, void, undefined>
+    >
+  >,
+  Expect<
+    Equal<
+      SDK.ConsentRecordsClient["get"],
+      (recordId: SDK.UUID, options?: SDK.RequestOptions) => SDK.AhaSendPromise<SDK.ConsentRecord>
+    >
+  >,
+  Expect<Equal<SDK.ContactList["opt_in"], SDK.ListOptIn>>,
+  Expect<Equal<SDK.ContactList["form_id"], string | null>>,
+  Expect<Equal<SDK.UpsertListContactRequest["consent"], SDK.ListContactConsent | null | undefined>>,
+  Expect<Equal<SDK.CreateFormRequest["list_ids"], readonly SDK.UUID[]>>,
+  Expect<Equal<SDK.Form["publish"], SDK.FormPublish | null>>,
+];
+
+declare const formPageResult: SDK.AhaSendPromise<SDK.PaginatedResponse<SDK.Form>>;
+declare const formIteratorResult: AsyncGenerator<SDK.Form, void, undefined>;
+declare const formResult: SDK.AhaSendPromise<SDK.Form>;
+declare const formDeleteResult: SDK.AhaSendPromise<SDK.SuccessResponse>;
+declare const consentRecordPageResult: SDK.AhaSendPromise<SDK.PaginatedResponse<SDK.ConsentRecord>>;
+declare const consentRecordIteratorResult: AsyncGenerator<SDK.ConsentRecord, void, undefined>;
+declare const consentRecordResult: SDK.AhaSendPromise<SDK.ConsentRecord>;
+
+const structuralFormMock: SDK.FormsClient = {
+  list: () => formPageResult,
+  iterate: () => formIteratorResult,
+  create: () => formResult,
+  get: () => formResult,
+  update: () => formResult,
+  delete: () => formDeleteResult,
+  publish: () => formResult,
+  turnOn: () => formResult,
+  turnOff: () => formResult,
+};
+
+const structuralConsentRecordMock: SDK.ConsentRecordsClient = {
+  list: () => consentRecordPageResult,
+  iterate: () => consentRecordIteratorResult,
+  get: () => consentRecordResult,
 };
 
 type SegmentSignatures = [
@@ -2143,6 +2314,10 @@ export type DeclarationContracts = [
   SubAccountAPIKeySignatures,
   RefinementContracts,
   AutomationPageFetchersAcceptedBySharedPaginator,
+  FormPageFetchersAcceptedBySharedPaginator,
+  FormSignatures,
+  typeof structuralFormMock,
+  typeof structuralConsentRecordMock,
   typeof structuralMessageMock,
   typeof structuralAPIKeyMock,
   typeof structuralWebhookMock,

@@ -170,6 +170,20 @@ export interface paths {
     delete: operations["deleteListContact"];
   };
   "/v2/accounts/{account_id}/contacts/{id_or_email}/lists": { get: operations["getContactLists"] };
+  "/v2/accounts/{account_id}/consent-records": { get: operations["getConsentRecords"] };
+  "/v2/accounts/{account_id}/consent-records/{record_id}": { get: operations["getConsentRecord"] };
+  "/v2/accounts/{account_id}/forms": {
+    get: operations["getForms"];
+    post: operations["createForm"];
+  };
+  "/v2/accounts/{account_id}/forms/{form_id}": {
+    get: operations["getForm"];
+    put: operations["updateForm"];
+    delete: operations["deleteForm"];
+  };
+  "/v2/accounts/{account_id}/forms/{form_id}/publish": { post: operations["publishForm"] };
+  "/v2/accounts/{account_id}/forms/{form_id}/turn-on": { post: operations["turnOnForm"] };
+  "/v2/accounts/{account_id}/forms/{form_id}/turn-off": { post: operations["turnOffForm"] };
   "/v2/accounts/{account_id}/segments": {
     get: operations["getSegments"];
     post: operations["createSegment"];
@@ -1113,6 +1127,8 @@ export interface components {
       name: string;
       description: string;
       tags: Array<string>;
+      opt_in: "single" | "double";
+      form_id: string | null;
       contact_count: number;
     };
     EmbeddedContactList: {
@@ -1123,16 +1139,22 @@ export interface components {
       name: string;
       description: string;
       tags: Array<string>;
+      opt_in: "single" | "double";
+      form_id: string | null;
     };
     CreateContactListRequest: {
       name: string;
       description?: string | null | undefined;
       tags?: Array<string> | null | undefined;
+      opt_in?: "single" | "double" | null | undefined;
+      form_id?: string | null | undefined;
     };
     UpdateContactListRequest: {
       name?: string | null | undefined;
       description?: string | null | undefined;
       tags?: Array<string> | null | undefined;
+      opt_in?: "single" | "double" | null | undefined;
+      form_id?: string | null | undefined;
     };
     ListContact: {
       object: "list_contact";
@@ -1149,10 +1171,32 @@ export interface components {
     };
     UpsertListContactRequest: {
       subscription_status?: "confirmed" | "unconfirmed" | "unsubscribed" | null | undefined;
+      consent?: components["schemas"]["ListContactConsent"] | undefined;
+    };
+    ListContactConsent: {
+      given_at: string;
+      text: string;
+      page_url?: string | null | undefined;
+      ip?: string | null | undefined;
+    } | null;
+    ListContactAddResult: {
+      object: "list_contact";
+      list_id: string;
+      contact_id: string;
+      email: string;
+      subscription_status: "unconfirmed" | "confirmed" | "unsubscribed" | "complained";
+      subscribed_at: string | null;
+      unsubscribed_at: string | null;
+      created_at: string;
+      updated_at: string;
+      confirmation_email: boolean;
+      consent_record_id: string | null;
     };
     BatchAddListContactInput: {
       email?: string | null | undefined;
       id?: string | null | undefined;
+      subscription_status?: "confirmed" | "unconfirmed" | "unsubscribed" | null | undefined;
+      consent?: components["schemas"]["ListContactConsent"] | undefined;
     };
     BatchAddListContactsRequest: {
       data: ReadonlyArray<components["schemas"]["BatchAddListContactInput"]>;
@@ -1164,6 +1208,8 @@ export interface components {
       outcome: "added" | "already_member" | "not_found" | "invalid";
       membership?: components["schemas"]["ListContact"];
       reason?: string;
+      confirmation_email: boolean;
+      consent_record_id: string | null;
     };
     BatchAddListContactsResponse: {
       object: "list";
@@ -1180,6 +1226,320 @@ export interface components {
     PaginatedListContactsResponse: {
       object: "list";
       data: Array<components["schemas"]["ListContact"]>;
+      pagination: components["schemas"]["ContactPagination"];
+    };
+    ConsentRecord: {
+      object: "consent_record";
+      id: string;
+      source: "form" | "api" | "preference_page";
+      form_id: string | null;
+      form_name: string | null;
+      contact_id: string | null;
+      contact_exists: boolean;
+      email: string;
+      language: string;
+      consent_text: string;
+      consent_box: boolean;
+      page_url: string | null;
+      signed_up_at: string;
+      signup_ip: string | null;
+      confirmation_email: components["schemas"]["ConsentRecordEmail"] | null;
+      confirmed_at: string | null;
+      confirmed_ip: string | null;
+      lists: Array<components["schemas"]["ConsentRecordList"]>;
+      kept_until: string | null;
+      created_at: string;
+    };
+    ConsentRecordEmail: {
+      from_email: string;
+      from_name: string;
+      subject: string;
+      text: string;
+      sent_at: Array<string>;
+    };
+    ConsentRecordList: {
+      list_id: string;
+      list_name: string;
+      ended_at: string | null;
+      end_reason:
+        | "unsubscribed"
+        | "complained"
+        | "unconfirmed"
+        | "removed"
+        | "contact_deleted"
+        | "list_deleted"
+        | null;
+    };
+    PaginatedConsentRecordsResponse: {
+      object: "list";
+      data: Array<components["schemas"]["ConsentRecord"]>;
+      pagination: components["schemas"]["ContactPagination"];
+    };
+    Form: {
+      object: "form";
+      id: string;
+      page_name: string;
+      name: string;
+      language:
+        | "en"
+        | "bg"
+        | "cs"
+        | "da"
+        | "de"
+        | "el"
+        | "es"
+        | "et"
+        | "fi"
+        | "fr"
+        | "hr"
+        | "hu"
+        | "it"
+        | "lt"
+        | "lv"
+        | "nb"
+        | "nl"
+        | "pl"
+        | "pt"
+        | "ro"
+        | "sk"
+        | "sl"
+        | "sv";
+      state: "off" | "live";
+      list_ids: Array<string>;
+      let_choose: boolean;
+      from: components["schemas"]["FormSender"];
+      content: components["schemas"]["FormContent"];
+      design: components["schemas"]["FormDesign"];
+      opt_in: "double" | "single";
+      single_accepted_by: string;
+      single_accepted_at: string | null;
+      texts: components["schemas"]["FormTexts"];
+      after: "message" | "redirect";
+      redirect_url: string;
+      urls: components["schemas"]["FormURLs"];
+      embed_code: string;
+      html_code: string;
+      unpublished_changes: boolean;
+      published_at: string | null;
+      publish: components["schemas"]["FormPublish"] | null;
+      signups: number;
+      confirmations: number;
+      created_at: string;
+      updated_at: string;
+    };
+    FormSender: {
+      email: string;
+      name: string;
+    };
+    FormContent: {
+      show_logo: boolean;
+      overline: string;
+      heading: string;
+      text: string;
+      fields: Array<components["schemas"]["FormField"]>;
+      button: string;
+      consent: string;
+      consent_box: boolean;
+      privacy_url: string;
+      notes: string;
+      footer: Array<components["schemas"]["FormFooterLink"]>;
+    };
+    FormField: {
+      source: "email" | "first_name" | "last_name" | "contact_field";
+      key?: string;
+      label: string;
+      placeholder: string;
+      type: "text" | "select" | "number" | "boolean" | "date";
+      required: boolean;
+      options: Array<string>;
+    };
+    FormFooterLink: {
+      label: string;
+      url: string;
+    };
+    FormDesign: {
+      background: string;
+      image: string | null;
+      image_place: "behind" | "beside";
+      image_shade: number;
+      logo: string | null;
+      card: boolean;
+      card_color: string;
+      text: string;
+      accent: string;
+      button: string;
+      button_text: string;
+      field_background: string;
+      field_border: string;
+      heading_font: string;
+      body_font: string;
+      heading_size: "s" | "m" | "l";
+      logo_size: "s" | "m" | "l";
+      align: "center" | "left";
+      corners: number;
+      button_place: "inside" | "beside" | "below";
+      embed_layout: "full" | "compact";
+      embed_clear: boolean;
+    };
+    FormTexts: {
+      inbox_heading: string;
+      inbox_text: string;
+      email_subject: string;
+      email_text: string;
+      email_button: string;
+      thanks_heading: string;
+      thanks_text: string;
+    };
+    FormURLs: {
+      page: string;
+      embed_script: string;
+    };
+    FormPublish: {
+      status: "publishing" | "failed" | "not_run" | "changed" | "blocked";
+      message: string;
+    };
+    FormSenderInput: {
+      email?: string | null | undefined;
+      name?: string | null | undefined;
+    };
+    FormContentInput: {
+      show_logo?: boolean | undefined;
+      overline?: string | null | undefined;
+      heading?: string | null | undefined;
+      text?: string | null | undefined;
+      fields?: Array<components["schemas"]["FormFieldInput"]> | null | undefined;
+      button?: string | null | undefined;
+      consent?: string | null | undefined;
+      consent_box?: boolean | undefined;
+      privacy_url?: string | null | undefined;
+      notes?: string | null | undefined;
+      footer?: Array<components["schemas"]["FormFooterLinkInput"]> | null | undefined;
+    };
+    FormFieldInput: {
+      source?: "email" | "first_name" | "last_name" | "contact_field" | undefined;
+      key?: string | undefined;
+      label?: string | undefined;
+      placeholder?: string | undefined;
+      type?: "text" | "select" | "number" | "boolean" | "date" | undefined;
+      required?: boolean | undefined;
+      options?: Array<string> | undefined;
+    };
+    FormFooterLinkInput: {
+      label?: string | undefined;
+      url?: string | undefined;
+    };
+    FormDesignInput: {
+      background?: string | null | undefined;
+      image?: string | null | undefined;
+      image_place?: "behind" | "beside" | undefined;
+      image_shade?: number | null | undefined;
+      logo?: string | null | undefined;
+      card?: boolean | undefined;
+      card_color?: string | null | undefined;
+      text?: string | null | undefined;
+      accent?: string | null | undefined;
+      button?: string | null | undefined;
+      button_text?: string | null | undefined;
+      field_background?: string | null | undefined;
+      field_border?: string | null | undefined;
+      heading_font?: string | null | undefined;
+      body_font?: string | null | undefined;
+      heading_size?: "s" | "m" | "l" | undefined;
+      logo_size?: "s" | "m" | "l" | undefined;
+      align?: "center" | "left" | undefined;
+      corners?: number | null | undefined;
+      button_place?: "inside" | "beside" | "below" | undefined;
+      embed_layout?: "full" | "compact" | undefined;
+      embed_clear?: boolean | undefined;
+    };
+    FormTextsInput: {
+      inbox_heading?: string | null | undefined;
+      inbox_text?: string | null | undefined;
+      email_subject?: string | null | undefined;
+      email_text?: string | null | undefined;
+      email_button?: string | null | undefined;
+      thanks_heading?: string | null | undefined;
+      thanks_text?: string | null | undefined;
+    };
+    CreateFormRequest: {
+      page_name?: string | null | undefined;
+      name: string;
+      language?:
+        | "en"
+        | "bg"
+        | "cs"
+        | "da"
+        | "de"
+        | "el"
+        | "es"
+        | "et"
+        | "fi"
+        | "fr"
+        | "hr"
+        | "hu"
+        | "it"
+        | "lt"
+        | "lv"
+        | "nb"
+        | "nl"
+        | "pl"
+        | "pt"
+        | "ro"
+        | "sk"
+        | "sl"
+        | "sv"
+        | undefined;
+      list_ids: Array<string>;
+      let_choose?: boolean | undefined;
+      from: components["schemas"]["FormSenderInput"];
+      content?: components["schemas"]["FormContentInput"] | undefined;
+      design?: components["schemas"]["FormDesignInput"] | undefined;
+      opt_in?: "double" | "single" | undefined;
+      texts?: components["schemas"]["FormTextsInput"] | undefined;
+      after?: "message" | "redirect" | undefined;
+      redirect_url?: string | null | undefined;
+    };
+    UpdateFormRequest: {
+      page_name?: string | null | undefined;
+      name?: string | null | undefined;
+      language?:
+        | "en"
+        | "bg"
+        | "cs"
+        | "da"
+        | "de"
+        | "el"
+        | "es"
+        | "et"
+        | "fi"
+        | "fr"
+        | "hr"
+        | "hu"
+        | "it"
+        | "lt"
+        | "lv"
+        | "nb"
+        | "nl"
+        | "pl"
+        | "pt"
+        | "ro"
+        | "sk"
+        | "sl"
+        | "sv"
+        | undefined;
+      list_ids?: Array<string> | null | undefined;
+      let_choose?: boolean | undefined;
+      from?: components["schemas"]["FormSenderInput"] | undefined;
+      content?: components["schemas"]["FormContentInput"] | undefined;
+      design?: components["schemas"]["FormDesignInput"] | undefined;
+      opt_in?: "double" | "single" | undefined;
+      texts?: components["schemas"]["FormTextsInput"] | undefined;
+      after?: "message" | "redirect" | undefined;
+      redirect_url?: string | null | undefined;
+    };
+    PaginatedFormsResponse: {
+      object: "list";
+      data: Array<components["schemas"]["Form"]>;
       pagination: components["schemas"]["ContactPagination"];
     };
     Segment: {
@@ -3613,6 +3973,7 @@ export interface operations {
       "401": { content: { "application/json": components["schemas"]["ErrorResponse"] } };
       "403": { content: { "application/json": components["schemas"]["ErrorResponse"] } };
       "404": { content: { "application/json": components["schemas"]["ErrorResponse"] } };
+      "409": { content: { "application/json": components["schemas"]["ErrorResponse"] } };
       "429": { content: { "application/json": components["schemas"]["ErrorResponse"] } };
       "500": { content: { "application/json": components["schemas"]["ErrorResponse"] } };
     };
@@ -3703,7 +4064,7 @@ export interface operations {
       content: { "application/json": components["schemas"]["UpsertListContactRequest"] };
     };
     responses: {
-      "200": { content: { "application/json": components["schemas"]["ListContact"] } };
+      "200": { content: { "application/json": components["schemas"]["ListContactAddResult"] } };
       "400": { content: { "application/json": components["schemas"]["ErrorResponse"] } };
       "401": { content: { "application/json": components["schemas"]["ErrorResponse"] } };
       "403": { content: { "application/json": components["schemas"]["ErrorResponse"] } };
@@ -3758,6 +4119,196 @@ export interface operations {
       "401": { content: { "application/json": components["schemas"]["ErrorResponse"] } };
       "403": { content: { "application/json": components["schemas"]["ErrorResponse"] } };
       "404": { content: { "application/json": components["schemas"]["ErrorResponse"] } };
+      "429": { content: { "application/json": components["schemas"]["ErrorResponse"] } };
+      "500": { content: { "application/json": components["schemas"]["ErrorResponse"] } };
+    };
+  };
+  getConsentRecords: {
+    parameters: {
+      path: {
+        account_id: string;
+      };
+      query: {
+        email?: string | undefined;
+        limit?: number | undefined;
+        after?: string | undefined;
+        before?: string | undefined;
+      };
+    };
+    responses: {
+      "200": {
+        content: { "application/json": components["schemas"]["PaginatedConsentRecordsResponse"] };
+      };
+      "400": { content: { "application/json": components["schemas"]["ErrorResponse"] } };
+      "401": { content: { "application/json": components["schemas"]["ErrorResponse"] } };
+      "403": { content: { "application/json": components["schemas"]["ErrorResponse"] } };
+      "429": { content: { "application/json": components["schemas"]["ErrorResponse"] } };
+      "500": { content: { "application/json": components["schemas"]["ErrorResponse"] } };
+    };
+  };
+  getConsentRecord: {
+    parameters: {
+      path: {
+        account_id: string;
+        record_id: string;
+      };
+    };
+    responses: {
+      "200": { content: { "application/json": components["schemas"]["ConsentRecord"] } };
+      "400": { content: { "application/json": components["schemas"]["ErrorResponse"] } };
+      "401": { content: { "application/json": components["schemas"]["ErrorResponse"] } };
+      "403": { content: { "application/json": components["schemas"]["ErrorResponse"] } };
+      "404": { content: { "application/json": components["schemas"]["ErrorResponse"] } };
+      "429": { content: { "application/json": components["schemas"]["ErrorResponse"] } };
+      "500": { content: { "application/json": components["schemas"]["ErrorResponse"] } };
+    };
+  };
+  getForms: {
+    parameters: {
+      path: {
+        account_id: string;
+      };
+      query: {
+        limit?: number | undefined;
+        after?: string | undefined;
+        before?: string | undefined;
+      };
+    };
+    responses: {
+      "200": { content: { "application/json": components["schemas"]["PaginatedFormsResponse"] } };
+      "400": { content: { "application/json": components["schemas"]["ErrorResponse"] } };
+      "401": { content: { "application/json": components["schemas"]["ErrorResponse"] } };
+      "403": { content: { "application/json": components["schemas"]["ErrorResponse"] } };
+      "429": { content: { "application/json": components["schemas"]["ErrorResponse"] } };
+      "500": { content: { "application/json": components["schemas"]["ErrorResponse"] } };
+    };
+  };
+  createForm: {
+    parameters: {
+      path: {
+        account_id: string;
+      };
+    };
+    requestBody: { content: { "application/json": components["schemas"]["CreateFormRequest"] } };
+    responses: {
+      "201": { content: { "application/json": components["schemas"]["Form"] } };
+      "400": { content: { "application/json": components["schemas"]["ErrorResponse"] } };
+      "401": { content: { "application/json": components["schemas"]["ErrorResponse"] } };
+      "403": { content: { "application/json": components["schemas"]["ErrorResponse"] } };
+      "409": { content: { "application/json": components["schemas"]["ErrorResponse"] } };
+      "422": { content: { "application/json": components["schemas"]["ErrorResponse"] } };
+      "429": { content: { "application/json": components["schemas"]["ErrorResponse"] } };
+      "500": { content: { "application/json": components["schemas"]["ErrorResponse"] } };
+    };
+  };
+  getForm: {
+    parameters: {
+      path: {
+        account_id: string;
+        form_id: string;
+      };
+    };
+    responses: {
+      "200": { content: { "application/json": components["schemas"]["Form"] } };
+      "400": { content: { "application/json": components["schemas"]["ErrorResponse"] } };
+      "401": { content: { "application/json": components["schemas"]["ErrorResponse"] } };
+      "403": { content: { "application/json": components["schemas"]["ErrorResponse"] } };
+      "404": { content: { "application/json": components["schemas"]["ErrorResponse"] } };
+      "429": { content: { "application/json": components["schemas"]["ErrorResponse"] } };
+      "500": { content: { "application/json": components["schemas"]["ErrorResponse"] } };
+    };
+  };
+  updateForm: {
+    parameters: {
+      path: {
+        account_id: string;
+        form_id: string;
+      };
+    };
+    requestBody: { content: { "application/json": components["schemas"]["UpdateFormRequest"] } };
+    responses: {
+      "200": { content: { "application/json": components["schemas"]["Form"] } };
+      "400": { content: { "application/json": components["schemas"]["ErrorResponse"] } };
+      "401": { content: { "application/json": components["schemas"]["ErrorResponse"] } };
+      "403": { content: { "application/json": components["schemas"]["ErrorResponse"] } };
+      "404": { content: { "application/json": components["schemas"]["ErrorResponse"] } };
+      "409": { content: { "application/json": components["schemas"]["ErrorResponse"] } };
+      "422": { content: { "application/json": components["schemas"]["ErrorResponse"] } };
+      "429": { content: { "application/json": components["schemas"]["ErrorResponse"] } };
+      "500": { content: { "application/json": components["schemas"]["ErrorResponse"] } };
+    };
+  };
+  deleteForm: {
+    parameters: {
+      path: {
+        account_id: string;
+        form_id: string;
+      };
+    };
+    responses: {
+      "200": { content: { "application/json": components["schemas"]["SuccessResponse"] } };
+      "400": { content: { "application/json": components["schemas"]["ErrorResponse"] } };
+      "401": { content: { "application/json": components["schemas"]["ErrorResponse"] } };
+      "403": { content: { "application/json": components["schemas"]["ErrorResponse"] } };
+      "404": { content: { "application/json": components["schemas"]["ErrorResponse"] } };
+      "409": { content: { "application/json": components["schemas"]["ErrorResponse"] } };
+      "429": { content: { "application/json": components["schemas"]["ErrorResponse"] } };
+      "500": { content: { "application/json": components["schemas"]["ErrorResponse"] } };
+    };
+  };
+  publishForm: {
+    parameters: {
+      path: {
+        account_id: string;
+        form_id: string;
+      };
+    };
+    responses: {
+      "200": { content: { "application/json": components["schemas"]["Form"] } };
+      "400": { content: { "application/json": components["schemas"]["ErrorResponse"] } };
+      "401": { content: { "application/json": components["schemas"]["ErrorResponse"] } };
+      "403": { content: { "application/json": components["schemas"]["ErrorResponse"] } };
+      "404": { content: { "application/json": components["schemas"]["ErrorResponse"] } };
+      "409": { content: { "application/json": components["schemas"]["ErrorResponse"] } };
+      "422": { content: { "application/json": components["schemas"]["ErrorResponse"] } };
+      "429": { content: { "application/json": components["schemas"]["ErrorResponse"] } };
+      "500": { content: { "application/json": components["schemas"]["ErrorResponse"] } };
+    };
+  };
+  turnOnForm: {
+    parameters: {
+      path: {
+        account_id: string;
+        form_id: string;
+      };
+    };
+    responses: {
+      "200": { content: { "application/json": components["schemas"]["Form"] } };
+      "400": { content: { "application/json": components["schemas"]["ErrorResponse"] } };
+      "401": { content: { "application/json": components["schemas"]["ErrorResponse"] } };
+      "403": { content: { "application/json": components["schemas"]["ErrorResponse"] } };
+      "404": { content: { "application/json": components["schemas"]["ErrorResponse"] } };
+      "409": { content: { "application/json": components["schemas"]["ErrorResponse"] } };
+      "422": { content: { "application/json": components["schemas"]["ErrorResponse"] } };
+      "429": { content: { "application/json": components["schemas"]["ErrorResponse"] } };
+      "500": { content: { "application/json": components["schemas"]["ErrorResponse"] } };
+    };
+  };
+  turnOffForm: {
+    parameters: {
+      path: {
+        account_id: string;
+        form_id: string;
+      };
+    };
+    responses: {
+      "200": { content: { "application/json": components["schemas"]["Form"] } };
+      "400": { content: { "application/json": components["schemas"]["ErrorResponse"] } };
+      "401": { content: { "application/json": components["schemas"]["ErrorResponse"] } };
+      "403": { content: { "application/json": components["schemas"]["ErrorResponse"] } };
+      "404": { content: { "application/json": components["schemas"]["ErrorResponse"] } };
+      "409": { content: { "application/json": components["schemas"]["ErrorResponse"] } };
+      "422": { content: { "application/json": components["schemas"]["ErrorResponse"] } };
       "429": { content: { "application/json": components["schemas"]["ErrorResponse"] } };
       "500": { content: { "application/json": components["schemas"]["ErrorResponse"] } };
     };

@@ -127,10 +127,12 @@ export class AhaSendClient {
     get automations(): Readonly<AutomationsClient>;
     get campaigns(): Readonly<CampaignsClient>;
     get campaignTemplates(): Readonly<CampaignTemplatesClient>;
+    get consentRecords(): Readonly<ConsentRecordsClient>;
     get contactFields(): Readonly<ContactFieldsClient>;
     get contacts(): Readonly<ContactsClient>;
     get domains(): Readonly<DomainsClient>;
     get events(): Readonly<EventsClient>;
+    get forms(): Readonly<FormsClient>;
     static fromEnv(env?: ProcessEnvLike): AhaSendClient;
     get lists(): Readonly<ListsClient>;
     get messages(): Readonly<MessagesClient>;
@@ -988,10 +990,12 @@ export type AutomationWriteOptions = RequestOptions & {
 
 // @public
 export interface BatchAddListContactInput {
+    consent?: ListContactConsent | null | undefined;
     // (undocumented)
     email?: string | null | undefined;
     // (undocumented)
     id?: string | null | undefined;
+    subscription_status?: Exclude<ListContactSubscriptionStatus, "complained"> | null | undefined;
 }
 
 // @public
@@ -1035,6 +1039,8 @@ export interface BatchEventResult {
 
 // @public
 export interface BatchListContactResult {
+    confirmation_email: boolean;
+    consent_record_id: string | null;
     email?: string;
     id?: string;
     membership?: ListContact;
@@ -1318,6 +1324,67 @@ export interface ClientOptions {
 }
 
 // @public
+export type ConsentEndReason = "unsubscribed" | "complained" | "unconfirmed" | "removed" | "contact_deleted" | "list_deleted";
+
+// @public
+export interface ConsentRecord {
+    confirmation_email: ConsentRecordEmail | null;
+    confirmed_at: ISODateTime | null;
+    confirmed_ip: string | null;
+    consent_box: boolean;
+    consent_text: string;
+    contact_exists: boolean;
+    contact_id: UUID | null;
+    created_at: ISODateTime;
+    email: string;
+    form_id: UUID | null;
+    form_name: string | null;
+    // (undocumented)
+    id: UUID;
+    kept_until: string | null;
+    language: string;
+    // (undocumented)
+    lists: ConsentRecordList[];
+    // (undocumented)
+    object: "consent_record";
+    page_url: string | null;
+    signed_up_at: ISODateTime;
+    signup_ip: string | null;
+    // (undocumented)
+    source: ConsentRecordSource;
+}
+
+// @public
+export interface ConsentRecordEmail {
+    // (undocumented)
+    from_email: string;
+    from_name: string;
+    sent_at: ISODateTime[];
+    // (undocumented)
+    subject: string;
+    text: string;
+}
+
+// @public
+export interface ConsentRecordList {
+    end_reason: ConsentEndReason | null;
+    ended_at: ISODateTime | null;
+    // (undocumented)
+    list_id: UUID;
+    list_name: string;
+}
+
+// @public
+export interface ConsentRecordsClient {
+    get(recordId: UUID, options?: RequestOptions): AhaSendPromise<ConsentRecord>;
+    iterate(params?: ListConsentRecordsParams, options?: RequestOptions): AsyncGenerator<ConsentRecord, void, undefined>;
+    list(params?: ListConsentRecordsParams, options?: RequestOptions): AhaSendPromise<PaginatedResponse<ConsentRecord>>;
+}
+
+// @public
+export type ConsentRecordSource = "form" | "api" | "preference_page";
+
+// @public
 export interface Contact {
     // (undocumented)
     attributes: Record<string, ContactJSONValue>;
@@ -1475,7 +1542,9 @@ export interface CreateContactFieldRequest {
 // @public
 export interface CreateContactListRequest {
     description?: string | null | undefined;
+    form_id?: string | null | undefined;
     name: string;
+    opt_in?: ListOptIn | null | undefined;
     tags?: readonly string[] | null | undefined;
 }
 
@@ -1577,6 +1646,29 @@ export interface CreatedSMTPCredential extends SMTPCredential {
 export interface CreatedWebhook extends Webhook {
     // (undocumented)
     secret: string;
+}
+
+// @public
+export interface CreateFormRequest {
+    // (undocumented)
+    after?: FormAfter | undefined;
+    // (undocumented)
+    content?: FormContentInput | undefined;
+    // (undocumented)
+    design?: FormDesignInput | undefined;
+    from: FormSenderInput;
+    // (undocumented)
+    language?: FormLanguage | undefined;
+    // (undocumented)
+    let_choose?: boolean | undefined;
+    list_ids: readonly UUID[];
+    name: string;
+    opt_in?: FormOptIn | undefined;
+    page_name?: string | null | undefined;
+    // (undocumented)
+    redirect_url?: string | null | undefined;
+    // (undocumented)
+    texts?: FormTextsInput | undefined;
 }
 
 // @public
@@ -1955,11 +2047,14 @@ export interface EmbeddedContactList {
     // (undocumented)
     created_at: ISODateTime;
     description: string;
+    form_id: string | null;
     // (undocumented)
     id: string;
     name: string;
     // (undocumented)
     object: "contact_list";
+    // (undocumented)
+    opt_in: ListOptIn;
     tags: string[];
     // (undocumented)
     updated_at: ISODateTime;
@@ -2026,6 +2121,300 @@ export interface EventsClient {
     readonly names: Readonly<EventNamesClient>;
     send(body: SendEventRequest, options?: IdempotencyRequestOptions): AhaSendPromise<EventReceipt>;
     sendBatch(body: SendEventBatchRequest, options?: IdempotencyRequestOptions): AhaSendPromise<SendEventBatchResponse>;
+}
+
+// @public
+export interface Form {
+    // (undocumented)
+    after: FormAfter;
+    confirmations: number;
+    // (undocumented)
+    content: FormContent;
+    // (undocumented)
+    created_at: ISODateTime;
+    // (undocumented)
+    design: FormDesign;
+    embed_code: string;
+    // (undocumented)
+    from: FormSender;
+    html_code: string;
+    // (undocumented)
+    id: UUID;
+    // (undocumented)
+    language: FormLanguage;
+    let_choose: boolean;
+    list_ids: UUID[];
+    name: string;
+    // (undocumented)
+    object: "form";
+    // (undocumented)
+    opt_in: FormOptIn;
+    page_name: string;
+    publish: FormPublish | null;
+    published_at: ISODateTime | null;
+    redirect_url: string;
+    signups: number;
+    single_accepted_at: ISODateTime | null;
+    single_accepted_by: string;
+    // (undocumented)
+    state: FormState;
+    // (undocumented)
+    texts: FormTexts;
+    unpublished_changes: boolean;
+    // (undocumented)
+    updated_at: ISODateTime;
+    urls: FormURLs;
+}
+
+// @public
+export type FormAfter = "message" | "redirect";
+
+// @public
+export interface FormContent {
+    button: string;
+    consent: string;
+    consent_box: boolean;
+    fields: FormField[];
+    footer: FormFooterLink[];
+    // (undocumented)
+    heading: string;
+    notes: string;
+    overline: string;
+    privacy_url: string;
+    show_logo: boolean;
+    text: string;
+}
+
+// @public
+export interface FormContentInput {
+    // (undocumented)
+    button?: string | null | undefined;
+    // (undocumented)
+    consent?: string | null | undefined;
+    // (undocumented)
+    consent_box?: boolean | undefined;
+    fields?: readonly FormFieldInput[] | null | undefined;
+    footer?: readonly FormFooterLinkInput[] | null | undefined;
+    // (undocumented)
+    heading?: string | null | undefined;
+    // (undocumented)
+    notes?: string | null | undefined;
+    // (undocumented)
+    overline?: string | null | undefined;
+    privacy_url?: string | null | undefined;
+    // (undocumented)
+    show_logo?: boolean | undefined;
+    // (undocumented)
+    text?: string | null | undefined;
+}
+
+// @public
+export interface FormDesign {
+    accent: string;
+    align: "center" | "left";
+    background: string;
+    body_font: string;
+    button: string;
+    button_place: "inside" | "beside" | "below";
+    button_text: string;
+    card: boolean;
+    // (undocumented)
+    card_color: string;
+    corners: number;
+    embed_clear: boolean;
+    embed_layout: "full" | "compact";
+    field_background: string;
+    field_border: string;
+    heading_font: string;
+    // (undocumented)
+    heading_size: "s" | "m" | "l";
+    image: string | null;
+    image_place: "behind" | "beside";
+    image_shade: number;
+    logo: string | null;
+    // (undocumented)
+    logo_size: "s" | "m" | "l";
+    text: string;
+}
+
+// @public
+export interface FormDesignInput {
+    // (undocumented)
+    accent?: string | null | undefined;
+    // (undocumented)
+    align?: "center" | "left" | undefined;
+    // (undocumented)
+    background?: string | null | undefined;
+    // (undocumented)
+    body_font?: string | null | undefined;
+    // (undocumented)
+    button?: string | null | undefined;
+    // (undocumented)
+    button_place?: "inside" | "beside" | "below" | undefined;
+    // (undocumented)
+    button_text?: string | null | undefined;
+    // (undocumented)
+    card?: boolean | undefined;
+    // (undocumented)
+    card_color?: string | null | undefined;
+    // (undocumented)
+    corners?: number | null | undefined;
+    // (undocumented)
+    embed_clear?: boolean | undefined;
+    // (undocumented)
+    embed_layout?: "full" | "compact" | undefined;
+    // (undocumented)
+    field_background?: string | null | undefined;
+    // (undocumented)
+    field_border?: string | null | undefined;
+    // (undocumented)
+    heading_font?: string | null | undefined;
+    // (undocumented)
+    heading_size?: "s" | "m" | "l" | undefined;
+    image?: string | null | undefined;
+    // (undocumented)
+    image_place?: "behind" | "beside" | undefined;
+    // (undocumented)
+    image_shade?: number | null | undefined;
+    logo?: string | null | undefined;
+    // (undocumented)
+    logo_size?: "s" | "m" | "l" | undefined;
+    // (undocumented)
+    text?: string | null | undefined;
+}
+
+// @public
+export interface FormField {
+    key?: string;
+    // (undocumented)
+    label: string;
+    options: string[];
+    placeholder: string;
+    required: boolean;
+    // (undocumented)
+    source: FormFieldSource;
+    // (undocumented)
+    type: FormFieldType;
+}
+
+// @public
+export interface FormFieldInput {
+    key?: string | undefined;
+    // (undocumented)
+    label?: string | undefined;
+    options?: readonly string[] | undefined;
+    // (undocumented)
+    placeholder?: string | undefined;
+    // (undocumented)
+    required?: boolean | undefined;
+    // (undocumented)
+    source?: FormFieldSource | undefined;
+    // (undocumented)
+    type?: FormFieldType | undefined;
+}
+
+// @public
+export type FormFieldSource = "email" | "first_name" | "last_name" | "contact_field";
+
+// @public
+export type FormFieldType = "text" | "select" | "number" | "boolean" | "date";
+
+// @public
+export interface FormFooterLink {
+    // (undocumented)
+    label: string;
+    // (undocumented)
+    url: string;
+}
+
+// @public
+export interface FormFooterLinkInput {
+    // (undocumented)
+    label?: string | undefined;
+    // (undocumented)
+    url?: string | undefined;
+}
+
+// @public
+export type FormLanguage = "en" | "bg" | "cs" | "da" | "de" | "el" | "es" | "et" | "fi" | "fr" | "hr" | "hu" | "it" | "lt" | "lv" | "nb" | "nl" | "pl" | "pt" | "ro" | "sk" | "sl" | "sv";
+
+// @public
+export type FormOptIn = "double" | "single";
+
+// @public
+export interface FormPublish {
+    // (undocumented)
+    message: string;
+    // (undocumented)
+    status: FormPublishStatus;
+}
+
+// @public
+export type FormPublishStatus = "publishing" | "failed" | "not_run" | "changed" | "blocked";
+
+// @public
+export interface FormsClient {
+    create(body: CreateFormRequest, options?: IdempotencyRequestOptions): AhaSendPromise<Form>;
+    delete(formId: UUID, options?: RequestOptions): AhaSendPromise<SuccessResponse>;
+    get(formId: UUID, options?: RequestOptions): AhaSendPromise<Form>;
+    iterate(params?: ListFormsParams, options?: RequestOptions): AsyncGenerator<Form, void, undefined>;
+    list(params?: ListFormsParams, options?: RequestOptions): AhaSendPromise<PaginatedResponse<Form>>;
+    publish(formId: UUID, options?: IdempotencyRequestOptions): AhaSendPromise<Form>;
+    turnOff(formId: UUID, options?: IdempotencyRequestOptions): AhaSendPromise<Form>;
+    turnOn(formId: UUID, options?: IdempotencyRequestOptions): AhaSendPromise<Form>;
+    update(formId: UUID, body: UpdateFormRequest, options?: IdempotencyRequestOptions): AhaSendPromise<Form>;
+}
+
+// @public
+export interface FormSender {
+    email: string;
+    name: string;
+}
+
+// @public
+export interface FormSenderInput {
+    email?: string | null | undefined;
+    name?: string | null | undefined;
+}
+
+// @public
+export type FormState = "off" | "live";
+
+// @public
+export interface FormTexts {
+    email_button: string;
+    email_subject: string;
+    email_text: string;
+    inbox_heading: string;
+    inbox_text: string;
+    thanks_heading: string;
+    thanks_text: string;
+}
+
+// @public
+export interface FormTextsInput {
+    // (undocumented)
+    email_button?: string | null | undefined;
+    // (undocumented)
+    email_subject?: string | null | undefined;
+    // (undocumented)
+    email_text?: string | null | undefined;
+    // (undocumented)
+    inbox_heading?: string | null | undefined;
+    // (undocumented)
+    inbox_text?: string | null | undefined;
+    // (undocumented)
+    thanks_heading?: string | null | undefined;
+    // (undocumented)
+    thanks_text?: string | null | undefined;
+}
+
+// @public
+export interface FormURLs {
+    // (undocumented)
+    embed_script: string;
+    // (undocumented)
+    page: string;
 }
 
 // @public
@@ -2097,6 +2486,11 @@ export type ListCampaignsParams = PaginationParams & {
 export type ListCampaignTemplatesParams = PaginationParams;
 
 // @public
+export type ListConsentRecordsParams = PaginationParams & {
+    email?: string | undefined;
+};
+
+// @public
 export interface ListContact {
     contact?: Contact;
     // (undocumented)
@@ -2118,7 +2512,36 @@ export interface ListContact {
 }
 
 // @public
+export interface ListContactAddResult {
+    confirmation_email: boolean;
+    consent_record_id: string | null;
+    // (undocumented)
+    contact_id: string;
+    // (undocumented)
+    created_at: ISODateTime;
+    email: string;
+    // (undocumented)
+    list_id: string;
+    // (undocumented)
+    object: "list_contact";
+    subscribed_at: ISODateTime | null;
+    // (undocumented)
+    subscription_status: ListContactSubscriptionStatus;
+    unsubscribed_at: ISODateTime | null;
+    // (undocumented)
+    updated_at: ISODateTime;
+}
+
+// @public
 export type ListContactAutomationRunsParams = PaginationParams;
+
+// @public
+export interface ListContactConsent {
+    given_at: ISODateTime;
+    ip?: string | null | undefined;
+    page_url?: string | null | undefined;
+    text: string;
+}
 
 // @public
 export type ListContactListsParams = PaginationParams & {
@@ -2131,7 +2554,7 @@ export interface ListContactsClient {
     delete(listId: UUID, idOrEmail: string, options?: RequestOptions): AhaSendPromise<SuccessResponse>;
     iterate(listId: UUID, params?: ListListContactsParams, options?: RequestOptions): AsyncGenerator<ListContact, void, undefined>;
     list(listId: UUID, params?: ListListContactsParams, options?: RequestOptions): AhaSendPromise<PaginatedResponse<ListContact>>;
-    upsert(listId: UUID, idOrEmail: string, body?: UpsertListContactRequest, options?: RequestOptions): AhaSendPromise<ListContact>;
+    upsert(listId: UUID, idOrEmail: string, body?: UpsertListContactRequest, options?: RequestOptions): AhaSendPromise<ListContactAddResult>;
 }
 
 // @public
@@ -2167,6 +2590,9 @@ export type ListEventsParams = PaginationParams & {
 };
 
 // @public
+export type ListFormsParams = PaginationParams;
+
+// @public
 export type ListListContactsParams = PaginationParams & {
     subscription_status?: ListContactSubscriptionStatus | undefined;
     email?: string | undefined;
@@ -2189,6 +2615,9 @@ export type ListMessagesParams = PaginationParams & {
     from_time?: ISODateTime | undefined;
     to_time?: ISODateTime | undefined;
 };
+
+// @public
+export type ListOptIn = "single" | "double";
 
 // @public (undocumented)
 export type ListRoutesParams = PaginationParams & {
@@ -3258,8 +3687,10 @@ export interface UpdateContactFieldRequest {
 export interface UpdateContactListRequest {
     // (undocumented)
     description?: string | null | undefined;
+    form_id?: string | null | undefined;
     // (undocumented)
     name?: string | null | undefined;
+    opt_in?: ListOptIn | null | undefined;
     // (undocumented)
     tags?: readonly string[] | null | undefined;
 }
@@ -3298,6 +3729,33 @@ export interface UpdateDomainRequest {
     subscription_subdomain?: string | undefined;
     // (undocumented)
     tracking_subdomain?: string | undefined;
+}
+
+// @public
+export interface UpdateFormRequest {
+    // (undocumented)
+    after?: FormAfter | undefined;
+    // (undocumented)
+    content?: FormContentInput | undefined;
+    // (undocumented)
+    design?: FormDesignInput | undefined;
+    // (undocumented)
+    from?: FormSenderInput | undefined;
+    // (undocumented)
+    language?: FormLanguage | undefined;
+    // (undocumented)
+    let_choose?: boolean | undefined;
+    // (undocumented)
+    list_ids?: readonly UUID[] | null | undefined;
+    // (undocumented)
+    name?: string | null | undefined;
+    opt_in?: FormOptIn | undefined;
+    // (undocumented)
+    page_name?: string | null | undefined;
+    // (undocumented)
+    redirect_url?: string | null | undefined;
+    // (undocumented)
+    texts?: FormTextsInput | undefined;
 }
 
 // @public (undocumented)
@@ -3408,6 +3866,7 @@ export interface UpdateWebhookRequest {
 
 // @public
 export interface UpsertListContactRequest {
+    consent?: ListContactConsent | null | undefined;
     subscription_status?: Exclude<ListContactSubscriptionStatus, "complained"> | null | undefined;
 }
 

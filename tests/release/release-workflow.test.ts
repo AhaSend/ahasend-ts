@@ -785,9 +785,10 @@ describe("single-run release workflow", () => {
     expect(liveCommands).toContain("/tmp/gate-report/live-report.sha256");
     expect(liveCommands).toContain("liveReportSha256");
     expect(liveRunnerSource).toContain("validateLiveReportArtifacts");
-    expect(liveRunnerSource.match(/await run[A-Z][A-Za-z]+LiveScenarios/gu)).toHaveLength(18);
+    expect(liveRunnerSource.match(/await run[A-Z][A-Za-z]+LiveScenarios/gu)).toHaveLength(19);
     expect(liveRunnerSource).toContain("await runContactLiveScenarios");
     expect(liveRunnerSource).toContain("await runListLiveScenarios");
+    expect(liveRunnerSource).toContain("await runFormLiveScenarios");
     expect(liveRunnerSource).toContain("await runSegmentLiveScenarios");
     expect(liveRunnerSource).toContain("await runContactFieldLiveScenarios");
     expect(liveRunnerSource).toContain("await runEventLiveScenarios");

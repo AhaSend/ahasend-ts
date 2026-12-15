@@ -6,6 +6,44 @@ this project adheres to [Semantic Versioning](https://semver.org/).
 
 ## [Unreleased]
 
+### Added
+
+- `client.forms` manages sign-up forms: `list()`, `iterate()`, `create()`, `get()`, `update()`,
+  which changes only the fields that it names, `delete()`, `publish()`, `turnOn()` and
+  `turnOff()`. The form writes take an idempotency key, which the SDK generates by default, and
+  the API stores only a 2xx for it. `opt_in: "single"` without a paid plan answers `403`
+  (`AhaSendPermissionError`). The new types include `Form`, `FormContent`, `FormDesign`,
+  `FormTexts`, `FormField`, `FormPublish`, `FormPublishStatus`, `FormLanguage`,
+  `CreateFormRequest`, `UpdateFormRequest`, their input types, `ListFormsParams` and
+  `FormsClient`. See "Sign-up forms and double opt-in" in the README.
+- `client.consentRecords` lists, by contact email too, and reads consent records, the proof that
+  a person agreed to get email: `list()`, `iterate()` and `get()`. The new types are
+  `ConsentRecord`, `ConsentRecordEmail`, `ConsentRecordList`, `ConsentRecordSource`,
+  `ConsentEndReason`, `ListConsentRecordsParams` and `ConsentRecordsClient`.
+- `ContactList`, `CreateContactListRequest` and `UpdateContactListRequest` gain `opt_in`, `single`
+  or `double`, and `form_id`, the live form whose confirmation email a `double` list sends. The new
+  type is `ListOptIn`.
+- `UpsertListContactRequest` and `BatchAddListContactInput` gain `consent`, the consent that your
+  own form or app collected, which goes with `subscription_status: "confirmed"` and makes a consent
+  record. `BatchAddListContactInput` gains `subscription_status`. The new type is
+  `ListContactConsent`.
+- `lists.contacts.upsert()` answers `ListContactAddResult`, the membership with
+  `confirmation_email`, whether the confirmation email goes out, and `consent_record_id`.
+  `BatchListContactResult` gains the same two fields.
+
+### Changed
+
+- `ContactList` and the membership's embedded list require `opt_in` and `form_id`, and
+  `BatchListContactResult` requires `confirmation_email` and `consent_record_id`, which the API
+  always returns. Code that builds these objects by hand, as in a test double, needs them. Code
+  that implements `ListContactsClient` structurally must return `ListContactAddResult` from
+  `upsert()`.
+- A list is no longer documented as single opt-in only. The `delete()` documentation of lists,
+  domains and contact fields names the `409` when sign-up forms use the resource, and the
+  `contacts.delete()` documentation says that the contact's consent records stay.
+- The webhook origin `recipient` includes a sign-up with a form, when the person confirms it or
+  it joins at once with single opt-in.
+
 ## [0.9.0] — 2026-12-13
 
 ### Added

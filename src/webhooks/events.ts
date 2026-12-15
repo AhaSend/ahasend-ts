@@ -197,7 +197,8 @@ export type WebhookComplaint = components["schemas"]["WebhookComplaint"];
  * Who made the change that a contact or suppression event reports:
  *
  * - `recipient`: the contact or recipient, through an unsubscribe link, a
- *   one-click unsubscribe, or a spam complaint
+ *   one-click unsubscribe, a spam complaint, or a sign-up with a form, when
+ *   they confirm it or it joins at once with single opt-in
  * - `api`: you, through the AhaSend API
  * - `dashboard`: you, through the AhaSend dashboard
  * - `system`: AhaSend, for example after a bounce, an expired message or an

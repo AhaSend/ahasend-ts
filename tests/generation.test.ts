@@ -86,14 +86,14 @@ describe("SDK artifact generation", () => {
     expect(OPERATION_PROFILE).toEqual(profile);
   });
 
-  it("pins 226 wire schemas and validates complete profile parity", () => {
+  it("pins 250 wire schemas and validates complete profile parity", () => {
     const components = document["components"] as JsonRecord;
     const schemas = components["schemas"] as JsonRecord;
 
-    expect(Object.keys(schemas)).toHaveLength(226);
+    expect(Object.keys(schemas)).toHaveLength(250);
     expect(() => validateOperationProfile(document, profile)).not.toThrow();
-    expect(OPERATION_PROFILE.operations).toHaveLength(143);
-    expect(OPERATION_PROFILE.iterators).toHaveLength(26);
+    expect(OPERATION_PROFILE.operations).toHaveLength(153);
+    expect(OPERATION_PROFILE.iterators).toHaveLength(28);
   });
 
   it("carries the read-only template scope onto both template descriptors", () => {
@@ -691,8 +691,8 @@ describe("SDK artifact generation", () => {
     expectTypeOf<readonly []>().toExtend<WireSchemas["CreateMessageRequest"]["recipients"]>();
   });
 
-  it("indexes parameters, request bodies, inputs, and successes for all 143 operations", () => {
-    expect(Object.keys(OPERATION_DESCRIPTORS)).toHaveLength(143);
+  it("indexes parameters, request bodies, inputs, and successes for all 153 operations", () => {
+    expect(Object.keys(OPERATION_DESCRIPTORS)).toHaveLength(153);
     expectTypeOf<keyof OperationParametersById>().toEqualTypeOf<OperationId>();
     expectTypeOf<keyof OperationRequestBodyById>().toEqualTypeOf<OperationId>();
     expectTypeOf<keyof OperationInputById>().toEqualTypeOf<OperationId>();

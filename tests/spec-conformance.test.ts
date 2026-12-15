@@ -25,6 +25,7 @@ import type {
   CreateContactListRequest,
   CreateContactRequest,
   CreateConversationMessageRequest,
+  CreateFormRequest,
   CreateSegmentRequest,
   CreateMessageRequest,
   CreateSMTPCredentialRequest,
@@ -41,6 +42,7 @@ import type {
   UpdateAutomationRequest,
   UpdateCampaignRequest,
   UpdateCampaignTemplateRequest,
+  UpdateFormRequest,
   UpdateSegmentRequest,
   UpdateTemplateRequest,
 } from "../src/index.js";
@@ -58,6 +60,8 @@ import {
   CAMPAIGN_ID,
   CAMPAIGN_TEMPLATE_ID,
   captureFetch,
+  CONSENT_RECORD_ID,
+  FORM_ID,
   HOSTNAME,
   LIST_ID,
   makeClient,
@@ -99,6 +103,8 @@ const IDS = {
   eventName: "order.created",
   automation: AUTOMATION_ID,
   automationRun: AUTOMATION_RUN_ID,
+  form: FORM_ID,
+  consentRecord: CONSENT_RECORD_ID,
 } as const;
 
 const AUTOMATION_DEFINITION = {
@@ -823,6 +829,63 @@ const PRIMARY_MATRIX = [
       query: { subscription_status: "confirmed", ...PAGINATION_QUERY },
     },
   })),
+  primary("getConsentRecords", "consentRecords", "list", (client) => ({
+    result: client.consentRecords.list(
+      { ...PAGINATION_PARAMS, email: "person@example.test" },
+      REQUEST_OPTIONS,
+    ),
+    input: {
+      path: `${ACCOUNT_PATH}/consent-records`,
+      query: { email: "person@example.test", ...PAGINATION_QUERY },
+    },
+  })),
+  primary("getConsentRecord", "consentRecords", "get", (client) => ({
+    result: client.consentRecords.get(IDS.consentRecord, REQUEST_OPTIONS),
+    input: { path: `${ACCOUNT_PATH}/consent-records/${CONSENT_RECORD_ID}` },
+  })),
+  primary("getForms", "forms", "list", (client) => ({
+    result: client.forms.list(PAGINATION_PARAMS, REQUEST_OPTIONS),
+    input: { path: `${ACCOUNT_PATH}/forms`, query: PAGINATION_QUERY },
+  })),
+  primary("createForm", "forms", "create", (client) => {
+    const body = {
+      name: "Matrix form",
+      list_ids: [LIST_ID],
+      from: { email: "news@example.test", name: "Matrix" },
+      content: { heading: "Join", privacy_url: "https://example.test/privacy" },
+    } satisfies CreateFormRequest;
+    return {
+      result: client.forms.create(body, IDEMPOTENCY_OPTIONS),
+      input: { path: `${ACCOUNT_PATH}/forms`, body },
+    };
+  }),
+  primary("getForm", "forms", "get", (client) => ({
+    result: client.forms.get(IDS.form, REQUEST_OPTIONS),
+    input: { path: `${ACCOUNT_PATH}/forms/${FORM_ID}` },
+  })),
+  primary("updateForm", "forms", "update", (client) => {
+    const body = { design: { image: null, corners: 8 } } satisfies UpdateFormRequest;
+    return {
+      result: client.forms.update(IDS.form, body, IDEMPOTENCY_OPTIONS),
+      input: { path: `${ACCOUNT_PATH}/forms/${FORM_ID}`, body },
+    };
+  }),
+  primary("deleteForm", "forms", "delete", (client) => ({
+    result: client.forms.delete(IDS.form, REQUEST_OPTIONS),
+    input: { path: `${ACCOUNT_PATH}/forms/${FORM_ID}` },
+  })),
+  primary("publishForm", "forms", "publish", (client) => ({
+    result: client.forms.publish(IDS.form, IDEMPOTENCY_OPTIONS),
+    input: { path: `${ACCOUNT_PATH}/forms/${FORM_ID}/publish` },
+  })),
+  primary("turnOnForm", "forms", "turnOn", (client) => ({
+    result: client.forms.turnOn(IDS.form, IDEMPOTENCY_OPTIONS),
+    input: { path: `${ACCOUNT_PATH}/forms/${FORM_ID}/turn-on` },
+  })),
+  primary("turnOffForm", "forms", "turnOff", (client) => ({
+    result: client.forms.turnOff(IDS.form, IDEMPOTENCY_OPTIONS),
+    input: { path: `${ACCOUNT_PATH}/forms/${FORM_ID}/turn-off` },
+  })),
   primary("getSegments", "segments", "list", (client) => ({
     result: client.segments.list(PAGINATION_PARAMS, REQUEST_OPTIONS),
     input: { path: `${ACCOUNT_PATH}/segments`, query: PAGINATION_QUERY },
@@ -1373,6 +1436,19 @@ const ITERATOR_MATRIX = [
       query: PAGINATION_QUERY,
     },
   })),
+  iterator("getConsentRecords", "consentRecords", (client) => ({
+    result: client.consentRecords
+      .iterate({ ...PAGINATION_PARAMS, email: "person@example.test" }, REQUEST_OPTIONS)
+      .next(),
+    input: {
+      path: `${ACCOUNT_PATH}/consent-records`,
+      query: { email: "person@example.test", ...PAGINATION_QUERY },
+    },
+  })),
+  iterator("getForms", "forms", (client) => ({
+    result: client.forms.iterate(PAGINATION_PARAMS, REQUEST_OPTIONS).next(),
+    input: { path: `${ACCOUNT_PATH}/forms`, query: PAGINATION_QUERY },
+  })),
   iterator("getSegments", "segments", (client) => ({
     result: client.segments.iterate(PAGINATION_PARAMS, REQUEST_OPTIONS).next(),
     input: { path: `${ACCOUNT_PATH}/segments`, query: PAGINATION_QUERY },
@@ -1475,10 +1551,10 @@ const ITERATOR_MATRIX = [
 ] as const satisfies readonly IteratorMatrixRow[];
 
 describe("Facade operation conformance matrix", () => {
-  it("accounts for all 143 implemented operations", () => {
-    expect(PRIMARY_MATRIX).toHaveLength(143);
-    expect(new Set(PRIMARY_MATRIX.map(({ operationId }) => operationId)).size).toBe(143);
-    expect(OPERATION_PROFILE.operations).toHaveLength(143);
+  it("accounts for all 153 implemented operations", () => {
+    expect(PRIMARY_MATRIX).toHaveLength(153);
+    expect(new Set(PRIMARY_MATRIX.map(({ operationId }) => operationId)).size).toBe(153);
+    expect(OPERATION_PROFILE.operations).toHaveLength(153);
     expect(profileShape(OPERATION_PROFILE.operations)).toEqual(profileShape(PRIMARY_MATRIX));
   });
 
@@ -1490,12 +1566,12 @@ describe("Facade operation conformance matrix", () => {
 });
 
 describe("Facade iterator conformance matrix", () => {
-  it("accounts for all 26 implemented iterator aliases", () => {
-    expect(ITERATOR_MATRIX).toHaveLength(26);
+  it("accounts for all 28 implemented iterator aliases", () => {
+    expect(ITERATOR_MATRIX).toHaveLength(28);
     expect(new Set(ITERATOR_MATRIX.map(({ facade, method }) => `${facade}.${method}`)).size).toBe(
-      26,
+      28,
     );
-    expect(OPERATION_PROFILE.iterators).toHaveLength(26);
+    expect(OPERATION_PROFILE.iterators).toHaveLength(28);
     expect(profileShape(OPERATION_PROFILE.iterators)).toEqual(profileShape(ITERATOR_MATRIX));
   });
 
@@ -1554,7 +1630,7 @@ describe("Non-empty request array coverage", () => {
 describe("Generated operation inventory", () => {
   it("maps every OpenAPI operation to one descriptor and profile row", () => {
     const operationIds = [...specOperations.keys()];
-    expect(operationIds).toHaveLength(143);
+    expect(operationIds).toHaveLength(153);
     expect(Object.keys(OPERATION_DESCRIPTORS)).toEqual(operationIds);
     expect(OPERATION_PROFILE.operations.map(({ operationId }) => operationId)).toEqual(
       operationIds,

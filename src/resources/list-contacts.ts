@@ -28,6 +28,14 @@ export type ListContactSubscriptionStatus =
   | "unsubscribed"
   | "complained";
 
+/**
+ * What an add through the API does on a list. `single` adds the contact as `confirmed` when no
+ * status is named; `double` adds them as `unconfirmed` and sends the confirmation email of the
+ * list's sign-up form. Imports, automations and the dashboard add contacts as `confirmed` either
+ * way.
+ */
+export type ListOptIn = "single" | "double";
+
 /** A list as a membership carries it: a `contact_list` without `contact_count`. */
 export interface EmbeddedContactList {
   object: "contact_list";
@@ -40,6 +48,12 @@ export interface EmbeddedContactList {
   description: string;
   /** Always present; empty when the list carries no tags. */
   tags: string[];
+  opt_in: ListOptIn;
+  /**
+   * The sign-up form whose confirmation email, pages and consent text an add to a `double` list
+   * uses; `null` for a `single` list.
+   */
+  form_id: string | null;
 }
 
 /** One contact's membership of one list, addressed by the `(list_id, contact_id)` pair. */
@@ -63,12 +77,64 @@ export interface ListContact {
 }
 
 /**
- * The membership write. `{}` names no status: a new membership is then
- * `confirmed`, and an existing one keeps the status it holds.
+ * Your own proof that the person agreed, for a write that names `subscription_status`
+ * `confirmed`; with another status the API rejects it. It becomes a consent record of the list
+ * when the membership is `confirmed` after the write. The same contact, list, time and text make
+ * one record, and a repeat answers with its ID.
+ */
+export interface ListContactConsent {
+  /**
+   * When the person agreed, from 2000-01-01T00:00:00Z to one minute after the time of the request.
+   */
+  given_at: ISODateTime;
+  /** The exact text that the person agreed to: 1–5,000 characters, not only spaces. */
+  text: string;
+  /** The `http` or `https` address of the page where the person agreed, at most 2,000 characters. */
+  page_url?: string | null | undefined;
+  /** The IPv4 or IPv6 address from which the person agreed. */
+  ip?: string | null | undefined;
+}
+
+/**
+ * The membership write. `{}` names no status: a new membership is then `confirmed` on a `single`
+ * list and `unconfirmed`, with a confirmation email, on a `double` list, and an existing one keeps
+ * the status it holds.
  */
 export interface UpsertListContactRequest {
   /** Null and omission are one case. `complained` is rejected with 400. */
   subscription_status?: Exclude<ListContactSubscriptionStatus, "complained"> | null | undefined;
+  /**
+   * Your own proof of consent, with `subscription_status: "confirmed"` only. A contact who
+   * unsubscribed from everything answers 409 until they are subscribed again. Null and omission
+   * send no proof.
+   */
+  consent?: ListContactConsent | null | undefined;
+}
+
+/**
+ * The membership after `upsert()`, with whether a confirmation email goes out and the consent
+ * record of the request's `consent`.
+ */
+export interface ListContactAddResult {
+  object: "list_contact";
+  list_id: string;
+  contact_id: string;
+  /** The contact's normalized email address. */
+  email: string;
+  subscription_status: ListContactSubscriptionStatus;
+  /** When the membership last became `confirmed`; kept when it later changes. */
+  subscribed_at: ISODateTime | null;
+  /** When the membership became `unsubscribed`, or when a complaint landed. */
+  unsubscribed_at: ISODateTime | null;
+  created_at: ISODateTime;
+  updated_at: ISODateTime;
+  /** Whether this request sends the confirmation email of the list's form. */
+  confirmation_email: boolean;
+  /**
+   * The consent record of the request's `consent`; `null` when it carried none, or when the
+   * membership is not `confirmed` after the write.
+   */
+  consent_record_id: string | null;
 }
 
 /**
@@ -81,6 +147,17 @@ export interface UpsertListContactRequest {
 export interface BatchAddListContactInput {
   email?: string | null | undefined;
   id?: string | null | undefined;
+  /**
+   * The status of a new membership. Null and omission name none, which is `confirmed` on a
+   * `single` list and `unconfirmed`, with a confirmation email, on a `double` list. An existing
+   * membership never changes.
+   */
+  subscription_status?: Exclude<ListContactSubscriptionStatus, "complained"> | null | undefined;
+  /**
+   * Your own proof of consent, with `subscription_status: "confirmed"` only; an entry with a wrong
+   * `consent`, or one for a contact who unsubscribed from everything, is `invalid`.
+   */
+  consent?: ListContactConsent | null | undefined;
 }
 
 /** A synchronous batch of one through 1,000 existing contacts to add to one list. */
@@ -114,6 +191,13 @@ export interface BatchListContactResult {
   membership?: ListContact;
   /** Present only on `not_found` and `invalid`. */
   reason?: string;
+  /** Whether this request sends the confirmation email of the list's form to the entry's contact. */
+  confirmation_email: boolean;
+  /**
+   * The consent record of the entry's `consent`; `null` when it carried none, or when the
+   * membership is not `confirmed`.
+   */
+  consent_record_id: string | null;
 }
 
 /** Counts and ordered per-entry outcomes from a batch add. */
@@ -160,16 +244,20 @@ export interface ListContactsClient {
   /**
    * Add one existing contact to a list, or change the membership already there,
    * by UUID or raw email; the SDK encodes the path segment once. Omitting the
-   * body sends `{}`, which never changes an existing membership's status. A
-   * `complained` membership is frozen and answers 409. Authorization requires
-   * `lists:write`.
+   * body sends `{}`, which never changes an existing membership's status. On a
+   * `double` list, an add may send the confirmation email of the list's form;
+   * `confirmation_email` in the answer says whether it does, and the table in
+   * the README's "Sign-up forms and double opt-in" shows when. A `complained`
+   * membership is frozen and answers 409, and so does a write that would send
+   * the email while the form is off or its sender's domain is gone or not
+   * verified. Authorization requires `lists:write`.
    */
   upsert(
     listId: UUID,
     idOrEmail: string,
     body?: UpsertListContactRequest,
     options?: RequestOptions,
-  ): AhaSendPromise<ListContact>;
+  ): AhaSendPromise<ListContactAddResult>;
 
   /**
    * Remove one contact from a list by UUID or raw email, discarding the
@@ -187,7 +275,14 @@ export interface ListContactsClient {
   /**
    * Synchronously add one through 1,000 existing contacts to a list. The
    * response is a 200 carrying one outcome per entry in input order; an
-   * existing membership is never changed. Authorization requires `lists:write`.
+   * existing membership is never changed. On a `double` list, a new member
+   * named without a status or with `unconfirmed` may get the confirmation email
+   * of the list's form; `confirmation_email` in each result says whether it
+   * does, and the table in the README's "Sign-up forms and double opt-in" shows
+   * when. A request that would send an email while the form is off, or while
+   * its sender's domain is gone or not verified, is refused whole with 409;
+   * that refusal is not stored for the idempotency key. Authorization requires
+   * `lists:write`.
    */
   batchAdd(
     listId: UUID,
@@ -236,7 +331,7 @@ class ListContactsClientImplementation implements ListContactsClient {
     idOrEmail: string,
     body: UpsertListContactRequest = {},
     options: RequestOptions = {},
-  ): AhaSendPromise<ListContact> {
+  ): AhaSendPromise<ListContactAddResult> {
     return this.#operations.execute(
       "upsertListContact",
       {

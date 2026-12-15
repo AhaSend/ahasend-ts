@@ -9,6 +9,7 @@ import {
 import type {
   BatchAddListContactsResponse,
   ListContact,
+  ListContactAddResult,
   ListListContactsParams,
   UpsertListContactRequest,
 } from "../src/resources/list-contacts.js";
@@ -33,6 +34,8 @@ const LIST_RESPONSE = {
   name: "Product updates",
   description: "Monthly release notes",
   tags: ["product"],
+  opt_in: "single",
+  form_id: null,
   contact_count: 2,
 } as const;
 
@@ -66,6 +69,10 @@ const MEMBERSHIP = {
   created_at: "2026-09-20T12:00:00Z",
   updated_at: "2026-09-20T12:00:00Z",
 } as const;
+
+const ADD_RESULT = { ...MEMBERSHIP, confirmation_email: false, consent_record_id: null } as const;
+const FORM_ID = "13131313-1313-4313-8313-131313131313";
+const CONSENT_RECORD_ID = "14141414-1414-4414-8414-141414141414";
 
 function json(body: unknown, status = 200): Response {
   return new Response(JSON.stringify(body), {
@@ -187,6 +194,34 @@ describe("ListsClient", () => {
     expect(list.contact_count).toBe(0);
   });
 
+  it("create() sends a double opt-in list with its form", async () => {
+    const created = { ...LIST_RESPONSE, opt_in: "double", form_id: FORM_ID, contact_count: 0 };
+    const { fetch, calls } = captureFetch(() => json(created, 201));
+
+    const list = await makeClient(fetch).lists.create({
+      name: "Newsletter",
+      opt_in: "double",
+      form_id: FORM_ID,
+    });
+
+    expect(calls[0]!.body).toBe(`{"name":"Newsletter","opt_in":"double","form_id":"${FORM_ID}"}`);
+    expect(list.opt_in).toBe("double");
+    expect(list.form_id).toBe(FORM_ID);
+  });
+
+  it("create() maps a form that is not live to a plain conflict", async () => {
+    const { fetch } = captureFetch(() =>
+      json({ message: "the form is off; turn it on before a list uses it" }, 409),
+    );
+
+    const error = await rejectionOf(
+      makeClient(fetch).lists.create({ name: "Newsletter", opt_in: "double", form_id: FORM_ID }),
+    );
+
+    expect(error).toBeInstanceOf(AhaSendConflictError);
+    expect(error).not.toBeInstanceOf(AhaSendIdempotencyConflictError);
+  });
+
   it("create() generates an idempotency key when the caller supplies none", async () => {
     const { fetch, calls } = captureFetch(() => json(LIST_RESPONSE, 201));
 
@@ -208,6 +243,12 @@ describe("ListsClient", () => {
       '{"description":"","tags":[]}',
     ],
     ["a new name alone", { name: "Renamed" }, '{"name":"Renamed"}'],
+    [
+      "a change to double opt-in with its form",
+      { opt_in: "double", form_id: FORM_ID },
+      `{"opt_in":"double","form_id":"${FORM_ID}"}`,
+    ],
+    ["a null form", { form_id: null }, '{"form_id":null}'],
   ])("update() sends %s exactly as given", async (_label, body, wire) => {
     const { fetch, calls } = captureFetch(() => json(LIST_RESPONSE));
 
@@ -357,8 +398,22 @@ describe("ListContactsClient", () => {
       { subscription_status: "unsubscribed" },
       '{"subscription_status":"unsubscribed"}',
     ],
+    [
+      "a confirmation with the caller's own proof of consent",
+      {
+        subscription_status: "confirmed",
+        consent: {
+          given_at: "2026-12-01T09:30:00Z",
+          text: "Yes, send me the newsletter.",
+          page_url: "https://example.com/join",
+          ip: "203.0.113.7",
+        },
+      },
+      '{"subscription_status":"confirmed","consent":{"given_at":"2026-12-01T09:30:00Z","text":"Yes, send me the newsletter.","page_url":"https://example.com/join","ip":"203.0.113.7"}}',
+    ],
+    ["a null consent", { consent: null }, '{"consent":null}'],
   ])("upsert() sends %s", async (_label, body, wire) => {
-    const { fetch, calls } = captureFetch(() => json(MEMBERSHIP));
+    const { fetch, calls } = captureFetch(() => json(ADD_RESULT));
 
     const membership = await makeClient(fetch).lists.contacts.upsert(LIST_ID, RAW_EMAIL, body);
 
@@ -368,7 +423,31 @@ describe("ListContactsClient", () => {
     expect(calls[0]!.body).toBe(wire);
     expect(calls[0]!.headers["content-type"]).toBe("application/json");
     expect(calls[0]!.headers).not.toHaveProperty("idempotency-key");
-    expect(membership).toEqual(MEMBERSHIP);
+    expect(membership).toEqual(ADD_RESULT);
+  });
+
+  it("upsert() returns whether a confirmation email goes out and the consent record", async () => {
+    const pending = {
+      ...ADD_RESULT,
+      subscription_status: "unconfirmed",
+      subscribed_at: null,
+      confirmation_email: true,
+    } as const;
+    const proven = { ...ADD_RESULT, consent_record_id: CONSENT_RECORD_ID } as const;
+    const responses = [json(pending), json(proven)];
+    const { fetch } = captureFetch((_call, index) => responses[index]!);
+    const contacts = makeClient(fetch).lists.contacts;
+
+    const added = await contacts.upsert(LIST_ID, RAW_EMAIL);
+    const confirmed = await contacts.upsert(LIST_ID, RAW_EMAIL, {
+      subscription_status: "confirmed",
+      consent: { given_at: "2026-12-01T09:30:00Z", text: "Yes, send me the newsletter." },
+    });
+
+    expect(added.confirmation_email).toBe(true);
+    expect(added.subscription_status).toBe("unconfirmed");
+    expect(confirmed.consent_record_id).toBe(CONSENT_RECORD_ID);
+    expectTypeOf(added).toEqualTypeOf<ListContactAddResult>();
   });
 
   it("upsert() forwards request options alongside an explicit body", async () => {
@@ -469,29 +548,44 @@ describe("ListContactsClient", () => {
       skipped: 1,
       failed: 3,
       data: [
-        { position: 0, email: "new@example.com", outcome: "added", membership: MEMBERSHIP },
+        {
+          position: 0,
+          email: "new@example.com",
+          outcome: "added",
+          membership: MEMBERSHIP,
+          confirmation_email: false,
+          consent_record_id: null,
+        },
         {
           position: 1,
           id: CONTACT_ID,
           outcome: "already_member",
           membership: { ...MEMBERSHIP, subscription_status: "unsubscribed" },
+          confirmation_email: false,
+          consent_record_id: null,
         },
         {
           position: 2,
           email: "nobody@example.com",
           outcome: "not_found",
           reason: "no contact in this account matches this identifier",
+          confirmation_email: false,
+          consent_record_id: null,
         },
         {
           position: 3,
           outcome: "invalid",
           reason: "entry must name exactly one of email or id, not both",
+          confirmation_email: false,
+          consent_record_id: null,
         },
         {
           position: 4,
           email: "not-an-address",
           outcome: "invalid",
           reason: "email must be a valid email address",
+          confirmation_email: false,
+          consent_record_id: null,
         },
       ],
     };
@@ -520,6 +614,66 @@ describe("ListContactsClient", () => {
     expect(result.data.map(({ position }) => position)).toEqual([0, 1, 2, 3, 4]);
     expect(result.added + result.skipped + result.failed).toBe(body.data.length);
     expectTypeOf(result.data[0]!.membership).toEqualTypeOf<ListContact | undefined>();
+  });
+
+  it("batchAdd() sends each entry's status and consent and reads the per-entry email and record", async () => {
+    const response: BatchAddListContactsResponse = {
+      object: "list",
+      added: 2,
+      skipped: 0,
+      failed: 0,
+      data: [
+        {
+          position: 0,
+          email: "pending@example.com",
+          outcome: "added",
+          membership: { ...MEMBERSHIP, subscription_status: "unconfirmed", subscribed_at: null },
+          confirmation_email: true,
+          consent_record_id: null,
+        },
+        {
+          position: 1,
+          id: CONTACT_ID,
+          outcome: "added",
+          membership: MEMBERSHIP,
+          confirmation_email: false,
+          consent_record_id: CONSENT_RECORD_ID,
+        },
+      ],
+    };
+    const { fetch, calls } = captureFetch(() => json(response));
+    const body = {
+      data: [
+        { email: "pending@example.com" },
+        {
+          id: CONTACT_ID,
+          subscription_status: "confirmed" as const,
+          consent: { given_at: "2026-12-01T09:30:00Z", text: "Yes, send me the newsletter." },
+        },
+      ],
+    };
+
+    const result = await makeClient(fetch).lists.contacts.batchAdd(LIST_ID, body);
+
+    expect(calls[0]!.body).toBe(JSON.stringify(body));
+    expect(result.data.map(({ confirmation_email }) => confirmation_email)).toEqual([true, false]);
+    expect(result.data[1]!.consent_record_id).toBe(CONSENT_RECORD_ID);
+  });
+
+  it("batchAdd() maps a double opt-in form that can't send to a plain conflict", async () => {
+    const { fetch } = captureFetch(() =>
+      json(
+        { message: "The form of this list is off. Turn it on to send confirmation emails." },
+        409,
+      ),
+    );
+
+    const error = await rejectionOf(
+      makeClient(fetch).lists.contacts.batchAdd(LIST_ID, { data: [{ id: CONTACT_ID }] }),
+    );
+
+    expect(error).toBeInstanceOf(AhaSendConflictError);
+    expect(error).not.toBeInstanceOf(AhaSendIdempotencyConflictError);
   });
 
   it("batchAdd() rejects an empty or missing data array before dispatch", () => {

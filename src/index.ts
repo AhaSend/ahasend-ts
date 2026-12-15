@@ -278,12 +278,53 @@ export type {
   BatchListContactResult,
   EmbeddedContactList,
   ListContact,
+  ListContactAddResult,
+  ListContactConsent,
   ListContactsClient,
   ListContactSubscriptionStatus,
   ListListContactsParams,
+  ListOptIn,
   UpsertListContactRequest,
 } from "./resources/list-contacts.js";
 export type { ContactListsClient, ListContactListsParams } from "./resources/contact-lists.js";
+
+export type {
+  ConsentEndReason,
+  ConsentRecord,
+  ConsentRecordEmail,
+  ConsentRecordList,
+  ConsentRecordsClient,
+  ConsentRecordSource,
+  ListConsentRecordsParams,
+} from "./resources/consent-records.js";
+export type {
+  CreateFormRequest,
+  Form,
+  FormAfter,
+  FormContent,
+  FormContentInput,
+  FormDesign,
+  FormDesignInput,
+  FormField,
+  FormFieldInput,
+  FormFieldSource,
+  FormFieldType,
+  FormFooterLink,
+  FormFooterLinkInput,
+  FormLanguage,
+  FormOptIn,
+  FormPublish,
+  FormPublishStatus,
+  FormsClient,
+  FormSender,
+  FormSenderInput,
+  FormState,
+  FormTexts,
+  FormTextsInput,
+  FormURLs,
+  ListFormsParams,
+  UpdateFormRequest,
+} from "./resources/forms.js";
 
 export type {
   CreateSegmentRequest,

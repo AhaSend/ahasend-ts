@@ -208,6 +208,8 @@ to compose with your own overrides (see `examples/telemetry.mjs`).
 | `client.contactFields`           | `list`, `create`, `get`, `update`, `delete` (the keys and types of contact attributes)                                                                                                   |
 | `client.lists`                   | `list`, `iterate`, `create`, `get`, `update`, `delete`, plus nested `contacts`                                                                                                           |
 | `client.lists.contacts`          | `list`, `iterate`, `upsert`, `delete`, `batchAdd` (a list's members)                                                                                                                     |
+| `client.forms`                   | `list`, `iterate`, `create`, `get`, `update`, `delete`, `publish`, `turnOn`, `turnOff` (sign-up forms)                                                                                   |
+| `client.consentRecords`          | `list`, `iterate`, `get` (the proof that people agreed to get email)                                                                                                                     |
 | `client.segments`                | `list`, `iterate`, `create`, `preview`, `get`, `update`, `delete`, plus nested `contacts`                                                                                                |
 | `client.segments.contacts`       | `list`, `iterate` (a segment's members)                                                                                                                                                  |
 | `client.events`                  | `list`, `iterate`, `send`, `sendBatch`, plus nested `names`                                                                                                                              |
@@ -256,16 +258,16 @@ await client.messages.send(body, {
 
 The SDK attaches a UUID `Idempotency-Key` to every
 **create, batch, message, campaign and event send, template publish and restore** operation, the
-contact field and automation creates among them, to template, campaign template and campaign
-updates, and to the automation test
-(all 34 endpoints whose generated operation profile marks them idempotent,
+contact field, automation and form creates among them, to template, campaign template, campaign
+and form updates, to the automation test, and to the form publish, turn on and turn off
+(all 39 endpoints whose generated operation profile marks them idempotent,
 including message and event sends, resource creations, the contact and list batches, the campaign
-duplicate, send, unschedule and test, and the automation test). The key is generated once per
-call and reused across the SDK's internal retries. Stored outcomes — 2xx and
+duplicate, send, unschedule and test, the automation test, and the form writes). The key is
+generated once per call and reused across the SDK's internal retries. Stored outcomes — 2xx and
 deterministic 4xx — are replayed for 24 hours, so a retry cannot duplicate them.
-`campaigns.test()`, `segments.create()`, `contactFields.create()`, `automations.create()` and
-`automations.test()` are the exceptions: they store only a 2xx, and a 4xx refusal releases the
-key, so a retry with the same key is answered afresh.
+`campaigns.test()`, `segments.create()`, `contactFields.create()`, `automations.create()`,
+`automations.test()` and the form writes are the exceptions: they store only a 2xx, and a 4xx
+refusal releases the key, so a retry with the same key is answered afresh.
 Server errors (5xx) are **not** stored, and a retry of one with the same key is safe: the API does
 the operation of a key at most one time while the key lives, so a retry after a 5xx, a timeout or
 a lost answer does not send a second message or create a second resource. An automation publish,
@@ -672,8 +674,8 @@ responses. The API makes no fixed throughput guarantee.
 
 ## List management contract
 
-A list is a static, private, single opt-in container of contacts, and a campaign can send to it
-or exclude it. List operations require `lists:read`, `lists:write`, or `lists:delete`. Adding,
+A list is a static, private container of contacts, and a campaign can send to it or exclude it.
+List operations require `lists:read`, `lists:write`, or `lists:delete`. Adding,
 changing, and removing a list's members all use `lists:write`, and reading members with
 `include_contacts: true` also needs `contacts:read`; without it the call answers `403`.
 
@@ -704,8 +706,9 @@ await client.lists.contacts.upsert(list.id, "User+Tag@Example.COM", {
   existing membership, so it cannot undo an unsubscribe.
 - Each membership carries its own `subscription_status` (`unconfirmed`, `confirmed`,
   `unsubscribed`, or `complained`), independent of the contact's account-wide `unsubscribed` flag.
-  `upsert` with no body sends `{}`: a new membership is `confirmed`, and an existing one keeps the
-  status it holds.
+  `upsert` with no body sends `{}`: a new membership is `confirmed` on a `single` list and
+  `unconfirmed`, with a confirmation email, on a `double` list (see Sign-up forms and double
+  opt-in below), and an existing one keeps the status it holds.
 - To stop marketing mail on one list, upsert `subscription_status: "unsubscribed"`, which is
   reversible and keeps the record. `lists.contacts.delete` removes the membership and discards
   that record, so re-adding the contact later is silent. To stop mail everywhere, update the
@@ -713,7 +716,7 @@ await client.lists.contacts.upsert(list.id, "User+Tag@Example.COM", {
 - `complained` is the mailbox provider's verdict. It cannot be written, and a membership holding it
   is frozen: both `upsert` and `delete` on it answer `409` (`AhaSendConflictError`).
 - Deleting a list keeps its memberships, so an unsubscribe survives it; a list that an unfinished
-  campaign still needs answers `409`.
+  campaign still needs, or that a sign-up form uses, answers `409`.
 - Pass a UUID or a raw email wherever a contact is named; the SDK percent-encodes it exactly once.
   `client.contacts.lists.list(idOrEmail)` answers which lists one contact is on; it needs
   `lists:read`, not `contacts:read`.
@@ -1069,6 +1072,131 @@ console.log("Recipients read.", { segmentCount: fromSegments.length });
   `campaigns.delete()` of a campaign that a segment names in a `campaign` condition, and
   `lists.delete()` of a list that a segment names in a `list` condition, answer `409` with a
   message that names those segments.
+
+## Sign-up forms and double opt-in
+
+`client.forms` manages sign-up forms. A form has a draft and, after its first publish, a published
+version, which its page and its embed show to visitors. `create()` and `update()` change the draft;
+`publish()` puts it online:
+
+```ts
+// The SDK sends a fresh Idempotency-Key automatically and reuses it on its own retries.
+const form = await client.forms.create({
+  name: "Newsletter sign-up",
+  list_ids: ["00000000-0000-4000-8000-000000000010"],
+  from: { email: "news@example.com", name: "Example News" },
+  content: { heading: "Get our newsletter", privacy_url: "https://example.com/privacy" },
+});
+
+// An update changes only the fields that it names; null empties a text, a number, an array or a
+// picture.
+await client.forms.update(form.id, { design: { button: "#0b5fff", logo: null } });
+
+await client.forms.publish(form.id);
+// While a content check reads the form, publish.status is "publishing"; read the form again.
+const current = await client.forms.get(form.id);
+console.log("Form read.", { id: current.id, publishStatus: current.publish?.status });
+```
+
+A list with `opt_in: "double"` names a live form in `form_id`. An add through the API to that list
+sends the form's confirmation email, and the person joins when they confirm. Consent that your own
+form or app collected goes with the add as `consent`, on any list, and becomes a consent record:
+
+```ts
+const list = await client.lists.create({
+  name: "Newsletter",
+  opt_in: "double",
+  form_id: "00000000-0000-4000-8000-000000000021",
+});
+
+// A new member without a status is unconfirmed and gets the confirmation email.
+const pending = await client.lists.contacts.upsert(list.id, "User+Tag@Example.COM");
+if (pending.confirmation_email) {
+  console.log("Confirmation email sent.", { contactId: pending.contact_id });
+}
+
+// A confirmed member with your own proof gets no email, and the proof is kept as a record.
+const confirmed = await client.lists.contacts.upsert(list.id, "other@example.com", {
+  subscription_status: "confirmed",
+  consent: {
+    given_at: "2026-12-01T09:30:00Z",
+    text: "Yes, send me the monthly newsletter.",
+    page_url: "https://example.com/join",
+    ip: "203.0.113.7",
+  },
+});
+if (confirmed.consent_record_id !== null) {
+  const record = await client.consentRecords.get(confirmed.consent_record_id);
+  console.log("Consent record read.", { id: record.id, listCount: record.lists.length });
+}
+
+for await (const _record of client.consentRecords.iterate({ email: "other@example.com" })) {
+  // Keep each record as proof without logging its email, text, or IP address.
+}
+```
+
+- `create()` needs `name`, `list_ids` and `from`, whose address is on a verified domain of the
+  account. The fields that it leaves out come from the account's Branding and the first texts of
+  the form's language. A new form is `off` and not published. An account has at most 100 forms.
+- `update()` changes only the fields that it names. Each field of an object changes on its own and
+  an array is replaced as a whole; `null` empties a text, a number, an array or a picture, and is
+  refused for an object and a boolean. A new `language` changes the texts that are still the first
+  texts of the old language into those of the new one. Visitors see a change after the next
+  publish. A form that the checks refuse answers `400` (`AhaSendBadRequestError`) with a message
+  that names every problem by its path, such as `content.privacy_url`.
+- A picture of the design, `design.image` and `design.logo`, is named by its address in the
+  account's media library, in a request and in the answer. Upload pictures in the dashboard.
+- `publish()` goes online at once when the form needs no content check, such as after a change of
+  a color only. Otherwise `publish.status` is `publishing` until the check ends, and no webhook
+  marks its end. After it, `publish` is `null` when the form went online, or shows `failed`,
+  `not_run` or `changed` with the text that the editor shows. `blocked` marks a form that an admin
+  blocked, which can't be published or turned on. A publish needs `content.privacy_url`.
+- `urls`, `embed_code` and `html_code` are those of the published version, and of the draft before
+  the first publish.
+- `opt_in: "single"` on a create or an update turns single opt-in on for a paid plan: people who
+  send the form join at once, and the form keeps the label of the API key in
+  `single_accepted_by`. Without a paid plan it answers `403` (`AhaSendPermissionError`) and saves
+  nothing.
+- `turnOff()` and `delete()` of a form that a `double` list uses answer `409`
+  (`AhaSendConflictError`) until the list changes, and `turnOn()` of a form that was never
+  published answers `409`. `turnOn()` of a form whose published version the checks of a publish
+  refuse answers `400` (`AhaSendBadRequestError`) with a message that names its problems; fix
+  them in the draft and publish again. A write to a form while it is being changed answers `409`
+  too; try again in a moment. The form writes take an idempotency key, and the API stores only a
+  2xx for it, so a retry with the same key after a `4xx` runs again.
+- A list's `opt_in` is for adds through the API only: imports, automations and the dashboard add
+  contacts as `confirmed` on any list. An add to a `double` list may send the confirmation email,
+  as the table below shows, and `confirmation_email` in the answer says for each contact whether
+  it goes out. `batchAdd()` takes `subscription_status` and `consent` per entry, and never
+  changes a member who is on the list already.
+- `lists.create()` and `lists.update()` answer `409` for a form that is not live. An add that
+  would send the email while the form is off, or while the domain of its sender is gone or not
+  verified, answers `409`, and `batchAdd()` then refuses the whole request. These `409`s of
+  `lists.create()` and `batchAdd()` are not stored for the idempotency key, so the same request
+  with the same key runs again once the form can be used. No email goes out to a contact that you
+  blocked, that reported spam, or that said a sign-up was not theirs, nor more than a few a day to
+  one address. A key whose sending mode is sandbox sends the confirmation emails to the sandbox.
+- `consent` goes only with `subscription_status: "confirmed"`. The same contact, list, time and
+  text make one record, and a repeat answers with its ID in `consent_record_id`. `consent` for a
+  contact who unsubscribed from everything answers `409` on `upsert()`; subscribe them again
+  first.
+- A consent record never changes; only the end of each list's consent is added, in `lists`. It is
+  kept until the end of the third year after the year in which the consent ended for its last
+  list, also when the contact is deleted, and it is deleted only on the consent records page of
+  the dashboard.
+- Scopes: `forms:read` to list and read forms, `forms:write` to create, change, publish and turn
+  them on and off, and `forms:delete` to delete them. Consent records need `contacts:read`. An add
+  to a `double` list needs only `lists:write`, and sends the confirmation emails.
+
+An add through the API to a `double` list:
+
+| `subscription_status` of the add | New on the list                       | Already on the list                                                            |
+| -------------------------------- | ------------------------------------- | ------------------------------------------------------------------------------ |
+| Left out                         | `unconfirmed`, and the email goes out | Stays as it is, no email                                                       |
+| `unconfirmed`                    | `unconfirmed`, and the email goes out | Changes to `unconfirmed`, and the email goes out; no email when it already was |
+| `confirmed`                      | `confirmed`, no email                 | Changes to `confirmed`, no email                                               |
+
+`unsubscribed` sends no email.
 
 ## Contact fields
 

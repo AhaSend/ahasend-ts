@@ -19,8 +19,8 @@ import { SECRET_PATTERNS } from "./secret-patterns.mjs";
 
 const repositoryRoot = resolve(dirname(fileURLToPath(import.meta.url)), "..");
 const require = createRequire(import.meta.url);
-const EXPECTED_NODE_SAMPLE_COUNT = 143;
-const EXPECTED_ITERATOR_COUNT = 26;
+const EXPECTED_NODE_SAMPLE_COUNT = 153;
+const EXPECTED_ITERATOR_COUNT = 28;
 const SUPPORTING_EXAMPLE_PATHS = Object.freeze([
   "examples/next-webhook-route/create-webhook-route.mjs",
 ]);
@@ -183,7 +183,7 @@ const REQUIREMENTS = Object.freeze([
   {
     label: "README idempotent-operation inventory",
     path: "README.md",
-    text: "all 34 endpoints whose generated operation profile marks them idempotent",
+    text: "all 39 endpoints whose generated operation profile marks them idempotent",
   },
   {
     label: "README parsed webhook body behavior",
