@@ -183,10 +183,14 @@ describe("dependency audit policy", () => {
     // override moves the whole tree to 11.x until they accept it.
     // GHSA-cf2h-pxjq-68xw (high), GHSA-c859-jr93-m5j4 and GHSA-hqmv-qgp3-jx75
     // (moderate) affect 11.x up to 11.0.7, so the override sits at 11.0.12.
+    // GHSA-rfgr-cjwv-66j6 (moderate) affects semver 7.0.0 up to 7.8.5, and
+    // api-extractor pins ~7.7.4; every package in the tree takes semver 7, so
+    // the override moves the whole tree to the fixed 7.8.6.
     expect(packageJson.overrides).toEqual({
       esbuild: "0.28.1",
       miniflare: { undici: "7.30.1", ws: "8.23.1" },
       minimatch: "11.0.12",
+      semver: "7.8.6",
     });
     expect(lockfilePackage("node_modules/esbuild")).toMatchObject({
       version: "0.28.1",
@@ -207,6 +211,15 @@ describe("dependency audit policy", () => {
     expect(
       Object.keys(packageLock.packages).filter(
         (path) => path.endsWith("node_modules/minimatch") && path !== "node_modules/minimatch",
+      ),
+    ).toEqual([]);
+    expect(lockfilePackage("node_modules/semver")).toMatchObject({
+      version: "7.8.6",
+      dev: true,
+    });
+    expect(
+      Object.keys(packageLock.packages).filter(
+        (path) => path.endsWith("node_modules/semver") && path !== "node_modules/semver",
       ),
     ).toEqual([]);
   });
