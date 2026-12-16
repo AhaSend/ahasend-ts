@@ -129,8 +129,8 @@ info:
     - `lists:delete` - Delete lists
 
     ### Lists and membership
-    A list is a static, private container of contacts, and it is what a
-    campaign targets. A membership carries its own `subscription_status`
+    A list is a static container of contacts, and it is what a campaign
+    targets. A membership carries its own `subscription_status`
     (`unconfirmed`, `confirmed`, `unsubscribed`, or `complained`), which is
     per-list consent and is independent of the contact's account-wide
     `unsubscribed` flag. On a list with `opt_in` `single`, a membership
@@ -168,10 +168,10 @@ info:
     address. A contact who unsubscribed, from the list or from everything,
     gets the email too and comes back on the list when they confirm. When the
     person confirms, the membership becomes `confirmed` and a consent record
-    is kept; when nobody confirms, the membership stays `unconfirmed`. An add that would send an email while the form is off, or
-    while the domain of its sender is gone or not verified, is refused with
-    409. A key whose sending mode is sandbox sends the confirmation emails to
-    the sandbox.
+    is kept; when nobody confirms, the membership stays `unconfirmed`. An add
+    that would send an email while the form is off, or while the domain of
+    its sender is gone or not verified, is refused with 409. A key whose
+    sending mode is sandbox sends the confirmation emails to the sandbox.
 
     ### Consent records
     A consent record is the proof that a person agreed to get email: the
@@ -223,8 +223,10 @@ info:
     as after a change of a color only. Otherwise an automated content check
     reads the form first, and the form shows `publish.status` `publishing`
     until it is done; no webhook marks its end, so read the form again to
-    see it. A form that did not pass the check, or that an admin blocked,
-    shows the text that the editor shows, never the reason.
+    see it. A publish of content that failed the last check fails again at
+    once, without a new check, until the content changes. A form that did
+    not pass the check, or that an admin blocked, shows the text that the
+    editor shows, never the reason.
 
     `urls`, `embed_code` and `html_code` are those of the published version,
     and of the draft before the first publish. A picture of the design
@@ -5155,7 +5157,7 @@ components:
         pagination:
           $ref: '#/components/schemas/ContactPagination'
 
-    # Segment Schemas
+    # Form Schemas
     Form:
       type: object
       additionalProperties: false
@@ -5946,6 +5948,7 @@ components:
         pagination:
           $ref: '#/components/schemas/ContactPagination'
 
+    # Segment Schemas
     Segment:
       type: object
       description: |
@@ -8540,7 +8543,7 @@ components:
     AutomationAddToListStep:
       type: object
       additionalProperties: false
-      description: Adds the run's contact to a list, as the list contact routes do, and leaves by `default`.
+      description: Adds the run's contact to a list as `confirmed`, with no confirmation email, also on a `double` list; a contact already on the list keeps its status. Leaves by `default`.
       required:
         - id
         - type
@@ -11480,6 +11483,24 @@ paths:
             });
             console.log("Sandbox message accepted.", { count: result.data.length });
 
+        - lang: ruby
+          label: Ruby on Rails (ahasend-rails)
+          source: |
+            # config/environments/production.rb selects the gem, see https://ahasend.com/docs/guides/rails:
+            #   config.action_mailer.delivery_method = :ahasend
+            #   config.action_mailer.ahasend_settings = { api_key: ..., account_id: ... }
+            class WelcomeMailer < ApplicationMailer
+              def welcome(email)
+                headers["AhaSend-Sandbox"] = "true" # validate without delivering
+                mail(from: "sender@example.com", to: email, subject: "Hello from AhaSend") do |format|
+                  format.text { render plain: "Hello!" }
+                end
+              end
+            end
+
+            # With To addresses only, the gem sends each one a message of its own.
+            WelcomeMailer.welcome("recipient@example.net").deliver_now
+
       requestBody:
         required: true
         content:
@@ -11874,6 +11895,65 @@ paths:
               sandbox: true,
             });
             console.log("Sandbox conversation accepted.", { count: result.data.length });
+
+        - lang: ruby
+          label: Ruby on Rails (ahasend-rails)
+          source: |
+            # config/environments/production.rb selects the gem, see https://ahasend.com/docs/guides/rails:
+            #   config.action_mailer.delivery_method = :ahasend
+            #   config.action_mailer.ahasend_settings = { api_key: ..., account_id: ... }
+            class ProjectMailer < ApplicationMailer
+              def project_update(to, cc)
+                headers["AhaSend-Sandbox"] = "true" # validate without delivering
+                mail(from: "sender@example.com", to: to, cc: cc, subject: "Hello from AhaSend") do |format|
+                  format.text { render plain: "Hello!" }
+                end
+              end
+            end
+
+            # With a Cc or Bcc address, the gem sends one message to all of them, so reply-all works.
+            ProjectMailer.project_update("recipient@example.net", "colleague@example.net").deliver_now
+
+        - lang: php
+          label: Symfony Mailer (ahasend/symfony-mailer)
+          source: |
+            <?php
+            // .env.local: MAILER_DSN=ahasend+api://API_KEY:ACCOUNT_ID@default, see https://ahasend.com/docs/guides/symfony
+            use Symfony\Component\Mailer\MailerInterface;
+            use Symfony\Component\Mime\Email;
+
+            function sendUpdate(MailerInterface $mailer): void
+            {
+                $email = (new Email())
+                    ->from('sender@example.com')
+                    ->to('recipient@example.net')
+                    ->cc('colleague@example.net')
+                    ->subject('Hello from AhaSend')
+                    ->html('<p>Hello!</p>');
+                $email->getHeaders()->addTextHeader('AhaSend-Sandbox', 'true'); // validate without delivering
+
+                // A message with To addresses goes out as one message to all of them, so reply-all works.
+                $mailer->send($email);
+            }
+
+        - lang: php
+          label: Laravel (ahasend/laravel-mailer)
+          source: |
+            <?php
+            // .env: MAIL_MAILER=ahasend, AHASEND_API_KEY and AHASEND_ACCOUNT_ID, see https://ahasend.com/docs/guides/laravel
+            use Illuminate\Mail\Message;
+            use Illuminate\Support\Facades\Mail;
+
+            // A message with To addresses goes out as one message to all of them, so reply-all works.
+            $sent = Mail::html('<p>Hello!</p>', function (Message $message) {
+                $message->from('sender@example.com')
+                    ->to('recipient@example.net')
+                    ->cc('colleague@example.net')
+                    ->subject('Hello from AhaSend');
+                $message->getSymfonyMessage()->getHeaders()
+                    ->addTextHeader('AhaSend-Sandbox', 'true'); // validate without delivering
+            });
+            echo $sent->getMessageId();
 
       requestBody:
         required: true
@@ -19508,8 +19588,8 @@ paths:
     post:
       summary: Create List
       description: |
-        Creates one list. Lists are static and private, and names are not
-        unique within an account. A new list has no members, so its
+        Creates one list. Lists are static, and names are not unique within
+        an account. A new list has no members, so its
         `contact_count` is 0. A list is `single` opt-in unless the request
         names `opt_in` `double` with the live sign-up form in `form_id`.
 
@@ -20877,6 +20957,7 @@ paths:
               schema:
                 $ref: '#/components/schemas/ErrorResponse'
 
+  # Consent Records endpoints
   /v2/accounts/{account_id}/consent-records:
     get:
       summary: List Consent Records
@@ -20960,7 +21041,47 @@ paths:
             application/json:
               schema:
                 $ref: '#/components/schemas/ErrorResponse'
+
       x-code-samples:
+        - lang: go
+          label: AhaSend Go SDK
+          source: |
+            package main
+
+            import (
+              "context"
+              "fmt"
+              "log"
+              "os"
+
+              "github.com/AhaSend/ahasend-go"
+              "github.com/AhaSend/ahasend-go/api"
+              "github.com/AhaSend/ahasend-go/models/requests"
+              "github.com/google/uuid"
+            )
+
+            func main() {
+              client := api.NewAPIClient(api.WithAPIKey(os.Getenv("AHASEND_API_KEY")))
+              accountID := uuid.MustParse(os.Getenv("AHASEND_ACCOUNT_ID"))
+              ctx := context.Background()
+
+              // The records of one address, also those of a deleted contact.
+              params := requests.GetConsentRecordsParams{Email: ahasend.String("ada@example.com")}
+              for {
+                response, _, err := client.ConsentRecordsAPI.GetConsentRecords(ctx, accountID, params)
+                if err != nil {
+                  log.Fatalf("Error listing consent records: %v", err)
+                }
+                for _, record := range response.Data {
+                  fmt.Printf("%s: %s on %s\n", record.ID, record.Source, record.SignedUpAt.Format("2006-01-02"))
+                }
+                if !response.Pagination.HasMore || response.Pagination.NextCursor == nil {
+                  break
+                }
+                params.After = response.Pagination.NextCursor
+              }
+            }
+
         - lang: javascript
           label: Node.js 22+ (AhaSend SDK)
           source: |
@@ -21041,7 +21162,45 @@ paths:
             application/json:
               schema:
                 $ref: '#/components/schemas/ErrorResponse'
+
       x-code-samples:
+        - lang: go
+          label: AhaSend Go SDK
+          source: |
+            package main
+
+            import (
+              "context"
+              "fmt"
+              "log"
+              "os"
+
+              "github.com/AhaSend/ahasend-go/api"
+              "github.com/google/uuid"
+            )
+
+            func main() {
+              client := api.NewAPIClient(api.WithAPIKey(os.Getenv("AHASEND_API_KEY")))
+              accountID := uuid.MustParse(os.Getenv("AHASEND_ACCOUNT_ID"))
+              ctx := context.Background()
+
+              recordID := uuid.MustParse("11111111-1111-4111-8111-111111111111")
+
+              record, _, err := client.ConsentRecordsAPI.GetConsentRecord(ctx, accountID, recordID)
+              if err != nil {
+                log.Fatalf("Error getting consent record: %v", err)
+              }
+              fmt.Printf("%s agreed to: %s\n", record.Email, record.ConsentText)
+              for _, list := range record.Lists {
+                // EndReason is nil while the consent for the list holds.
+                if list.EndReason != nil {
+                  fmt.Printf("%s: ended (%s)\n", list.ListName, *list.EndReason)
+                } else {
+                  fmt.Printf("%s: holds\n", list.ListName)
+                }
+              }
+            }
+
         - lang: javascript
           label: Node.js 22+ (AhaSend SDK)
           source: |
@@ -21056,7 +21215,7 @@ paths:
               lists: record.lists.length,
             });
 
-  # Segments endpoints
+  # Forms endpoints
   /v2/accounts/{account_id}/forms:
     get:
       summary: List Forms
@@ -21137,6 +21296,44 @@ paths:
               schema:
                 $ref: '#/components/schemas/ErrorResponse'
       x-code-samples:
+        - lang: go
+          label: AhaSend Go SDK
+          source: |
+            package main
+
+            import (
+              "context"
+              "fmt"
+              "log"
+              "os"
+
+              "github.com/AhaSend/ahasend-go"
+              "github.com/AhaSend/ahasend-go/api"
+              "github.com/AhaSend/ahasend-go/models/requests"
+              "github.com/google/uuid"
+            )
+
+            func main() {
+              client := api.NewAPIClient(api.WithAPIKey(os.Getenv("AHASEND_API_KEY")))
+              accountID := uuid.MustParse(os.Getenv("AHASEND_ACCOUNT_ID"))
+              ctx := context.Background()
+
+              params := requests.GetFormsParams{Limit: ahasend.Int32(50)}
+              for {
+                response, _, err := client.FormsAPI.GetForms(ctx, accountID, params)
+                if err != nil {
+                  log.Fatalf("Error listing forms: %v", err)
+                }
+                for _, form := range response.Data {
+                  fmt.Printf("%s %s: %d sign-ups, %d confirmed\n", form.Name, form.State, form.Signups, form.Confirmations)
+                }
+                if !response.Pagination.HasMore || response.Pagination.NextCursor == nil {
+                  break
+                }
+                params.After = response.Pagination.NextCursor
+              }
+            }
+
         - lang: javascript
           label: Node.js 22+ (AhaSend SDK)
           source: |
@@ -21235,7 +21432,52 @@ paths:
             application/json:
               schema:
                 $ref: '#/components/schemas/ErrorResponse'
+
       x-code-samples:
+        - lang: go
+          label: AhaSend Go SDK
+          source: |
+            package main
+
+            import (
+              "context"
+              "fmt"
+              "log"
+              "os"
+
+              "github.com/AhaSend/ahasend-go"
+              "github.com/AhaSend/ahasend-go/api"
+              "github.com/AhaSend/ahasend-go/models/requests"
+              "github.com/google/uuid"
+            )
+
+            func main() {
+              client := api.NewAPIClient(api.WithAPIKey(os.Getenv("AHASEND_API_KEY")))
+              accountID := uuid.MustParse(os.Getenv("AHASEND_ACCOUNT_ID"))
+              ctx := context.Background()
+
+              listID := uuid.MustParse("11111111-1111-4111-8111-111111111111")
+
+              // Fields you leave nil come from your Branding and the first texts of the
+              // form's language. The new form is off until you publish it.
+              response, _, err := client.FormsAPI.CreateForm(ctx, accountID, requests.CreateFormRequest{
+                Name:    "Newsletter sign-up",
+                ListIDs: []uuid.UUID{listID},
+                From: requests.FormSenderInput{
+                  Email: ahasend.String("news@example.com"),
+                  Name:  ahasend.String("Example News"),
+                },
+                Content: &requests.FormContentInput{
+                  Heading:    ahasend.String("Get our monthly news"),
+                  PrivacyURL: ahasend.String("https://example.com/privacy"),
+                },
+              })
+              if err != nil {
+                log.Fatalf("Error creating form: %v", err)
+              }
+              fmt.Printf("Created form %s (%s)\n", response.ID, response.State)
+            }
+
         - lang: javascript
           label: Node.js 22+ (AhaSend SDK)
           source: |
@@ -21335,6 +21577,39 @@ paths:
               schema:
                 $ref: '#/components/schemas/ErrorResponse'
       x-code-samples:
+        - lang: go
+          label: AhaSend Go SDK
+          source: |
+            package main
+
+            import (
+              "context"
+              "fmt"
+              "log"
+              "os"
+
+              "github.com/AhaSend/ahasend-go/api"
+              "github.com/google/uuid"
+            )
+
+            func main() {
+              client := api.NewAPIClient(api.WithAPIKey(os.Getenv("AHASEND_API_KEY")))
+              accountID := uuid.MustParse(os.Getenv("AHASEND_ACCOUNT_ID"))
+              ctx := context.Background()
+
+              formID := uuid.MustParse("11111111-1111-4111-8111-111111111111")
+
+              response, _, err := client.FormsAPI.GetForm(ctx, accountID, formID)
+              if err != nil {
+                log.Fatalf("Error getting form: %v", err)
+              }
+              fmt.Printf("%s is %s at %s\n", response.Name, response.State, response.URLs.Page)
+              // Publish is nil when the last publish went through.
+              if response.Publish != nil {
+                fmt.Printf("Last publish: %s: %s\n", response.Publish.Status, response.Publish.Message)
+              }
+            }
+
         - lang: javascript
           label: Node.js 22+ (AhaSend SDK)
           source: |
@@ -21458,6 +21733,44 @@ paths:
               schema:
                 $ref: '#/components/schemas/ErrorResponse'
       x-code-samples:
+        - lang: go
+          label: AhaSend Go SDK
+          source: |
+            package main
+
+            import (
+              "context"
+              "fmt"
+              "log"
+              "os"
+
+              "github.com/AhaSend/ahasend-go"
+              "github.com/AhaSend/ahasend-go/api"
+              "github.com/AhaSend/ahasend-go/models/requests"
+              "github.com/google/uuid"
+            )
+
+            func main() {
+              client := api.NewAPIClient(api.WithAPIKey(os.Getenv("AHASEND_API_KEY")))
+              accountID := uuid.MustParse(os.Getenv("AHASEND_ACCOUNT_ID"))
+              ctx := context.Background()
+
+              formID := uuid.MustParse("11111111-1111-4111-8111-111111111111")
+
+              // Only the fields you set change; this request sends
+              // {"design":{"button":"#0f766e"}}. Visitors see the change after the next
+              // publish.
+              response, _, err := client.FormsAPI.UpdateForm(ctx, accountID, formID, requests.UpdateFormRequest{
+                Design: &requests.FormDesignInput{
+                  Button: ahasend.String("#0f766e"),
+                },
+              })
+              if err != nil {
+                log.Fatalf("Error updating form: %v", err)
+              }
+              fmt.Printf("Updated form %s; unpublished changes: %t\n", response.Name, response.UnpublishedChanges)
+            }
+
         - lang: javascript
           label: Node.js 22+ (AhaSend SDK)
           source: |
@@ -21561,7 +21874,39 @@ paths:
             application/json:
               schema:
                 $ref: '#/components/schemas/ErrorResponse'
+
       x-code-samples:
+        - lang: go
+          label: AhaSend Go SDK
+          source: |
+            package main
+
+            import (
+              "context"
+              "fmt"
+              "log"
+              "os"
+
+              "github.com/AhaSend/ahasend-go/api"
+              "github.com/google/uuid"
+            )
+
+            func main() {
+              client := api.NewAPIClient(api.WithAPIKey(os.Getenv("AHASEND_API_KEY")))
+              accountID := uuid.MustParse(os.Getenv("AHASEND_ACCOUNT_ID"))
+              ctx := context.Background()
+
+              formID := uuid.MustParse("11111111-1111-4111-8111-111111111111")
+
+              // A form that a list uses for double opt-in can't be deleted until the
+              // list changes.
+              response, _, err := client.FormsAPI.DeleteForm(ctx, accountID, formID)
+              if err != nil {
+                log.Fatalf("Error deleting form: %v", err)
+              }
+              fmt.Println(response.Message)
+            }
+
         - lang: javascript
           label: Node.js 22+ (AhaSend SDK)
           source: |
@@ -21577,11 +21922,13 @@ paths:
       summary: Publish Form
       description: |
         Puts the draft online. When the form needs no content check, such as after
-        a change of a color only, it goes online at once. Otherwise an automated
-        check reads it first: the answer then shows `publish.status`
-        `publishing`, and the form goes online when it passes. No webhook marks the
-        end of the check; read the form again to see it. A publish refuses a form
-        that an admin blocked, and needs the key of the unsubscribe links.
+        a change of a color only, it goes online at once. When its content failed
+        the last check, the answer shows `publish.status` `failed` at once, and no
+        new check runs until the content changes. Otherwise an automated check
+        reads it first: the answer then shows `publish.status` `publishing`, and
+        the form goes online when it passes. No webhook marks the end of the
+        check; read the form again to see it. A publish refuses a form that an
+        admin blocked, and needs the key of the unsubscribe links.
 
         With an `Idempotency-Key`, a 2xx answer is stored for 24 hours and an
         identical request replays the same status and semantically equivalent
@@ -21671,7 +22018,44 @@ paths:
             application/json:
               schema:
                 $ref: '#/components/schemas/ErrorResponse'
+
       x-code-samples:
+        - lang: go
+          label: AhaSend Go SDK
+          source: |
+            package main
+
+            import (
+              "context"
+              "fmt"
+              "log"
+              "os"
+
+              "github.com/AhaSend/ahasend-go/api"
+              "github.com/AhaSend/ahasend-go/models/common"
+              "github.com/google/uuid"
+            )
+
+            func main() {
+              client := api.NewAPIClient(api.WithAPIKey(os.Getenv("AHASEND_API_KEY")))
+              accountID := uuid.MustParse(os.Getenv("AHASEND_ACCOUNT_ID"))
+              ctx := context.Background()
+
+              formID := uuid.MustParse("11111111-1111-4111-8111-111111111111")
+
+              response, _, err := client.FormsAPI.PublishForm(ctx, accountID, formID)
+              if err != nil {
+                log.Fatalf("Error publishing form: %v", err)
+              }
+              // A form that needs a content check goes online when it passes. Call
+              // GetForm later to see the result.
+              if response.Publish != nil && response.Publish.Status == common.FormPublishStatusPublishing {
+                fmt.Println("The form goes online when it passes the content check")
+                return
+              }
+              fmt.Printf("The form is %s at %s\n", response.State, response.URLs.Page)
+            }
+
         - lang: javascript
           label: Node.js 22+ (AhaSend SDK)
           source: |
@@ -21783,7 +22167,38 @@ paths:
             application/json:
               schema:
                 $ref: '#/components/schemas/ErrorResponse'
+
       x-code-samples:
+        - lang: go
+          label: AhaSend Go SDK
+          source: |
+            package main
+
+            import (
+              "context"
+              "fmt"
+              "log"
+              "os"
+
+              "github.com/AhaSend/ahasend-go/api"
+              "github.com/google/uuid"
+            )
+
+            func main() {
+              client := api.NewAPIClient(api.WithAPIKey(os.Getenv("AHASEND_API_KEY")))
+              accountID := uuid.MustParse(os.Getenv("AHASEND_ACCOUNT_ID"))
+              ctx := context.Background()
+
+              formID := uuid.MustParse("11111111-1111-4111-8111-111111111111")
+
+              // The form shows its published version again.
+              response, _, err := client.FormsAPI.TurnOnForm(ctx, accountID, formID)
+              if err != nil {
+                log.Fatalf("Error turning the form on: %v", err)
+              }
+              fmt.Printf("%s is %s\n", response.Name, response.State)
+            }
+
         - lang: javascript
           label: Node.js 22+ (AhaSend SDK)
           source: |
@@ -21888,7 +22303,39 @@ paths:
             application/json:
               schema:
                 $ref: '#/components/schemas/ErrorResponse'
+
+
       x-code-samples:
+        - lang: go
+          label: AhaSend Go SDK
+          source: |
+            package main
+
+            import (
+              "context"
+              "fmt"
+              "log"
+              "os"
+
+              "github.com/AhaSend/ahasend-go/api"
+              "github.com/google/uuid"
+            )
+
+            func main() {
+              client := api.NewAPIClient(api.WithAPIKey(os.Getenv("AHASEND_API_KEY")))
+              accountID := uuid.MustParse(os.Getenv("AHASEND_ACCOUNT_ID"))
+              ctx := context.Background()
+
+              formID := uuid.MustParse("11111111-1111-4111-8111-111111111111")
+
+              // The form's page and embed say that sign-ups are closed.
+              response, _, err := client.FormsAPI.TurnOffForm(ctx, accountID, formID)
+              if err != nil {
+                log.Fatalf("Error turning the form off: %v", err)
+              }
+              fmt.Printf("%s is %s\n", response.Name, response.State)
+            }
+
         - lang: javascript
           label: Node.js 22+ (AhaSend SDK)
           source: |
@@ -21901,6 +22348,7 @@ paths:
             const form = await client.forms.turnOff(formId);
             console.log("Form turned off.", { id: form.id, state: form.state });
 
+  # Segments endpoints
   /v2/accounts/{account_id}/segments:
     get:
       summary: List Segments

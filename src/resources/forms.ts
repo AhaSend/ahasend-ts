@@ -471,9 +471,10 @@ export interface FormsClient {
 
   /**
    * Put the draft online. A form that needs no content check, such as after a change of a color
-   * only, goes online at once. Otherwise the answer shows `publish.status` `publishing`, and the
-   * form goes online when the check passes; no webhook marks its end, so read the form again with
-   * `get()`. A draft that the checks of a publish refuse, such as one without a privacy link,
+   * only, goes online at once. When its content failed the last check, the answer shows
+   * `publish.status` `failed` at once, and no new check runs until the content changes. Otherwise
+   * the answer shows `publish.status` `publishing`, and the form goes online when the check passes;
+   * no webhook marks its end, so read the form again with `get()`. A draft that the checks of a publish refuse, such as one without a privacy link,
    * answers 400; a form that an admin blocked answers 409. Authorization requires `forms:write`.
    */
   publish(formId: UUID, options?: IdempotencyRequestOptions): AhaSendPromise<Form>;
