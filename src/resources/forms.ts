@@ -260,7 +260,8 @@ export interface Form {
   published_at: ISODateTime | null;
   /**
    * The status of the last publish, or `blocked` for a form that an admin blocked; `null` when the
-   * last publish went through, or there was none, and the form is not blocked.
+   * last publish went through, there was none, or the form was turned off since, and the form is
+   * not blocked.
    */
   publish: FormPublish | null;
   /** The number of sign-ups since the form was made. */
