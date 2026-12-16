@@ -4,7 +4,7 @@
 
 This file is generated from the canonical operation profile, SDK sample registry, OpenAPI contract, resource-authorization registry, and exported TypeScript declarations.
 
-It contains exactly 143 API methods and 26 async iterators.
+It contains exactly 153 API methods and 28 async iterators.
 
 ## Contact management
 
@@ -21,6 +21,8 @@ List operations use the `lists:read`, `lists:write`, and `lists:delete` permissi
 A list's `contact_count` is the members a campaign to it would reach: confirmed memberships whose contact is enabled, not unsubscribed account-wide, and not found invalid. Each membership carries its own `subscription_status`. Prefer upserting `subscription_status: "unsubscribed"` over removing a member: removal deletes the membership and the unsubscribe it recorded. A `complained` membership is frozen, and both changing and removing it answer `409`.
 
 A batch add answers `200` with one outcome per entry (`added`, `already_member`, `not_found`, or `invalid`) and never changes an existing membership. Pass a UUID or raw email wherever a contact is named; the SDK percent-encodes it exactly once.
+
+On a list whose `opt_in` is `double`, an add through the API that names no status makes a new member `unconfirmed` and sends the confirmation email of the list's sign-up form; `confirmation_email` in the answer says whether it goes out. Consent that your own form or app collected goes with `subscription_status: "confirmed"` as `consent`, and the answer names its consent record in `consent_record_id`.
 
 ## Methods
 
@@ -2694,13 +2696,13 @@ console.log("List batch completed.", { added: result.added, failed: result.faile
 ### lists.contacts.upsert
 
 ```ts
-client.lists.contacts.upsert(listId: UUID, idOrEmail: string, body?: UpsertListContactRequest, options?: RequestOptions): AhaSendPromise<ListContact>
+client.lists.contacts.upsert(listId: UUID, idOrEmail: string, body?: UpsertListContactRequest, options?: RequestOptions): AhaSendPromise<ListContactAddResult>
 ```
 
 - **Operation ID:** `upsertListContact`
 - **HTTP:** `PUT /v2/accounts/{account_id}/lists/{list_id}/contacts/{id_or_email}`
-- **Models:** [UUID](../src/types/common.ts), [UpsertListContactRequest](../src/resources/list-contacts.ts), [RequestOptions](../src/types/common.ts), [AhaSendPromise](../src/types/common.ts), [ListContact](../src/resources/list-contacts.ts)
-- **OpenAPI models:** `request: UpsertListContactRequest`, `200: ListContact`
+- **Models:** [UUID](../src/types/common.ts), [UpsertListContactRequest](../src/resources/list-contacts.ts), [RequestOptions](../src/types/common.ts), [AhaSendPromise](../src/types/common.ts), [ListContactAddResult](../src/resources/list-contacts.ts)
+- **OpenAPI models:** `request: UpsertListContactRequest`, `200: ListContactAddResult`
 - **Scopes:** `lists:write`
 - **Security alternatives:** `BearerAuth: lists:write`
 - **Idempotency:** Not supported by this operation.
@@ -2785,6 +2787,350 @@ const client = AhaSendClient.fromEnv();
 const idOrEmail = "User+Tag@Example.COM";
 const page = await client.contacts.lists.list(idOrEmail, { subscription_status: "confirmed" });
 console.log("Contact lists listed.", { count: page.data.length });
+```
+
+<!-- operation: getConsentRecords -->
+
+### consentRecords.list
+
+```ts
+client.consentRecords.list(params?: ListConsentRecordsParams, options?: RequestOptions): AhaSendPromise<PaginatedResponse<ConsentRecord>>
+```
+
+- **Operation ID:** `getConsentRecords`
+- **HTTP:** `GET /v2/accounts/{account_id}/consent-records`
+- **Models:** [ListConsentRecordsParams](../src/resources/consent-records.ts), [RequestOptions](../src/types/common.ts), [AhaSendPromise](../src/types/common.ts), [PaginatedResponse](../src/types/common.ts), [ConsentRecord](../src/resources/consent-records.ts)
+- **OpenAPI models:** `200: PaginatedConsentRecordsResponse`
+- **Scopes:** `contacts:read`
+- **Security alternatives:** `BearerAuth: contacts:read`
+- **Idempotency:** Not supported by this operation.
+- **Resource authorization:** No additional resource-aware rule beyond the security alternatives.
+- **Authorization rule:** `none`
+- **Pagination:** `limit` accepts at most 100 items (default 100). Pass at most one of `after` or `before`: use `pagination.next_cursor` as `after` to move forward, or `pagination.previous_cursor` as `before` to move backward.
+
+<!-- sdk-sample: getConsentRecords -->
+
+#### Node.js 22+ (AhaSend SDK)
+
+```javascript
+import { AhaSendClient } from "@ahasend/sdk";
+
+const client = AhaSendClient.fromEnv();
+// Records of deleted contacts are listed too, newest first.
+const page = await client.consentRecords.list({ email: "User+Tag@Example.COM", limit: 20 });
+console.log("Consent records listed.", { count: page.data.length });
+```
+
+<!-- operation: getConsentRecord -->
+
+### consentRecords.get
+
+```ts
+client.consentRecords.get(recordId: UUID, options?: RequestOptions): AhaSendPromise<ConsentRecord>
+```
+
+- **Operation ID:** `getConsentRecord`
+- **HTTP:** `GET /v2/accounts/{account_id}/consent-records/{record_id}`
+- **Models:** [UUID](../src/types/common.ts), [RequestOptions](../src/types/common.ts), [AhaSendPromise](../src/types/common.ts), [ConsentRecord](../src/resources/consent-records.ts)
+- **OpenAPI models:** `200: ConsentRecord`
+- **Scopes:** `contacts:read`
+- **Security alternatives:** `BearerAuth: contacts:read`
+- **Idempotency:** Not supported by this operation.
+- **Resource authorization:** No additional resource-aware rule beyond the security alternatives.
+- **Authorization rule:** `none`
+
+<!-- sdk-sample: getConsentRecord -->
+
+#### Node.js 22+ (AhaSend SDK)
+
+```javascript
+import { AhaSendClient } from "@ahasend/sdk";
+
+const client = AhaSendClient.fromEnv();
+const recordId = "00000000-0000-4000-8000-000000000022";
+const record = await client.consentRecords.get(recordId);
+console.log("Consent record found.", {
+  id: record.id,
+  source: record.source,
+  lists: record.lists.length,
+});
+```
+
+<!-- operation: getForms -->
+
+### forms.list
+
+```ts
+client.forms.list(params?: ListFormsParams, options?: RequestOptions): AhaSendPromise<PaginatedResponse<Form>>
+```
+
+- **Operation ID:** `getForms`
+- **HTTP:** `GET /v2/accounts/{account_id}/forms`
+- **Models:** [ListFormsParams](../src/resources/forms.ts), [RequestOptions](../src/types/common.ts), [AhaSendPromise](../src/types/common.ts), [PaginatedResponse](../src/types/common.ts), [Form](../src/resources/forms.ts)
+- **OpenAPI models:** `200: PaginatedFormsResponse`
+- **Scopes:** `forms:read`
+- **Security alternatives:** `BearerAuth: forms:read`
+- **Idempotency:** Not supported by this operation.
+- **Resource authorization:** No additional resource-aware rule beyond the security alternatives.
+- **Authorization rule:** `none`
+- **Pagination:** `limit` accepts at most 100 items (default 100). Pass at most one of `after` or `before`: use `pagination.next_cursor` as `after` to move forward, or `pagination.previous_cursor` as `before` to move backward.
+
+<!-- sdk-sample: getForms -->
+
+#### Node.js 22+ (AhaSend SDK)
+
+```javascript
+import { AhaSendClient } from "@ahasend/sdk";
+
+const client = AhaSendClient.fromEnv();
+const page = await client.forms.list({ limit: 20 });
+console.log("Forms listed.", { count: page.data.length });
+```
+
+<!-- operation: createForm -->
+
+### forms.create
+
+```ts
+client.forms.create(body: CreateFormRequest, options?: IdempotencyRequestOptions): AhaSendPromise<Form>
+```
+
+- **Operation ID:** `createForm`
+- **HTTP:** `POST /v2/accounts/{account_id}/forms`
+- **Models:** [CreateFormRequest](../src/resources/forms.ts), [IdempotencyRequestOptions](../src/types/common.ts), [AhaSendPromise](../src/types/common.ts), [Form](../src/resources/forms.ts)
+- **OpenAPI models:** `request: CreateFormRequest`, `201: Form`
+- **Scopes:** `forms:write`
+- **Security alternatives:** `BearerAuth: forms:write`
+- **Idempotency:** Supported; accepts `options.idempotencyKey` and otherwise uses the SDK's automatic key.
+- **Resource authorization:** No additional resource-aware rule beyond the security alternatives.
+- **Authorization rule:** `none`
+
+<!-- sdk-sample: createForm -->
+
+#### Node.js 22+ (AhaSend SDK)
+
+```javascript
+import { AhaSendClient } from "@ahasend/sdk";
+
+const client = AhaSendClient.fromEnv();
+// The SDK sends a fresh Idempotency-Key automatically and reuses it on its own retries.
+// The fields left out come from the account's Branding and the texts of the form's language.
+const form = await client.forms.create({
+  name: "Newsletter sign-up",
+  list_ids: ["00000000-0000-4000-8000-000000000010"],
+  from: { email: "news@example.com", name: "Example News" },
+  content: {
+    heading: "Get our newsletter",
+    privacy_url: "https://example.com/privacy",
+  },
+});
+// A new form is off until it is published.
+console.log("Form created.", { id: form.id, state: form.state });
+```
+
+<!-- operation: getForm -->
+
+### forms.get
+
+```ts
+client.forms.get(formId: UUID, options?: RequestOptions): AhaSendPromise<Form>
+```
+
+- **Operation ID:** `getForm`
+- **HTTP:** `GET /v2/accounts/{account_id}/forms/{form_id}`
+- **Models:** [UUID](../src/types/common.ts), [RequestOptions](../src/types/common.ts), [AhaSendPromise](../src/types/common.ts), [Form](../src/resources/forms.ts)
+- **OpenAPI models:** `200: Form`
+- **Scopes:** `forms:read`
+- **Security alternatives:** `BearerAuth: forms:read`
+- **Idempotency:** Not supported by this operation.
+- **Resource authorization:** No additional resource-aware rule beyond the security alternatives.
+- **Authorization rule:** `none`
+
+<!-- sdk-sample: getForm -->
+
+#### Node.js 22+ (AhaSend SDK)
+
+```javascript
+import { AhaSendClient } from "@ahasend/sdk";
+
+const client = AhaSendClient.fromEnv();
+const formId = "00000000-0000-4000-8000-000000000021";
+const form = await client.forms.get(formId);
+// publish is null when the last publish went through, or there was none.
+console.log("Form found.", {
+  id: form.id,
+  state: form.state,
+  publishStatus: form.publish?.status,
+  page: form.urls.page,
+});
+```
+
+<!-- operation: updateForm -->
+
+### forms.update
+
+```ts
+client.forms.update(formId: UUID, body: UpdateFormRequest, options?: IdempotencyRequestOptions): AhaSendPromise<Form>
+```
+
+- **Operation ID:** `updateForm`
+- **HTTP:** `PUT /v2/accounts/{account_id}/forms/{form_id}`
+- **Models:** [UUID](../src/types/common.ts), [UpdateFormRequest](../src/resources/forms.ts), [IdempotencyRequestOptions](../src/types/common.ts), [AhaSendPromise](../src/types/common.ts), [Form](../src/resources/forms.ts)
+- **OpenAPI models:** `request: UpdateFormRequest`, `200: Form`
+- **Scopes:** `forms:write`
+- **Security alternatives:** `BearerAuth: forms:write`
+- **Idempotency:** Supported; accepts `options.idempotencyKey` and otherwise uses the SDK's automatic key.
+- **Resource authorization:** No additional resource-aware rule beyond the security alternatives.
+- **Authorization rule:** `none`
+
+<!-- sdk-sample: updateForm -->
+
+#### Node.js 22+ (AhaSend SDK)
+
+```javascript
+import { AhaSendClient } from "@ahasend/sdk";
+
+const client = AhaSendClient.fromEnv();
+// The SDK sends a fresh Idempotency-Key automatically and reuses it on its own retries.
+const formId = "00000000-0000-4000-8000-000000000021";
+// Only the named fields change; visitors see them after the next publish.
+const form = await client.forms.update(formId, {
+  content: { heading: "Join our newsletter" },
+  design: { button: "#0b5fff" },
+});
+console.log("Form updated.", { id: form.id, unpublishedChanges: form.unpublished_changes });
+```
+
+<!-- operation: deleteForm -->
+
+### forms.delete
+
+```ts
+client.forms.delete(formId: UUID, options?: RequestOptions): AhaSendPromise<SuccessResponse>
+```
+
+- **Operation ID:** `deleteForm`
+- **HTTP:** `DELETE /v2/accounts/{account_id}/forms/{form_id}`
+- **Models:** [UUID](../src/types/common.ts), [RequestOptions](../src/types/common.ts), [AhaSendPromise](../src/types/common.ts), [SuccessResponse](../src/types/common.ts)
+- **OpenAPI models:** `200: SuccessResponse`
+- **Scopes:** `forms:delete`
+- **Security alternatives:** `BearerAuth: forms:delete`
+- **Idempotency:** Not supported by this operation.
+- **Resource authorization:** No additional resource-aware rule beyond the security alternatives.
+- **Authorization rule:** `none`
+
+<!-- sdk-sample: deleteForm -->
+
+#### Node.js 22+ (AhaSend SDK)
+
+```javascript
+import { AhaSendClient } from "@ahasend/sdk";
+
+const client = AhaSendClient.fromEnv();
+const formId = "00000000-0000-4000-8000-000000000021";
+const result = await client.forms.delete(formId);
+console.log("Form deleted.", { message: result.message });
+```
+
+<!-- operation: publishForm -->
+
+### forms.publish
+
+```ts
+client.forms.publish(formId: UUID, options?: IdempotencyRequestOptions): AhaSendPromise<Form>
+```
+
+- **Operation ID:** `publishForm`
+- **HTTP:** `POST /v2/accounts/{account_id}/forms/{form_id}/publish`
+- **Models:** [UUID](../src/types/common.ts), [IdempotencyRequestOptions](../src/types/common.ts), [AhaSendPromise](../src/types/common.ts), [Form](../src/resources/forms.ts)
+- **OpenAPI models:** `200: Form`
+- **Scopes:** `forms:write`
+- **Security alternatives:** `BearerAuth: forms:write`
+- **Idempotency:** Supported; accepts `options.idempotencyKey` and otherwise uses the SDK's automatic key.
+- **Resource authorization:** No additional resource-aware rule beyond the security alternatives.
+- **Authorization rule:** `none`
+
+<!-- sdk-sample: publishForm -->
+
+#### Node.js 22+ (AhaSend SDK)
+
+```javascript
+import { AhaSendClient } from "@ahasend/sdk";
+
+const client = AhaSendClient.fromEnv();
+// The SDK sends a fresh Idempotency-Key automatically and reuses it on its own retries.
+const formId = "00000000-0000-4000-8000-000000000021";
+// A content check may run first; read the form again until publish.status is not "publishing".
+const form = await client.forms.publish(formId);
+console.log("Form publish started.", {
+  state: form.state,
+  publishStatus: form.publish?.status,
+});
+```
+
+<!-- operation: turnOnForm -->
+
+### forms.turnOn
+
+```ts
+client.forms.turnOn(formId: UUID, options?: IdempotencyRequestOptions): AhaSendPromise<Form>
+```
+
+- **Operation ID:** `turnOnForm`
+- **HTTP:** `POST /v2/accounts/{account_id}/forms/{form_id}/turn-on`
+- **Models:** [UUID](../src/types/common.ts), [IdempotencyRequestOptions](../src/types/common.ts), [AhaSendPromise](../src/types/common.ts), [Form](../src/resources/forms.ts)
+- **OpenAPI models:** `200: Form`
+- **Scopes:** `forms:write`
+- **Security alternatives:** `BearerAuth: forms:write`
+- **Idempotency:** Supported; accepts `options.idempotencyKey` and otherwise uses the SDK's automatic key.
+- **Resource authorization:** No additional resource-aware rule beyond the security alternatives.
+- **Authorization rule:** `none`
+
+<!-- sdk-sample: turnOnForm -->
+
+#### Node.js 22+ (AhaSend SDK)
+
+```javascript
+import { AhaSendClient } from "@ahasend/sdk";
+
+const client = AhaSendClient.fromEnv();
+// The SDK sends a fresh Idempotency-Key automatically and reuses it on its own retries.
+const formId = "00000000-0000-4000-8000-000000000021";
+const form = await client.forms.turnOn(formId);
+console.log("Form turned on.", { id: form.id, state: form.state });
+```
+
+<!-- operation: turnOffForm -->
+
+### forms.turnOff
+
+```ts
+client.forms.turnOff(formId: UUID, options?: IdempotencyRequestOptions): AhaSendPromise<Form>
+```
+
+- **Operation ID:** `turnOffForm`
+- **HTTP:** `POST /v2/accounts/{account_id}/forms/{form_id}/turn-off`
+- **Models:** [UUID](../src/types/common.ts), [IdempotencyRequestOptions](../src/types/common.ts), [AhaSendPromise](../src/types/common.ts), [Form](../src/resources/forms.ts)
+- **OpenAPI models:** `200: Form`
+- **Scopes:** `forms:write`
+- **Security alternatives:** `BearerAuth: forms:write`
+- **Idempotency:** Supported; accepts `options.idempotencyKey` and otherwise uses the SDK's automatic key.
+- **Resource authorization:** No additional resource-aware rule beyond the security alternatives.
+- **Authorization rule:** `none`
+
+<!-- sdk-sample: turnOffForm -->
+
+#### Node.js 22+ (AhaSend SDK)
+
+```javascript
+import { AhaSendClient } from "@ahasend/sdk";
+
+const client = AhaSendClient.fromEnv();
+// The SDK sends a fresh Idempotency-Key automatically and reuses it on its own retries.
+const formId = "00000000-0000-4000-8000-000000000021";
+// The form's page and embed then say that sign-ups are closed.
+const form = await client.forms.turnOff(formId);
+console.log("Form turned off.", { id: form.id, state: form.state });
 ```
 
 <!-- operation: getSegments -->
@@ -4962,6 +5308,30 @@ client.contacts.lists.iterate(idOrEmail: string, params?: ListContactListsParams
 
 - **Operation ID:** `getContactLists`
 - **Models:** [ListContactListsParams](../src/resources/contact-lists.ts), [RequestOptions](../src/types/common.ts), [ListContact](../src/resources/list-contacts.ts)
+- **Pagination:** `limit` accepts at most 100 items (default 100). Pass at most one of `after` or `before`: use `pagination.next_cursor` as `after` to move forward, or `pagination.previous_cursor` as `before` to move backward.
+
+<!-- iterator: getConsentRecords -->
+
+### consentRecords.iterate
+
+```ts
+client.consentRecords.iterate(params?: ListConsentRecordsParams, options?: RequestOptions): AsyncGenerator<ConsentRecord, void, undefined>
+```
+
+- **Operation ID:** `getConsentRecords`
+- **Models:** [ListConsentRecordsParams](../src/resources/consent-records.ts), [RequestOptions](../src/types/common.ts), [ConsentRecord](../src/resources/consent-records.ts)
+- **Pagination:** `limit` accepts at most 100 items (default 100). Pass at most one of `after` or `before`: use `pagination.next_cursor` as `after` to move forward, or `pagination.previous_cursor` as `before` to move backward.
+
+<!-- iterator: getForms -->
+
+### forms.iterate
+
+```ts
+client.forms.iterate(params?: ListFormsParams, options?: RequestOptions): AsyncGenerator<Form, void, undefined>
+```
+
+- **Operation ID:** `getForms`
+- **Models:** [ListFormsParams](../src/resources/forms.ts), [RequestOptions](../src/types/common.ts), [Form](../src/resources/forms.ts)
 - **Pagination:** `limit` accepts at most 100 items (default 100). Pass at most one of `after` or `before`: use `pagination.next_cursor` as `after` to move forward, or `pagination.previous_cursor` as `before` to move backward.
 
 <!-- iterator: getSegments -->

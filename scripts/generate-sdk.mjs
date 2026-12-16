@@ -12,9 +12,9 @@ import {
 } from "./generate-contracts.mjs";
 import { digestJsonArtifact, digestYamlArtifact } from "./digest-artifact.mjs";
 
-const EXPECTED_OPERATION_COUNT = 143;
-const EXPECTED_SCHEMA_COUNT = 226;
-const EXPECTED_ITERATOR_COUNT = 26;
+const EXPECTED_OPERATION_COUNT = 153;
+const EXPECTED_SCHEMA_COUNT = 250;
+const EXPECTED_ITERATOR_COUNT = 28;
 const EXPECTED_WEBHOOK_COUNT = 23;
 const EXPECTED_WEBHOOK_SCHEMA_COUNT = 43;
 const PARAMETER_REFERENCE_PREFIX = "#/components/parameters/";
@@ -182,6 +182,16 @@ export const PRIMARY_OPERATION_MAPPINGS = Object.freeze([
   ["upsertListContact", "lists.contacts", "upsert"],
   ["deleteListContact", "lists.contacts", "delete"],
   ["getContactLists", "contacts.lists", "list"],
+  ["getConsentRecords", "consentRecords", "list"],
+  ["getConsentRecord", "consentRecords", "get"],
+  ["getForms", "forms", "list"],
+  ["createForm", "forms", "create"],
+  ["getForm", "forms", "get"],
+  ["updateForm", "forms", "update"],
+  ["deleteForm", "forms", "delete"],
+  ["publishForm", "forms", "publish"],
+  ["turnOnForm", "forms", "turnOn"],
+  ["turnOffForm", "forms", "turnOff"],
   ["getSegments", "segments", "list"],
   ["createSegment", "segments", "create"],
   ["previewSegment", "segments", "preview"],
@@ -256,6 +266,8 @@ export const ITERATOR_MAPPINGS = Object.freeze([
   ["getLists", "lists", "iterate"],
   ["getListContacts", "lists.contacts", "iterate"],
   ["getContactLists", "contacts.lists", "iterate"],
+  ["getConsentRecords", "consentRecords", "iterate"],
+  ["getForms", "forms", "iterate"],
   ["getSegments", "segments", "iterate"],
   ["getSegmentContacts", "segments.contacts", "iterate"],
   ["getContactSegments", "contacts.segments", "iterate"],

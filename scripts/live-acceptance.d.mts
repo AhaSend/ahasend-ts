@@ -1,7 +1,7 @@
 /// <reference types="node" />
 
-export const EXPECTED_LIVE_OPERATION_COUNT: 143;
-export const EXPECTED_LIVE_ITERATOR_COUNT: 26;
+export const EXPECTED_LIVE_OPERATION_COUNT: 153;
+export const EXPECTED_LIVE_ITERATOR_COUNT: 28;
 
 export interface LiveMapping {
   readonly operationId: string;
@@ -413,6 +413,63 @@ export function createListScenarioRegistry(
 export type ListLiveRun = DomainLiveRun;
 
 export function runListLiveScenarios(registry: ScenarioRegistry): Promise<ListLiveRun>;
+
+export interface FormLiveClient {
+  readonly forms: {
+    readonly list: (...args: never[]) => unknown;
+    readonly iterate: (...args: never[]) => unknown;
+    readonly create: (...args: never[]) => unknown;
+    readonly get: (...args: never[]) => unknown;
+    readonly update: (...args: never[]) => unknown;
+    readonly delete: (...args: never[]) => unknown;
+    readonly publish: (...args: never[]) => unknown;
+    readonly turnOn: (...args: never[]) => unknown;
+    readonly turnOff: (...args: never[]) => unknown;
+  };
+  readonly consentRecords: {
+    readonly list: (...args: never[]) => unknown;
+    readonly iterate: (...args: never[]) => unknown;
+    readonly get: (...args: never[]) => unknown;
+  };
+  readonly lists: {
+    readonly list: (...args: never[]) => unknown;
+    readonly create: (...args: never[]) => unknown;
+    readonly get: (...args: never[]) => unknown;
+    readonly delete: (...args: never[]) => unknown;
+    readonly contacts: {
+      readonly upsert: (...args: never[]) => unknown;
+    };
+  };
+  readonly contacts: {
+    readonly create: (...args: never[]) => unknown;
+    readonly get: (...args: never[]) => unknown;
+    readonly delete: (...args: never[]) => unknown;
+  };
+}
+
+export interface CreateFormScenarioRegistryOptions {
+  readonly profile: LiveProfile;
+  readonly client: FormLiveClient;
+  /** The form's sender, an address on a verified domain of the account. */
+  readonly senderEmail: string;
+  readonly privacyUrl: string;
+  readonly listName: string;
+  readonly formName: string;
+  readonly updatedFormName: string;
+  readonly contactEmail: string;
+  readonly consentText?: string;
+  readonly pagination?: DomainLivePagination;
+  /** Waits before the form is read again while its publish is checked. */
+  readonly sleep?: (ms: number) => Promise<void>;
+}
+
+export function createFormScenarioRegistry(
+  options: CreateFormScenarioRegistryOptions,
+): ScenarioRegistry;
+
+export type FormLiveRun = DomainLiveRun;
+
+export function runFormLiveScenarios(registry: ScenarioRegistry): Promise<FormLiveRun>;
 
 export interface SegmentLiveClient {
   readonly segments: {

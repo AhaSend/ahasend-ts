@@ -732,6 +732,53 @@ void client.lists.contacts.batchAdd(uuid, listBatch, { idempotencyKey: "package-
 void client.lists.contacts.upsert(uuid, "x@example.com", { subscription_status: "complained" });
 // @ts-expect-error Only list creation and batch add accept an idempotency key.
 void client.lists.update(uuid, listUpdate, { idempotencyKey: "not-accepted" });
+void client.lists.create({ name: "Double", opt_in: "double", form_id: uuid }).withResponse();
+void client.lists.update(uuid, { opt_in: "single", form_id: null }).withResponse();
+const consentedMember: SDK.UpsertListContactRequest = {
+  subscription_status: "confirmed",
+  consent: { given_at: "2026-12-01T09:30:00Z", text: "Yes, send me news.", ip: "203.0.113.7" },
+};
+void client.lists.contacts
+  .upsert(uuid, "package+consent@example.com", consentedMember)
+  .then((added: SDK.ListContactAddResult) => {
+    const sent: boolean = added.confirmation_email;
+    const recordId: string | null = added.consent_record_id;
+    void [sent, recordId];
+  });
+
+void client.forms.list({ limit: 10 }).withResponse();
+void client.forms.iterate().next();
+void client.forms
+  .create(
+    {
+      name: "Package form",
+      list_ids: [uuid],
+      from: { email: "news@example.com", name: null },
+      content: { fields: [{ source: "first_name", required: true }] },
+      design: { button: "#0b5fff", logo: null },
+    },
+    { idempotencyKey: "package-form" },
+  )
+  .withResponse();
+void client.forms.get(uuid).withResponse();
+void client.forms.update(uuid, { language: "de", opt_in: "single" }).withResponse();
+void client.forms.delete(uuid).withResponse();
+void client.forms.publish(uuid, { idempotencyKey: "package-publish" }).withResponse();
+void client.forms.turnOn(uuid).withResponse();
+void client.forms.turnOff(uuid).withResponse();
+void client.consentRecords.list({ email: "package@example.com", limit: 5 }).withResponse();
+void client.consentRecords.iterate().next();
+void client.consentRecords.get(uuid).withResponse();
+declare const packageForm: SDK.Form;
+const packagePublishStatus: SDK.FormPublishStatus | undefined = packageForm.publish?.status;
+declare const packageConsentRecord: SDK.ConsentRecord;
+const packageRecordEnd: SDK.ConsentEndReason | null | undefined =
+  packageConsentRecord.lists[0]?.end_reason;
+void [packagePublishStatus, packageRecordEnd];
+// @ts-expect-error A form delete takes no idempotency key.
+void client.forms.delete(uuid, { idempotencyKey: "not-accepted" });
+// @ts-expect-error A list's opt_in is single or double.
+void client.lists.create({ name: "Bad", opt_in: "confirmed" });
 
 void client.suppressions.list(suppressions).withResponse();
 void client.suppressions.create(suppressionBody).withResponse();
@@ -886,7 +933,7 @@ const contactsMock: SDK.ContactsClient = {
 const listContactsMock: SDK.ListContactsClient = {
   list: () => result<SDK.PaginatedResponse<SDK.ListContact>>(),
   iterate: () => iterator<SDK.ListContact>(),
-  upsert: () => result<SDK.ListContact>(),
+  upsert: () => result<SDK.ListContactAddResult>(),
   delete: () => result<SDK.SuccessResponse>(),
   batchAdd: () => result<SDK.BatchAddListContactsResponse>(),
 };

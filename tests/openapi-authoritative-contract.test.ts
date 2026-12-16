@@ -548,6 +548,67 @@ describe("authoritative OpenAPI model contracts", () => {
     );
   });
 
+  it("pins the form and consent record operations and models", () => {
+    const forms = "/v2/accounts/{account_id}/forms";
+    const form = `${forms}/{form_id}`;
+    const records = "/v2/accounts/{account_id}/consent-records";
+    expect(scopes(forms, "get")).toEqual(["forms:read"]);
+    expect(scopes(forms, "post")).toEqual(["forms:write"]);
+    expect(scopes(form, "get")).toEqual(["forms:read"]);
+    expect(scopes(form, "put")).toEqual(["forms:write"]);
+    expect(scopes(form, "delete")).toEqual(["forms:delete"]);
+    for (const action of ["publish", "turn-on", "turn-off"]) {
+      expect(scopes(`${form}/${action}`, "post")).toEqual(["forms:write"]);
+      expect(hasIdempotencyKey(`${form}/${action}`, "post")).toBe(true);
+      expect(responseRef(`${form}/${action}`, "post", "409")).toBe(
+        "#/components/responses/FormWriteConflict",
+      );
+    }
+    expect(scopes(records, "get")).toEqual(["contacts:read"]);
+    expect(scopes(`${records}/{record_id}`, "get")).toEqual(["contacts:read"]);
+
+    // Every form write but the delete takes a key; the delete's 409 is its own.
+    expect(hasIdempotencyKey(forms, "post")).toBe(true);
+    expect(hasIdempotencyKey(form, "put")).toBe(true);
+    expect(hasIdempotencyKey(form, "delete")).toBe(false);
+    expect(responseRef(forms, "post", "409")).toBe("#/components/responses/FormWriteConflict");
+    expect(responseRef(form, "put", "409")).toBe("#/components/responses/FormWriteConflict");
+    expect(responseStatuses(form, "delete")).toContain("409");
+    expect(responseStatuses(forms, "post")).toContain("403");
+    expect(queryParameter(records, "get", "email").required).not.toBe(true);
+
+    expect(schema("CreateFormRequest").required).toEqual(["name", "list_ids", "from"]);
+    expect(schema("UpdateFormRequest").required).toBeUndefined();
+    expect(nullableProperties("Form")).toEqual(["single_accepted_at", "published_at"]);
+    expect(property("Form", "publish").oneOf).toEqual([
+      { $ref: "#/components/schemas/FormPublish" },
+      { type: "null" },
+    ]);
+    expect(property("Form", "state").enum).toEqual(["off", "live"]);
+    expect(property("FormPublish", "status").enum).toEqual([
+      "publishing",
+      "failed",
+      "not_run",
+      "changed",
+      "blocked",
+    ]);
+    expect(property("ConsentRecord", "source").enum).toEqual(["form", "api", "preference_page"]);
+
+    // A list's opt-in, and the consent and confirmation email of an add.
+    expect(property("ContactList", "opt_in").enum).toEqual(["single", "double"]);
+    expect(nullableProperties("ContactList")).toEqual(["form_id"]);
+    expect(schema("ListContactConsent").required).toEqual(["given_at", "text"]);
+    expect(schema("ListContactAddResult").required).toEqual(
+      expect.arrayContaining(["confirmation_email", "consent_record_id"]),
+    );
+    expect(schema("BatchListContactResult").required).toEqual([
+      "position",
+      "outcome",
+      "confirmation_email",
+      "consent_record_id",
+    ]);
+  });
+
   it("pins the contact field operations and models", () => {
     const fields = "/v2/accounts/{account_id}/contact-fields";
     const field = `${fields}/{key}`;

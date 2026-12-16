@@ -20,6 +20,8 @@ export const CAMPAIGN_ID = "cccccccc-cccc-4ccc-8ccc-cccccccccccc";
 export const SEGMENT_ID = "dddddddd-dddd-4ddd-8ddd-dddddddddddd";
 export const AUTOMATION_ID = "eeeeeeee-eeee-4eee-8eee-eeeeeeeeeeee";
 export const AUTOMATION_RUN_ID = "ffffffff-ffff-4fff-8fff-ffffffffffff";
+export const FORM_ID = "abababab-abab-4bab-8bab-abababababab";
+export const CONSENT_RECORD_ID = "cdcdcdcd-cdcd-4dcd-8dcd-cdcdcdcdcdcd";
 export const HOSTNAME = "mail.example.test";
 
 export interface ResourceCall {

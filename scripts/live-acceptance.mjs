@@ -24,8 +24,8 @@ import {
 } from "./run-source-gates.mjs";
 import { SECRET_PATTERNS } from "./secret-patterns.mjs";
 
-export const EXPECTED_LIVE_OPERATION_COUNT = 143;
-export const EXPECTED_LIVE_ITERATOR_COUNT = 26;
+export const EXPECTED_LIVE_OPERATION_COUNT = 153;
+export const EXPECTED_LIVE_ITERATOR_COUNT = 28;
 
 const packageName = "@ahasend/sdk";
 const domainOperationIds = Object.freeze([
@@ -80,6 +80,37 @@ const listOperationIds = Object.freeze([
   "deleteList",
 ]);
 const listIteratorOperationIds = Object.freeze(["getLists", "getListContacts", "getContactLists"]);
+// The form scenarios act on one disposable single opt-in list, one disposable
+// form that signs people up to it, and one disposable contact whose consent is
+// added to the list through the API, in this order. Nothing sends mail.
+const formOperationIds = Object.freeze([
+  "createForm",
+  "updateForm",
+  "publishForm",
+  "getForm",
+  "turnOffForm",
+  "turnOnForm",
+  "getForms",
+  "getConsentRecords",
+  "getConsentRecord",
+  "deleteForm",
+]);
+const formIteratorOperationIds = Object.freeze(["getForms", "getConsentRecords"]);
+const formStates = Object.freeze(["off", "live"]);
+const formPublishStatuses = Object.freeze([
+  "publishing",
+  "failed",
+  "not_run",
+  "changed",
+  "blocked",
+]);
+const consentRecordSources = Object.freeze(["form", "api", "preference_page"]);
+// A publish that needs a content check shows `publishing` until the check
+// ends. The scenarios read the form again this far apart, for at most 3 minutes.
+const formPublishReadDelayMs = 5_000;
+const formPublishReads = 36;
+// An account holds at most 100 forms, so one page of 100 lists them all.
+const formPageLimit = 100;
 // The segment scenarios act on one disposable contact and one disposable
 // segment whose only rule matches that contact's address, in this order. They
 // do not wait for the segment to be ready, so a member page may still be empty.
@@ -2851,6 +2882,525 @@ export function createListScenarioRegistry({
 /** Execute list scenarios in lifecycle order and always drain cleanup. */
 export function runListLiveScenarios(registry) {
   return runLiveScenarios(registry, listOperationIds, listIteratorOperationIds, "List");
+}
+
+function requireFormResult(value, label, expected = {}) {
+  const form = requireObject(value, label);
+  if (form.object !== "form") throw new TypeError(`${label} object must be form.`);
+  const id = requireString(form.id, `${label} id`);
+  if (expected.id !== undefined && id !== expected.id) {
+    throw new TypeError(`${label} returned the wrong form.`);
+  }
+  for (const field of ["name", "page_name", "language", "created_at", "updated_at"]) {
+    requireString(form[field], `${label} ${field}`);
+  }
+  if (!formStates.includes(form.state)) {
+    throw new TypeError(`${label} state must be one of ${formStates.join(", ")}.`);
+  }
+  if (!Array.isArray(form.list_ids) || form.list_ids.some((entry) => typeof entry !== "string")) {
+    throw new TypeError(`${label} list_ids must be an array of strings.`);
+  }
+  const from = requireObject(form.from, `${label} from`);
+  requireString(from.email, `${label} from.email`);
+  requireObject(form.content, `${label} content`);
+  requireObject(form.design, `${label} design`);
+  requireObject(form.urls, `${label} urls`);
+  if (!Object.hasOwn(form, "publish")) throw new TypeError(`${label} must carry publish.`);
+  if (form.publish !== null) {
+    const publish = requireObject(form.publish, `${label} publish`);
+    if (!formPublishStatuses.includes(publish.status)) {
+      throw new TypeError(
+        `${label} publish status must be one of ${formPublishStatuses.join(", ")}.`,
+      );
+    }
+  }
+  if (typeof form.unpublished_changes !== "boolean") {
+    throw new TypeError(`${label} unpublished_changes must be a boolean.`);
+  }
+  for (const [field, expectedValue] of Object.entries(expected)) {
+    if (field === "id" || field === "listId" || field === "senderEmail") continue;
+    if (expectedValue !== undefined && form[field] !== expectedValue) {
+      throw new TypeError(`${label} ${field} must be ${JSON.stringify(expectedValue)}.`);
+    }
+  }
+  if (expected.listId !== undefined && !form.list_ids.includes(expected.listId)) {
+    throw new TypeError(`${label} must sign people up to the disposable list.`);
+  }
+  if (expected.senderEmail !== undefined && from.email !== expected.senderEmail) {
+    throw new TypeError(`${label} from.email must be ${expected.senderEmail}.`);
+  }
+  return form;
+}
+
+function requireConsentRecord(value, label, expected = {}) {
+  const record = requireObject(value, label);
+  if (record.object !== "consent_record") {
+    throw new TypeError(`${label} object must be consent_record.`);
+  }
+  for (const field of ["id", "email", "consent_text", "signed_up_at", "created_at"]) {
+    requireString(record[field], `${label} ${field}`);
+  }
+  if (!consentRecordSources.includes(record.source)) {
+    throw new TypeError(`${label} source must be one of ${consentRecordSources.join(", ")}.`);
+  }
+  if (!Array.isArray(record.lists)) throw new TypeError(`${label} lists must be an array.`);
+  record.lists.forEach((entry, index) => {
+    const list = requireObject(entry, `${label} list ${index}`);
+    requireString(list.list_id, `${label} list ${index} list_id`);
+    requireNullableString(list.ended_at, `${label} list ${index} ended_at`);
+  });
+  if (expected.id !== undefined && record.id !== expected.id) {
+    throw new TypeError(`${label} returned the wrong consent record.`);
+  }
+  if (expected.email !== undefined && record.email !== expected.email) {
+    throw new TypeError(`${label} must belong to the disposable contact.`);
+  }
+  if (expected.source !== undefined && record.source !== expected.source) {
+    throw new TypeError(`${label} source must be ${expected.source}.`);
+  }
+  if (
+    expected.listId !== undefined &&
+    !record.lists.some((list) => list.list_id === expected.listId)
+  ) {
+    throw new TypeError(`${label} must name the disposable list.`);
+  }
+  return record;
+}
+
+/**
+ * Build the form and consent record lifecycle over one disposable `single`
+ * list, one disposable form and one disposable contact. The form signs people
+ * up to the list and sends from `senderEmail`, an address on the test domain;
+ * it is created, renamed, published, read until its publish ends, turned off
+ * and on, listed and deleted. No list uses it for double opt-in and nobody
+ * signs up, so it sends no mail. The consent of the contact goes with an add
+ * to the `single` list as `confirmed`, which sends no confirmation email, and
+ * makes the consent record that the record scenarios read. Consent records are
+ * kept after the contact and the list are deleted.
+ */
+export function createFormScenarioRegistry({
+  profile,
+  client,
+  senderEmail,
+  privacyUrl,
+  listName,
+  formName,
+  updatedFormName,
+  contactEmail,
+  consentText = "Yes, send me the AhaSend SDK live acceptance mail.",
+  pagination = { limit: 1 },
+  sleep = defaultSleep,
+}) {
+  const forms = requireLifecycleMappings(
+    profile,
+    [
+      "getForms",
+      "createForm",
+      "getForm",
+      "updateForm",
+      "deleteForm",
+      "publishForm",
+      "turnOnForm",
+      "turnOffForm",
+    ],
+    "forms",
+    "getForms",
+    "form",
+  );
+  const records = requireLifecycleMappings(
+    profile,
+    ["getConsentRecords", "getConsentRecord"],
+    "consentRecords",
+    "getConsentRecords",
+    "consent record",
+  );
+  const mapped = (mappings, operationId) =>
+    requireMappedClientMethod(
+      client,
+      mappings.operations.get(operationId),
+      `Form ${operationId} scenario`,
+    );
+  const fixture = (operationId) =>
+    requireMappedOperation(profile, client, operationId, "Form list and contact fixtures");
+  const methods = Object.freeze({
+    list: mapped(forms, "getForms"),
+    iterate: requireMappedClientMethod(client, forms.iterator, "Form iterator scenario"),
+    create: mapped(forms, "createForm"),
+    get: mapped(forms, "getForm"),
+    update: mapped(forms, "updateForm"),
+    delete: mapped(forms, "deleteForm"),
+    publish: mapped(forms, "publishForm"),
+    turnOn: mapped(forms, "turnOnForm"),
+    turnOff: mapped(forms, "turnOffForm"),
+    listRecords: mapped(records, "getConsentRecords"),
+    iterateRecords: requireMappedClientMethod(
+      client,
+      records.iterator,
+      "Consent record iterator scenario",
+    ),
+    getRecord: mapped(records, "getConsentRecord"),
+    listLists: fixture("getLists"),
+    createList: fixture("createList"),
+    getList: fixture("getList"),
+    deleteList: fixture("deleteList"),
+    upsertMember: fixture("upsertListContact"),
+    createContact: fixture("createContact"),
+    getContact: fixture("getContact"),
+    deleteContact: fixture("deleteContact"),
+  });
+  const sender = requireString(senderEmail, "Form live sender email");
+  const privacy = requireString(privacyUrl, "Form live privacy URL");
+  const disposableListName = requireString(listName, "Form live list name");
+  const name = requireString(formName, "Form live name");
+  const updatedName = requireString(updatedFormName, "Form live updated name");
+  if (name === updatedName) {
+    throw new TypeError("Form live updated name must differ from the created name.");
+  }
+  const email = requireString(contactEmail, "Form live contact email");
+  const consent = requireString(consentText, "Form live consent text");
+  const pageParams = requireLivePagination(pagination, "Form");
+  if (typeof sleep !== "function") throw new TypeError("Form live sleep must be a function.");
+  const state = { listId: null, formId: null, contactEmail: null, recordId: null };
+  const requireState = (field, label) => {
+    if (state[field] === null) throw new TypeError(`Form scenarios require ${label}.`);
+    return state[field];
+  };
+  const requireFormId = () => requireState("formId", "the created form");
+  const requireListId = () => requireState("listId", "the disposable list");
+  const deleteFormById = async (formId) => {
+    try {
+      await methods.delete(formId);
+    } catch (error) {
+      if (!isNotFoundError(error)) throw error;
+    }
+    await requireResourceAbsent(methods.get, formId, "Form cleanup verification", "form");
+  };
+  const requireOwnForm = (entry, label) => requireFormResult(entry, label);
+
+  const scenarios = new Map([
+    [
+      "createForm",
+      {
+        operationId: "createForm",
+        async run({ cleanup }) {
+          // Registered before the write: a list whose create response is lost
+          // or refused is still found by its unique name and removed. It runs
+          // after the form's cleanup, since a list that a form uses can't be
+          // deleted.
+          cleanup.register("delete and verify form list fixture", async () => {
+            const listIds = new Set(state.listId === null ? [] : [state.listId]);
+            if (state.listId === null) {
+              const page = requireObject(
+                await methods.listLists({ name: disposableListName, limit: 100 }),
+                "Form list fixture cleanup lookup",
+              );
+              if (!Array.isArray(page.data)) {
+                throw new TypeError("Form list fixture cleanup lookup data must be an array.");
+              }
+              for (const entry of page.data) {
+                if (entry?.name === disposableListName) listIds.add(entry.id);
+              }
+            }
+            for (const listId of listIds) {
+              try {
+                await methods.deleteList(listId);
+              } catch (error) {
+                if (!isNotFoundError(error)) throw error;
+              }
+              await requireResourceAbsent(
+                methods.getList,
+                listId,
+                "Form list fixture cleanup verification",
+                "list",
+              );
+            }
+          });
+          const list = requireListResult(
+            await methods.createList({ name: disposableListName, opt_in: "single" }),
+            { name: disposableListName },
+            "Form list fixture response",
+          );
+          state.listId = list.id;
+          if (list.opt_in !== "single") {
+            throw new TypeError("Form list fixture must be a single opt-in list.");
+          }
+          // Registered before the write: a create whose response is lost is
+          // still found by its unique name and removed.
+          cleanup.register("delete and verify disposable form", async () => {
+            const formIds = new Set(state.formId === null ? [] : [state.formId]);
+            if (state.formId === null) {
+              const page = requireObject(
+                await methods.list({ limit: formPageLimit }),
+                "Form cleanup lookup",
+              );
+              for (const entry of Array.isArray(page.data) ? page.data : []) {
+                if (entry?.name === name || entry?.name === updatedName) formIds.add(entry.id);
+              }
+            }
+            for (const formId of formIds) await deleteFormById(formId);
+          });
+          const form = requireFormResult(
+            await methods.create({
+              name,
+              list_ids: [list.id],
+              from: { email: sender },
+              content: { privacy_url: privacy },
+            }),
+            "Form create scenario response",
+            { name, listId: list.id, senderEmail: sender, state: "off", publish: null },
+          );
+          state.formId = form.id;
+          return Object.freeze({
+            evidence: Object.freeze({ cleanupRegistered: true, state: form.state }),
+          });
+        },
+      },
+    ],
+    [
+      "updateForm",
+      {
+        operationId: "updateForm",
+        async run() {
+          const formId = requireFormId();
+          const form = requireFormResult(
+            await methods.update(formId, { name: updatedName }),
+            "Form update scenario response",
+            { id: formId, name: updatedName, state: "off" },
+          );
+          if (form.unpublished_changes !== true) {
+            throw new TypeError("Form update scenario must leave unpublished changes.");
+          }
+          return Object.freeze({ evidence: Object.freeze({ renamed: true }) });
+        },
+      },
+    ],
+    [
+      "publishForm",
+      {
+        operationId: "publishForm",
+        async run() {
+          const formId = requireFormId();
+          const form = requireFormResult(
+            await methods.publish(formId),
+            "Form publish scenario response",
+            { id: formId },
+          );
+          if (form.publish !== null && form.publish.status !== "publishing") {
+            throw new TypeError(
+              `Form publish scenario must go online or start its check; it is ${form.publish.status}.`,
+            );
+          }
+          return Object.freeze({
+            evidence: Object.freeze({ checking: form.publish !== null }),
+          });
+        },
+      },
+    ],
+    [
+      "getForm",
+      {
+        operationId: "getForm",
+        async run() {
+          const formId = requireFormId();
+          for (let reads = 1; ; reads += 1) {
+            const form = requireFormResult(await methods.get(formId), `Form read ${reads}`, {
+              id: formId,
+              name: updatedName,
+            });
+            if (form.publish === null) {
+              if (form.state !== "live" || form.unpublished_changes !== false) {
+                throw new TypeError(
+                  "Form get scenario must find the published form live, without unpublished changes.",
+                );
+              }
+              return Object.freeze({ evidence: Object.freeze({ live: true, reads }) });
+            }
+            if (form.publish.status !== "publishing") {
+              throw new TypeError(
+                `Form publish ended with status ${form.publish.status}, so the form is not online.`,
+              );
+            }
+            if (reads >= formPublishReads) {
+              throw new TypeError(`Form publish did not end after ${formPublishReads} reads.`);
+            }
+            await sleep(formPublishReadDelayMs);
+          }
+        },
+      },
+    ],
+    [
+      "turnOffForm",
+      {
+        operationId: "turnOffForm",
+        async run() {
+          const formId = requireFormId();
+          requireFormResult(await methods.turnOff(formId), "Form turn off scenario response", {
+            id: formId,
+            state: "off",
+          });
+          return Object.freeze({ evidence: Object.freeze({ state: "off" }) });
+        },
+      },
+    ],
+    [
+      "turnOnForm",
+      {
+        operationId: "turnOnForm",
+        async run() {
+          const formId = requireFormId();
+          requireFormResult(await methods.turnOn(formId), "Form turn on scenario response", {
+            id: formId,
+            state: "live",
+          });
+          return Object.freeze({ evidence: Object.freeze({ state: "live" }) });
+        },
+      },
+    ],
+    [
+      "getForms",
+      {
+        operationId: "getForms",
+        async run() {
+          const result = await runListIteratorScenario(
+            methods.list,
+            methods.iterate,
+            pageParams,
+            "Form",
+            requireOwnForm,
+          );
+          const page = requireObject(
+            await methods.list({ limit: formPageLimit }),
+            "Form lookup response",
+          );
+          if (!Array.isArray(page.data)) {
+            throw new TypeError("Form lookup response data must be an array.");
+          }
+          page.data.forEach((entry, index) => requireOwnForm(entry, `Form lookup item ${index}`));
+          if (!page.data.some((entry) => entry.id === requireFormId())) {
+            throw new TypeError("Form list scenario must list the disposable form.");
+          }
+          return Object.freeze({
+            evidence: Object.freeze({ ...result.evidence, listed: true }),
+            iteratorEvidence: result.iteratorEvidence,
+          });
+        },
+      },
+    ],
+    [
+      "getConsentRecords",
+      {
+        operationId: "getConsentRecords",
+        async run({ cleanup }) {
+          const listId = requireListId();
+          cleanup.register("delete and verify consent contact fixture", async () => {
+            try {
+              await methods.deleteContact(email);
+            } catch (error) {
+              if (!isNotFoundError(error)) throw error;
+            }
+            await requireResourceAbsent(
+              methods.getContact,
+              email,
+              "Consent contact fixture cleanup verification",
+              "contact",
+            );
+          });
+          const contact = requireObject(
+            await methods.createContact({ email }),
+            "Consent contact fixture response",
+          );
+          state.contactEmail = requireString(contact.email, "Consent contact fixture email");
+          // A confirmed add to a single opt-in list sends no confirmation email.
+          const added = requireObject(
+            await methods.upsertMember(listId, state.contactEmail, {
+              subscription_status: "confirmed",
+              consent: { given_at: new Date().toISOString(), text: consent },
+            }),
+            "Consent add response",
+          );
+          if (added.subscription_status !== "confirmed" || added.confirmation_email !== false) {
+            throw new TypeError(
+              "Consent add must confirm the contact without a confirmation email.",
+            );
+          }
+          state.recordId = requireString(added.consent_record_id, "Consent add consent_record_id");
+          const filter = { email: state.contactEmail };
+          const expected = { email: state.contactEmail, source: "api", listId };
+          const validate = (entry, label) => requireConsentRecord(entry, label, expected);
+          const result = await runListIteratorScenario(
+            (params) => methods.listRecords({ ...params, ...filter }),
+            (params) => methods.iterateRecords({ ...params, ...filter }),
+            pageParams,
+            "Consent record",
+            validate,
+          );
+          const page = requireObject(
+            await methods.listRecords({ ...filter, limit: 100 }),
+            "Consent record lookup response",
+          );
+          if (!Array.isArray(page.data)) {
+            throw new TypeError("Consent record lookup response data must be an array.");
+          }
+          page.data.forEach((entry, index) =>
+            validate(entry, `Consent record lookup item ${index}`),
+          );
+          if (!page.data.some((entry) => entry.id === state.recordId)) {
+            throw new TypeError("Consent record list scenario must list the new record.");
+          }
+          return Object.freeze({
+            evidence: Object.freeze({ ...result.evidence, confirmationEmail: false, listed: true }),
+            iteratorEvidence: result.iteratorEvidence,
+          });
+        },
+      },
+    ],
+    [
+      "getConsentRecord",
+      {
+        operationId: "getConsentRecord",
+        async run() {
+          const recordId = requireState("recordId", "the consent record");
+          const record = requireConsentRecord(
+            await methods.getRecord(recordId),
+            "Consent record get scenario response",
+            { id: recordId, email: state.contactEmail, source: "api", listId: requireListId() },
+          );
+          if (record.consent_text !== consent) {
+            throw new TypeError("Consent record get scenario must keep the consent text.");
+          }
+          return Object.freeze({ evidence: Object.freeze({ matched: true }) });
+        },
+      },
+    ],
+    [
+      "deleteForm",
+      {
+        operationId: "deleteForm",
+        async run() {
+          const formId = requireFormId();
+          requireSuccessMessage(await methods.delete(formId), "Form delete scenario response");
+          await requireResourceAbsent(
+            methods.get,
+            formId,
+            "Form delete scenario verification",
+            "form",
+          );
+          return Object.freeze({
+            evidence: Object.freeze({ cleanupVerified: true, deleted: true }),
+          });
+        },
+      },
+    ],
+  ]);
+  return createScenarioRegistry(
+    profile,
+    profile.operations.map(({ operationId }) => scenarios.get(operationId) ?? { operationId }),
+  );
+}
+
+/** Execute form and consent record scenarios in lifecycle order and always drain cleanup. */
+export function runFormLiveScenarios(registry) {
+  return runLiveScenarios(registry, formOperationIds, formIteratorOperationIds, "Form");
 }
 
 function requireSegmentDefinition(value, label) {

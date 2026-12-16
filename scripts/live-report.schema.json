@@ -47,14 +47,14 @@
     "tarballSha256": { "$ref": "#/definitions/sha256" },
     "operations": {
       "type": "array",
-      "minItems": 143,
-      "maxItems": 143,
+      "minItems": 153,
+      "maxItems": 153,
       "items": { "$ref": "#/definitions/result" }
     },
     "iterators": {
       "type": "array",
-      "minItems": 26,
-      "maxItems": 26,
+      "minItems": 28,
+      "maxItems": 28,
       "items": {
         "allOf": [
           { "$ref": "#/definitions/result" },

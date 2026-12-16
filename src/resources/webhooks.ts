@@ -16,10 +16,11 @@ export type WebhookScope = "global" | "scoped";
 
 /**
  * Who made a change that a contact or suppression event reports: `recipient` for the contact or
- * recipient, through an unsubscribe link, a one-click unsubscribe, or a spam complaint; `api` for
- * you, through the AhaSend API; `dashboard` for you, through the AhaSend dashboard; `system` for
- * AhaSend, for example after a bounce, an expired message or an email validation, or when AhaSend
- * support makes the change.
+ * recipient, through an unsubscribe link, a one-click unsubscribe, a choice of lists on the
+ * preference page, a spam complaint, or a sign-up with a form, when they confirm it or it joins at
+ * once with single opt-in; `api` for you, through the AhaSend API; `dashboard` for you, through the
+ * AhaSend dashboard; `system` for AhaSend, for example after a bounce, an expired message or an
+ * email validation, or when AhaSend support makes the change.
  */
 export type WebhookOrigin = "recipient" | "api" | "dashboard" | "system";
 

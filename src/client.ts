@@ -25,6 +25,10 @@ import { createAutomationsClient } from "./resources/automations.js";
 import type { AutomationsClient } from "./resources/automations.js";
 import { createListsClient } from "./resources/lists.js";
 import type { ListsClient } from "./resources/lists.js";
+import { createConsentRecordsClient } from "./resources/consent-records.js";
+import type { ConsentRecordsClient } from "./resources/consent-records.js";
+import { createFormsClient } from "./resources/forms.js";
+import type { FormsClient } from "./resources/forms.js";
 import { createSegmentsClient } from "./resources/segments.js";
 import type { SegmentsClient } from "./resources/segments.js";
 import { createMessagesClient } from "./resources/messages.js";
@@ -79,9 +83,9 @@ export interface PingResponse {
  *
  * The client exposes readonly structural facades for messages, transactional
  * templates, campaign templates, campaigns, domains, API keys, outbound
- * webhooks, statistics, contacts, contact fields, lists, segments, events,
- * automations, suppressions, routes, accounts, SMTP credentials, and
- * sub-accounts. List memberships are available through
+ * webhooks, statistics, contacts, contact fields, lists, sign-up forms, consent
+ * records, segments, events, automations, suppressions, routes, accounts, SMTP
+ * credentials, and sub-accounts. List memberships are available through
  * `client.lists.contacts`, segment members through `client.segments.contacts`,
  * a contact's automation runs through `client.contacts.automationRuns`, event
  * names through `client.events.names`, automation versions and runs through
@@ -108,6 +112,8 @@ export class AhaSendClient {
   readonly #contacts: Readonly<ContactsClient>;
   readonly #contactFields: Readonly<ContactFieldsClient>;
   readonly #lists: Readonly<ListsClient>;
+  readonly #forms: Readonly<FormsClient>;
+  readonly #consentRecords: Readonly<ConsentRecordsClient>;
   readonly #segments: Readonly<SegmentsClient>;
   readonly #events: Readonly<EventsClient>;
   readonly #automations: Readonly<AutomationsClient>;
@@ -164,6 +170,10 @@ export class AhaSendClient {
       createContactFieldsClient(this.#operations, accountId),
     );
     this.#lists = createFrozenFacade(createListsClient(this.#operations, accountId));
+    this.#forms = createFrozenFacade(createFormsClient(this.#operations, accountId));
+    this.#consentRecords = createFrozenFacade(
+      createConsentRecordsClient(this.#operations, accountId),
+    );
     this.#segments = createFrozenFacade(createSegmentsClient(this.#operations, accountId));
     this.#events = createFrozenFacade(createEventsClient(this.#operations, accountId));
     this.#automations = createFrozenFacade(createAutomationsClient(this.#operations, accountId));
@@ -238,6 +248,16 @@ export class AhaSendClient {
   /** Create, inspect, list, update, and delete contact lists, and manage their members. */
   get lists(): Readonly<ListsClient> {
     return this.#lists;
+  }
+
+  /** Create, change, publish, turn on and off, list, and delete sign-up forms. */
+  get forms(): Readonly<FormsClient> {
+    return this.#forms;
+  }
+
+  /** List and inspect consent records: the proof that people agreed to get email. */
+  get consentRecords(): Readonly<ConsentRecordsClient> {
+    return this.#consentRecords;
   }
 
   /** Create, preview, inspect, list, update, and delete segments, and read their members. */

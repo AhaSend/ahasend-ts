@@ -188,7 +188,8 @@ export interface ContactsClient {
 
   /**
    * Permanently delete one contact and its contact history, its automation runs included. A
-   * background job then removes the contact's stored events.
+   * background job then removes the contact's stored events. The contact's consent records stay,
+   * as the proof of its consent; delete them on the consent records page of the dashboard.
    */
   delete(idOrEmail: string, options?: RequestOptions): AhaSendPromise<SuccessResponse>;
 

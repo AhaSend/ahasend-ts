@@ -427,6 +427,56 @@
       "method": "list"
     },
     {
+      "operationId": "getConsentRecords",
+      "facade": "consentRecords",
+      "method": "list"
+    },
+    {
+      "operationId": "getConsentRecord",
+      "facade": "consentRecords",
+      "method": "get"
+    },
+    {
+      "operationId": "getForms",
+      "facade": "forms",
+      "method": "list"
+    },
+    {
+      "operationId": "createForm",
+      "facade": "forms",
+      "method": "create"
+    },
+    {
+      "operationId": "getForm",
+      "facade": "forms",
+      "method": "get"
+    },
+    {
+      "operationId": "updateForm",
+      "facade": "forms",
+      "method": "update"
+    },
+    {
+      "operationId": "deleteForm",
+      "facade": "forms",
+      "method": "delete"
+    },
+    {
+      "operationId": "publishForm",
+      "facade": "forms",
+      "method": "publish"
+    },
+    {
+      "operationId": "turnOnForm",
+      "facade": "forms",
+      "method": "turnOn"
+    },
+    {
+      "operationId": "turnOffForm",
+      "facade": "forms",
+      "method": "turnOff"
+    },
+    {
       "operationId": "getSegments",
       "facade": "segments",
       "method": "list"
@@ -781,6 +831,16 @@
     {
       "operationId": "getContactLists",
       "facade": "contacts.lists",
+      "method": "iterate"
+    },
+    {
+      "operationId": "getConsentRecords",
+      "facade": "consentRecords",
+      "method": "iterate"
+    },
+    {
+      "operationId": "getForms",
+      "facade": "forms",
       "method": "iterate"
     },
     {

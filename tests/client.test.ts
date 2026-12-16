@@ -123,6 +123,8 @@ describe("AhaSendClient", () => {
     expect(client.contacts).toBeDefined();
     expect(client.lists).toBeDefined();
     expect(client.lists.contacts).toBeDefined();
+    expect(client.forms).toBeDefined();
+    expect(client.consentRecords).toBeDefined();
     expect(client.segments).toBeDefined();
     expect(client.segments.contacts).toBeDefined();
     expect(client.contacts.segments).toBeDefined();
@@ -228,6 +230,8 @@ describe("AhaSendClient", () => {
       client.contacts,
       client.lists,
       client.lists.contacts,
+      client.forms,
+      client.consentRecords,
       client.segments,
       client.segments.contacts,
       client.contacts.segments,
@@ -250,6 +254,8 @@ describe("AhaSendClient", () => {
     expect(client.templates).toBe(client.templates);
     expect(client.lists).toBe(client.lists);
     expect(client.lists.contacts).toBe(client.lists.contacts);
+    expect(client.forms).toBe(client.forms);
+    expect(client.consentRecords).toBe(client.consentRecords);
     expect(client.segments).toBe(client.segments);
     expect(client.segments.contacts).toBe(client.segments.contacts);
     expect(client.contacts.segments).toBe(client.contacts.segments);
@@ -555,6 +561,38 @@ describe("AhaSendClient", () => {
       expect(rendered).not.toContain(apiKey);
       expect(rendered).not.toContain("OperationExecutor");
       expect(rendered).not.toContain("#operations");
+    }
+  });
+
+  it("exposes the form and consent record methods without leaking executor state", () => {
+    const apiKey = "aha-sk-form-facade-secret";
+    const client = new AhaSendClient({
+      apiKey,
+      accountId: "11111111-1111-4111-8111-111111111111",
+      fetch: mockFetch(() => new Response("{}", { status: 200 })),
+    });
+
+    expect(Object.isFrozen(client.forms)).toBe(true);
+    expect(Object.isFrozen(client.consentRecords)).toBe(true);
+    expect(Object.getOwnPropertyNames(client.forms)).toEqual([
+      "list",
+      "iterate",
+      "create",
+      "get",
+      "update",
+      "delete",
+      "publish",
+      "turnOn",
+      "turnOff",
+    ]);
+    expect(Object.getOwnPropertyNames(client.consentRecords)).toEqual(["list", "iterate", "get"]);
+    for (const facade of [client.forms, client.consentRecords]) {
+      expect(JSON.stringify(facade)).toBe("{}");
+      for (const rendered of [inspect(facade), inspect(facade, { showHidden: true })]) {
+        expect(rendered).not.toContain(apiKey);
+        expect(rendered).not.toContain("OperationExecutor");
+        expect(rendered).not.toContain("#operations");
+      }
     }
   });
 

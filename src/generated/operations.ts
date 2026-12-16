@@ -3153,7 +3153,7 @@ export const OPERATION_DESCRIPTORS = {
     success: [
       {
         status: 200,
-        schema: "ListContact",
+        schema: "ListContactAddResult",
       },
     ],
     idempotency: false,
@@ -3243,6 +3243,324 @@ export const OPERATION_DESCRIPTORS = {
     idempotency: false,
     retry: "safe",
     security: [["lists:read"]],
+    resourceAuthorization: null,
+  },
+  getConsentRecords: {
+    method: "GET",
+    path: "/v2/accounts/{account_id}/consent-records",
+    pathParameters: [
+      {
+        name: "account_id",
+        required: true,
+        format: "uuid",
+      },
+    ],
+    query: [
+      {
+        name: "email",
+        required: false,
+        format: null,
+      },
+      {
+        name: "limit",
+        required: false,
+        format: null,
+      },
+      {
+        name: "after",
+        required: false,
+        format: null,
+      },
+      {
+        name: "before",
+        required: false,
+        format: null,
+      },
+    ],
+    headers: [],
+    body: null,
+    success: [
+      {
+        status: 200,
+        schema: "PaginatedConsentRecordsResponse",
+      },
+    ],
+    idempotency: false,
+    retry: "safe",
+    security: [["contacts:read"]],
+    resourceAuthorization: null,
+  },
+  getConsentRecord: {
+    method: "GET",
+    path: "/v2/accounts/{account_id}/consent-records/{record_id}",
+    pathParameters: [
+      {
+        name: "account_id",
+        required: true,
+        format: "uuid",
+      },
+      {
+        name: "record_id",
+        required: true,
+        format: "uuid",
+      },
+    ],
+    query: [],
+    headers: [],
+    body: null,
+    success: [
+      {
+        status: 200,
+        schema: "ConsentRecord",
+      },
+    ],
+    idempotency: false,
+    retry: "safe",
+    security: [["contacts:read"]],
+    resourceAuthorization: null,
+  },
+  getForms: {
+    method: "GET",
+    path: "/v2/accounts/{account_id}/forms",
+    pathParameters: [
+      {
+        name: "account_id",
+        required: true,
+        format: "uuid",
+      },
+    ],
+    query: [
+      {
+        name: "limit",
+        required: false,
+        format: null,
+      },
+      {
+        name: "after",
+        required: false,
+        format: null,
+      },
+      {
+        name: "before",
+        required: false,
+        format: null,
+      },
+    ],
+    headers: [],
+    body: null,
+    success: [
+      {
+        status: 200,
+        schema: "PaginatedFormsResponse",
+      },
+    ],
+    idempotency: false,
+    retry: "safe",
+    security: [["forms:read"]],
+    resourceAuthorization: null,
+  },
+  createForm: {
+    method: "POST",
+    path: "/v2/accounts/{account_id}/forms",
+    pathParameters: [
+      {
+        name: "account_id",
+        required: true,
+        format: "uuid",
+      },
+    ],
+    query: [],
+    headers: [],
+    body: {
+      required: true,
+      schema: "CreateFormRequest",
+    },
+    success: [
+      {
+        status: 201,
+        schema: "Form",
+      },
+    ],
+    idempotency: true,
+    retry: "idempotency_key",
+    security: [["forms:write"]],
+    resourceAuthorization: null,
+  },
+  getForm: {
+    method: "GET",
+    path: "/v2/accounts/{account_id}/forms/{form_id}",
+    pathParameters: [
+      {
+        name: "account_id",
+        required: true,
+        format: "uuid",
+      },
+      {
+        name: "form_id",
+        required: true,
+        format: "uuid",
+      },
+    ],
+    query: [],
+    headers: [],
+    body: null,
+    success: [
+      {
+        status: 200,
+        schema: "Form",
+      },
+    ],
+    idempotency: false,
+    retry: "safe",
+    security: [["forms:read"]],
+    resourceAuthorization: null,
+  },
+  updateForm: {
+    method: "PUT",
+    path: "/v2/accounts/{account_id}/forms/{form_id}",
+    pathParameters: [
+      {
+        name: "account_id",
+        required: true,
+        format: "uuid",
+      },
+      {
+        name: "form_id",
+        required: true,
+        format: "uuid",
+      },
+    ],
+    query: [],
+    headers: [],
+    body: {
+      required: true,
+      schema: "UpdateFormRequest",
+    },
+    success: [
+      {
+        status: 200,
+        schema: "Form",
+      },
+    ],
+    idempotency: true,
+    retry: "idempotency_key",
+    security: [["forms:write"]],
+    resourceAuthorization: null,
+  },
+  deleteForm: {
+    method: "DELETE",
+    path: "/v2/accounts/{account_id}/forms/{form_id}",
+    pathParameters: [
+      {
+        name: "account_id",
+        required: true,
+        format: "uuid",
+      },
+      {
+        name: "form_id",
+        required: true,
+        format: "uuid",
+      },
+    ],
+    query: [],
+    headers: [],
+    body: null,
+    success: [
+      {
+        status: 200,
+        schema: "SuccessResponse",
+      },
+    ],
+    idempotency: false,
+    retry: "idempotent",
+    security: [["forms:delete"]],
+    resourceAuthorization: null,
+  },
+  publishForm: {
+    method: "POST",
+    path: "/v2/accounts/{account_id}/forms/{form_id}/publish",
+    pathParameters: [
+      {
+        name: "account_id",
+        required: true,
+        format: "uuid",
+      },
+      {
+        name: "form_id",
+        required: true,
+        format: "uuid",
+      },
+    ],
+    query: [],
+    headers: [],
+    body: null,
+    success: [
+      {
+        status: 200,
+        schema: "Form",
+      },
+    ],
+    idempotency: true,
+    retry: "idempotency_key",
+    security: [["forms:write"]],
+    resourceAuthorization: null,
+  },
+  turnOnForm: {
+    method: "POST",
+    path: "/v2/accounts/{account_id}/forms/{form_id}/turn-on",
+    pathParameters: [
+      {
+        name: "account_id",
+        required: true,
+        format: "uuid",
+      },
+      {
+        name: "form_id",
+        required: true,
+        format: "uuid",
+      },
+    ],
+    query: [],
+    headers: [],
+    body: null,
+    success: [
+      {
+        status: 200,
+        schema: "Form",
+      },
+    ],
+    idempotency: true,
+    retry: "idempotency_key",
+    security: [["forms:write"]],
+    resourceAuthorization: null,
+  },
+  turnOffForm: {
+    method: "POST",
+    path: "/v2/accounts/{account_id}/forms/{form_id}/turn-off",
+    pathParameters: [
+      {
+        name: "account_id",
+        required: true,
+        format: "uuid",
+      },
+      {
+        name: "form_id",
+        required: true,
+        format: "uuid",
+      },
+    ],
+    query: [],
+    headers: [],
+    body: null,
+    success: [
+      {
+        status: 200,
+        schema: "Form",
+      },
+    ],
+    idempotency: true,
+    retry: "idempotency_key",
+    security: [["forms:write"]],
     resourceAuthorization: null,
   },
   getSegments: {

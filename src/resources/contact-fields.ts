@@ -97,8 +97,9 @@ export interface ContactFieldsClient {
   /**
    * Delete a contact field. The field goes at once, and its values are removed from every contact
    * in the background; until that is done, its key cannot be used for a new field. Emails that
-   * print the field print an empty value. A field that a live segment or an automation uses
-   * answers 409, with a message that names them. Authorization requires `contact-fields:delete`.
+   * print the field print an empty value. A field that a live segment, an automation or a sign-up
+   * form uses answers 409, with a message that names them. Authorization requires
+   * `contact-fields:delete`.
    */
   delete(key: string, options?: RequestOptions): AhaSendPromise<SuccessResponse>;
 }

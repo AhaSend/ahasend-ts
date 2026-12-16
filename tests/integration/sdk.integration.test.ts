@@ -503,6 +503,25 @@ const OPERATION_CASES = [
     `member+tag@${DOMAIN}`,
     { subscription_status: "confirmed", ...PAGINATION },
   ]),
+  operation("getConsentRecords", ["consentRecords"], "list", [
+    { email: `member+tag@${DOMAIN}`, ...PAGINATION },
+  ]),
+  operation("getConsentRecord", ["consentRecords"], "get", [RESOURCE_ID]),
+  operation("getForms", ["forms"], "list", [PAGINATION]),
+  operation("createForm", ["forms"], "create", [
+    {
+      name: "Integration form",
+      list_ids: [RESOURCE_ID],
+      from: { email: `news@${DOMAIN}`, name: "Integration" },
+      content: { heading: "Join us", privacy_url: `https://${DOMAIN}/privacy` },
+    },
+  ]),
+  operation("getForm", ["forms"], "get", [RESOURCE_ID]),
+  operation("updateForm", ["forms"], "update", [RESOURCE_ID, { design: { button: "#0b5fff" } }]),
+  operation("deleteForm", ["forms"], "delete", [RESOURCE_ID]),
+  operation("publishForm", ["forms"], "publish", [RESOURCE_ID]),
+  operation("turnOnForm", ["forms"], "turnOn", [RESOURCE_ID]),
+  operation("turnOffForm", ["forms"], "turnOff", [RESOURCE_ID]),
   operation("getSegments", ["segments"], "list", [PAGINATION]),
   operation("createSegment", ["segments"], "create", [
     {
@@ -1184,8 +1203,8 @@ describe("packed SDK operation contract", () => {
     const operationIds = [...SPEC_OPERATIONS.keys()];
     const implementedOperationIds = OPERATION_CASES.map(({ operationId }) => operationId);
 
-    expect(OPERATION_CASES).toHaveLength(143);
-    expect(new Set(implementedOperationIds).size).toBe(143);
+    expect(OPERATION_CASES).toHaveLength(153);
+    expect(new Set(implementedOperationIds).size).toBe(153);
     expect([...implementedOperationIds].sort()).toEqual(operationIds.sort());
   });
 

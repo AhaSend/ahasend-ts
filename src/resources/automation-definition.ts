@@ -377,7 +377,10 @@ export interface AutomationAddToListConfig {
   list_id?: string | undefined;
 }
 
-/** Adds the run's contact to a list, as the list contact routes do, and leaves by `default`. */
+/**
+ * Adds the run's contact to a list as `confirmed`, with no confirmation email, also on a `double`
+ * list; a contact already on the list keeps its status. Leaves by `default`.
+ */
 export interface AutomationAddToListStep {
   id: AutomationStepID;
   name?: AutomationStepName | undefined;

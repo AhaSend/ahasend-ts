@@ -68,6 +68,22 @@ Contact fields, event names, automations and their runs have their own terminal
 - The `delete()` of a domain, template, campaign template, campaign, list or segment that an
   automation uses answers `409` with a message that names the automations.
 
+Sign-up forms and double opt-in lists have their own terminal `AhaSendConflictError` cases. None of
+these refusals changes anything:
+
+- `forms.create()` answers `409` when the account has 100 forms; `forms.publish()` and
+  `forms.turnOn()` for a form that an admin blocked, and with
+  `Forms need the key of the unsubscribe links.`; `turnOn()` for a form that was never published;
+  and `forms.turnOff()` and `forms.delete()` for a form that a `double` list uses. Any form write
+  answers `409` while the form is being changed. The form writes store only a 2xx for the key,
+  so a retry with the same key after a 4xx runs again.
+- `lists.create()` and `lists.update()` answer `409` for a form that is not live, and
+  `lists.contacts.upsert()` and `lists.contacts.batchAdd()` for an add to a `double` list that
+  would send the confirmation email while the form is off or the domain of its sender is gone or
+  not verified. `upsert()` also answers `409` for `consent` of a contact who unsubscribed from
+  everything. These `409`s of `lists.create()` and `batchAdd()` are not stored for the key, so the
+  same request with the same key runs again once the form can be used.
+
 `automations.update()` and `publish()` with `ifRevision` answer `412` (`AhaSendAPIError` with
 `status` 412) when a save came after the read of that revision, and change nothing; read the
 automation again. `update()` is a PUT, so the SDK retries it after a 5xx or a lost answer, and a
@@ -122,9 +138,10 @@ signals.
 
 Every operation that the API documents as idempotent receives an automatically generated UUID
 `Idempotency-Key` by default: every create, batch, message, campaign and event send, template
-publish and restore operation, the contact field and automation creates among them; every
-template, campaign template and campaign update; the campaign duplicate, unschedule and test; and
-the automation test. The SDK generates it once for the logical call and reuses the
+publish and restore operation, the contact field, automation and form creates among them; every
+template, campaign template, campaign and form update; the campaign duplicate, unschedule and test;
+the automation test; and the form publish, turn on and turn off. The SDK generates it once for the
+logical call and reuses the
 same value across all internal retry attempts.
 
 For a business operation that your application may retry later, supply a stable key:
@@ -154,7 +171,8 @@ if (result.idempotentReplayed) {
 
 The API stores a 2xx or a deterministic 4xx for the key and replays it; `events.send()` and
 `events.sendBatch()`, for example, store and replay the 202 and the 400. `campaigns.test()`,
-`segments.create()`, `contactFields.create()`, `automations.create()` and `automations.test()`
+`segments.create()`, `contactFields.create()`, `automations.create()`, `automations.test()`,
+`forms.create()`, `forms.update()`, `forms.publish()`, `forms.turnOn()` and `forms.turnOff()`
 store only a 2xx: a 4xx releases the key, so a retry with the same key runs again. Server errors
 (5xx) are never stored. A retry of one with the same key and the same request is safe: the API does
 the operation of a key at most one time while the key lives, so the retry does not send a second

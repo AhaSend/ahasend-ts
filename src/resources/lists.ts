@@ -11,9 +11,9 @@ import type {
 } from "../types/common.js";
 import { createFrozenFacade, forwardOptions, forwardWithIdempotency } from "./_helpers.js";
 import { createListContactsClient } from "./list-contacts.js";
-import type { EmbeddedContactList, ListContactsClient } from "./list-contacts.js";
+import type { EmbeddedContactList, ListContactsClient, ListOptIn } from "./list-contacts.js";
 
-/** A static, private, single opt-in container of contacts, and what a campaign targets. */
+/** A static container of contacts, and what a campaign targets. */
 export interface ContactList extends EmbeddedContactList {
   /**
    * The members a campaign to this list would reach: confirmed memberships
@@ -31,17 +31,35 @@ export interface CreateContactListRequest {
   description?: string | null | undefined;
   /** Trimmed, de-duplicated, and capped at 50. Null and omission both store none. */
   tags?: readonly string[] | null | undefined;
+  /** Null and omission both store `single`. `double` requires `form_id`. */
+  opt_in?: ListOptIn | null | undefined;
+  /**
+   * A live sign-up form of this account, for a `double` list. A form on a `single` list, `double`
+   * without a form, or a form the account does not have answers 400; a form that is off answers
+   * 409, which is not stored for the idempotency key.
+   */
+  form_id?: string | null | undefined;
 }
 
 /**
- * A partial list update. An omitted or null field is left unchanged; `""`
- * clears the description and `[]` clears the tags. A name that is empty after
- * trimming is rejected with 400.
+ * A partial list update. An omitted or null field is left unchanged, apart from `form_id`, whose
+ * `null` names no form; `""` clears the description and `[]` clears the tags. A name that is empty
+ * after trimming is rejected with 400.
  */
 export interface UpdateContactListRequest {
   name?: string | null | undefined;
   description?: string | null | undefined;
   tags?: readonly string[] | null | undefined;
+  /**
+   * A change to `single` clears `form_id`. `double` without a form, from this request or stored on
+   * the list, answers 400.
+   */
+  opt_in?: ListOptIn | null | undefined;
+  /**
+   * The form of a `double` list. A form that is not live answers 409. The form is checked only when
+   * the request changes `opt_in` or `form_id`.
+   */
+  form_id?: string | null | undefined;
 }
 
 /** Filters and cursor controls accepted by the list listing. */
@@ -70,13 +88,19 @@ export interface ListsClient {
   /** Retrieve one list by UUID. Authorization requires `lists:read`. */
   get(listId: UUID, options?: RequestOptions): AhaSendPromise<ContactList>;
 
-  /** Create an empty list. Authorization requires `lists:write`. */
+  /**
+   * Create an empty list. A `double` list names a live sign-up form, whose confirmation email,
+   * pages and consent text an add through the API uses. Authorization requires `lists:write`.
+   */
   create(
     body: CreateContactListRequest,
     options?: IdempotencyRequestOptions,
   ): AhaSendPromise<ContactList>;
 
-  /** Partially update one list. Authorization requires `lists:write`. */
+  /**
+   * Partially update one list. A change of `opt_in` or `form_id` to a form that is not live
+   * answers 409. Authorization requires `lists:write`.
+   */
   update(
     listId: UUID,
     body: UpdateContactListRequest,
@@ -86,8 +110,8 @@ export interface ListsClient {
   /**
    * Delete one list. Its memberships are kept, so an unsubscribe survives the
    * list. A list an unfinished campaign still needs, as an included or an excluded list, answers
-   * 409, and so does a list that a segment refers to in a `list` condition or that automations
-   * use, with a message that names those segments or automations.
+   * 409, and so does a list that a segment refers to in a `list` condition, or that automations or
+   * sign-up forms use, with a message that names them.
    * Authorization requires `lists:delete`.
    */
   delete(listId: UUID, options?: RequestOptions): AhaSendPromise<SuccessResponse>;
