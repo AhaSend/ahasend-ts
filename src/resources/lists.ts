@@ -13,7 +13,7 @@ import { createFrozenFacade, forwardOptions, forwardWithIdempotency } from "./_h
 import { createListContactsClient } from "./list-contacts.js";
 import type { EmbeddedContactList, ListContactsClient, ListOptIn } from "./list-contacts.js";
 
-/** A static, private container of contacts, and what a campaign targets. */
+/** A static container of contacts, and what a campaign targets. */
 export interface ContactList extends EmbeddedContactList {
   /**
    * The members a campaign to this list would reach: confirmed memberships

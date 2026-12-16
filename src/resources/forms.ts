@@ -143,7 +143,7 @@ export interface FormDesign {
   image: string | null;
   /** Where the picture is: behind the form or beside it. */
   image_place: "behind" | "beside";
-  /** How much the picture behind the form is darkened, in percent (0–90). */
+  /** How much the background color covers the picture behind the form, in percent (0–90). */
   image_shade: number;
   /** The address in the account's media library of the logo, or `null` for none, as `image`. */
   logo: string | null;

@@ -674,7 +674,7 @@ responses. The API makes no fixed throughput guarantee.
 
 ## List management contract
 
-A list is a static, private container of contacts, and a campaign can send to it or exclude it.
+A list is a static container of contacts, and a campaign can send to it or exclude it.
 List operations require `lists:read`, `lists:write`, or `lists:delete`. Adding,
 changing, and removing a list's members all use `lists:write`, and reading members with
 `include_contacts: true` also needs `contacts:read`; without it the call answers `403`.
@@ -1169,11 +1169,13 @@ for await (const _record of client.consentRecords.iterate({ email: "other@exampl
   as the table below shows, and `confirmation_email` in the answer says for each contact whether
   it goes out. `batchAdd()` takes `subscription_status` and `consent` per entry, and never
   changes a member who is on the list already.
-- `lists.create()` and `lists.update()` answer `409` for a form that is not live. An add that
-  would send the email while the form is off, or while the domain of its sender is gone or not
-  verified, answers `409`, and `batchAdd()` then refuses the whole request. These `409`s of
-  `lists.create()` and `batchAdd()` are not stored for the idempotency key, so the same request
-  with the same key runs again once the form can be used. No email goes out to a contact that you
+- `lists.create()` and `lists.update()` answer `409` for a form that is not live; the message
+  says to turn the form on or publish it first. A form that AhaSend blocked answers the text of a
+  failed content check: contact support about it. An add that would send the email while the form
+  is off, or while the domain of its sender is gone or not verified, answers `409`, and
+  `batchAdd()` then refuses the whole request. These `409`s of `lists.create()` and `batchAdd()`
+  are not stored for the idempotency key, so the same request with the same key runs again once
+  the form can be used. No email goes out to a contact that you
   blocked, that reported spam, or that said a sign-up was not theirs, nor more than a few a day to
   one address. A key whose sending mode is sandbox sends the confirmation emails to the sandbox.
 - `consent` goes only with `subscription_status: "confirmed"`. The same contact, list, time and

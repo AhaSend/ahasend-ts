@@ -41,8 +41,8 @@ this project adheres to [Semantic Versioning](https://semver.org/).
 - A list is no longer documented as single opt-in only. The `delete()` documentation of lists,
   domains and contact fields names the `409` when sign-up forms use the resource, and the
   `contacts.delete()` documentation says that the contact's consent records stay.
-- The webhook origin `recipient` includes a sign-up with a form, when the person confirms it or
-  it joins at once with single opt-in.
+- The webhook origin `recipient` includes a choice of lists on the preference page, and a sign-up
+  with a form, when the person confirms it or it joins at once with single opt-in.
 
 ## [0.9.0] — 2026-12-13
 
