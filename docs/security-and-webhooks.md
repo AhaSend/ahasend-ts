@@ -97,14 +97,15 @@ declare it, so read what arrives rather than asserting an attempt cannot appear;
 `message.routing`, and the suppression, domain, and contact events have their own data shapes and
 never carry one.
 
-Even the three that do carry it omit it when no SMTP attempt was recorded: an out-of-band bounce
-that arrives after the destination already accepted the message, a message handled outside SMTP
-(sandbox sends excepted — see below), or a response with neither a code nor any text. That first
-case is what splits `message.bounced` in two: a destination rejecting the message outright normally
-brings an attempt with it, while an out-of-band notification arriving later does not describe one
-SMTP exchange and so brings none. An explicit `null` means the same as a missing field. Read it with
-optional chaining, or narrow it once with an early return as the example below does, and never treat
-its absence as an error.
+Even the three that do carry it omit it when no SMTP result was recorded: a message handled outside
+SMTP (sandbox sends excepted — see below), or a response with neither a code nor any text. An
+explicit `null` means the same as a missing field. Read it with optional chaining, or narrow it once
+with an early return as the example below does, and never treat its absence as an error.
+
+`message.bounced` covers two cases: a destination rejecting the message outright, and an out-of-band
+notification arriving after the destination already accepted the message. In both, `data.id` is the
+ID of the message you sent. The attempt of an out-of-band bounce gives the result stated in the
+notification and has no `command`.
 
 `smtp_code` is always present when the object is, and `0` is a real value: AhaSend recorded response
 text without an SMTP code. Do not test it for truthiness — `attempt.smtp_code || "none"` and
