@@ -250,11 +250,12 @@ export type WebhookListContact = components["schemas"]["WebhookListContact"];
  * reported it as spam, and `segment_id` the segment that campaign was sent to.
  * `automation_id` is the automation whose email caused the change, when a
  * recipient unsubscribed from a marketing email of an automation or reported
- * it as spam; an unsubscribe can lack it when AhaSend no longer has the record
- * of the email's send. The events of a recipient who leaves another list on
- * the unsubscribe page of a campaign or automation email carry neither
- * `campaign_id` nor `automation_id`. All three are absent otherwise, never
- * `null`.
+ * it as spam, also when a run that Test Automation started sent the email; it
+ * can be absent when AhaSend cannot find the record of the email's send, for
+ * example after that record expired. The events of a recipient who leaves
+ * another list on the unsubscribe page of a campaign or automation email carry
+ * neither `campaign_id` nor `automation_id`. All three are absent otherwise,
+ * never `null`.
  */
 export type ContactEventData = components["schemas"]["ContactWebhookData"];
 

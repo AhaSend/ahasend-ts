@@ -1523,8 +1523,8 @@ console.log("Marketing domains listed.", { pausedCount: paused.length });
 
 `client.statistics.emails()` returns the email counts of the account, or of each of its domains,
 in hourly, daily, weekly or monthly UTC periods, for any time in the account's history. The counts
-cover transactional, campaign and inbound mail. `totals` covers the whole request, and `data` has
-one row for each period:
+cover transactional, campaign, automation and inbound mail. `totals` covers the whole request, and
+`data` has one row for each period:
 
 ```ts
 const report = await client.statistics.emails({
