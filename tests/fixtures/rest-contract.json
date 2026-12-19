@@ -840,6 +840,7 @@
           "bounced_count": 1,
           "suppressed_count": 1,
           "complained_count": 0,
+          "unsubscribed_count": 1,
           "deferred_count": 3,
           "opened_count": 7,
           "clicked_count": 2
@@ -854,6 +855,7 @@
             "bounced_count": 1,
             "suppressed_count": 1,
             "complained_count": 0,
+            "unsubscribed_count": 1,
             "deferred_count": 3,
             "opened_count": 7,
             "clicked_count": 2
@@ -880,6 +882,7 @@
           "bounced_count": 1,
           "suppressed_count": 1,
           "complained_count": 0,
+          "unsubscribed_count": 1,
           "deferred_count": 3,
           "opened_count": 7,
           "clicked_count": 2
@@ -894,6 +897,7 @@
             "bounced_count": 1,
             "suppressed_count": 1,
             "complained_count": 0,
+            "unsubscribed_count": 1,
             "deferred_count": 3,
             "opened_count": 7,
             "clicked_count": 2
@@ -920,6 +924,7 @@
           "bounced_count": 1,
           "suppressed_count": 1,
           "complained_count": 0,
+          "unsubscribed_count": 1,
           "deferred_count": 3,
           "opened_count": 7,
           "clicked_count": 2
@@ -934,6 +939,7 @@
             "bounced_count": 1,
             "suppressed_count": 1,
             "complained_count": 0,
+            "unsubscribed_count": 1,
             "deferred_count": 3,
             "opened_count": 7,
             "clicked_count": 2
@@ -960,6 +966,7 @@
           "bounced_count": 1,
           "suppressed_count": 1,
           "complained_count": 0,
+          "unsubscribed_count": 1,
           "deferred_count": 3,
           "opened_count": 7,
           "clicked_count": 2
@@ -974,6 +981,7 @@
             "bounced_count": 1,
             "suppressed_count": 1,
             "complained_count": 0,
+            "unsubscribed_count": 1,
             "deferred_count": 3,
             "opened_count": 7,
             "clicked_count": 2
@@ -993,6 +1001,7 @@
         "bounced_count": 1,
         "suppressed_count": 1,
         "complained_count": 0,
+        "unsubscribed_count": 1,
         "deferred_count": 3,
         "opened_count": 7,
         "clicked_count": 2
@@ -1008,6 +1017,7 @@
         "bounced_count": 1,
         "suppressed_count": 1,
         "complained_count": 0,
+        "unsubscribed_count": 1,
         "deferred_count": 3,
         "opened_count": 7,
         "clicked_count": 2

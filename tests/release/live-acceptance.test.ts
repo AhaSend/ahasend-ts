@@ -1247,6 +1247,7 @@ function statisticsClientFixture(
     bounced_count: 0,
     suppressed_count: 0,
     complained_count: 0,
+    unsubscribed_count: 0,
     deferred_count: 0,
     opened_count: 0,
     clicked_count: 0,

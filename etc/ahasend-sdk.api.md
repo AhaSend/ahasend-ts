@@ -570,13 +570,18 @@ export interface AutomationEventTrigger {
 }
 
 // @public
+export type AutomationExitCause = "unsubscribed" | "complained" | "removed_from_list" | "exit_rule" | "exit_step" | "not_sent" | "cancelled";
+
+// @public
 export interface AutomationExitConfig {
     reason?: string | undefined;
 }
 
 // @public
 export interface AutomationExitCount {
+    cause: AutomationExitCause | null;
     count: number;
+    event: string | null;
     exit: string | null;
     // (undocumented)
     outcome: AutomationStepOutcome;
@@ -617,6 +622,7 @@ export interface AutomationMessageCounts {
     opened_count: number;
     reception_count: number;
     suppressed_count: number;
+    unsubscribed_count: number;
 }
 
 // @public
@@ -806,8 +812,10 @@ export interface AutomationSendEmailStep {
 
 // @public
 export interface AutomationSimulatedStep {
+    cause: AutomationExitCause | null;
     detail: Record<string, unknown> | null;
     entered_at: ISODateTime;
+    event: string | null;
     exit: string | null;
     left_at: ISODateTime;
     // (undocumented)
@@ -877,9 +885,11 @@ export interface AutomationStepStatistics {
 
 // @public
 export interface AutomationStepVisit {
+    cause: AutomationExitCause | null;
     clock_at: ISODateTime | null;
     detail: Record<string, unknown> | null;
     entered_at: ISODateTime;
+    event: string | null;
     exit: string | null;
     left_at: ISODateTime;
     message_id: UUID | null;
@@ -2040,6 +2050,7 @@ export interface EmailStatisticsTotals {
     opened_count: number;
     reception_count: number;
     suppressed_count: number;
+    unsubscribed_count: number;
 }
 
 // @public

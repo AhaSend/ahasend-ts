@@ -1462,8 +1462,8 @@ if (current.step_id === "wait" && current.clock_wake_at !== null) {
   idempotency key, so the SDK sends each once; `simulate()` answers `503` (`AhaSendServerError`)
   when it cannot read the contact's events within 15 seconds.
 - `getStats()` gives the numbers of each step, of the runs that are not test runs: the visits by
-  exit and outcome, the runs in the step now, the runs that entered it, and the email counts of a
-  `send_email` step. `from_time` and `to_time` bound every number but the runs in the step now.
+  exit, outcome and cause, the runs in the step now, the runs that entered it, and the email counts
+  of a `send_email` step. `from_time` and `to_time` bound every number but the runs in the step now.
 - `runs.list()` and `iterate()` page through an automation's runs, newest first, test runs
   included, and take a `status` filter; `runs.get()` returns one run with its step visits, and
   `runs.cancel()` ends a live run as `cancelled`. `client.contacts.automationRuns.list()` pages

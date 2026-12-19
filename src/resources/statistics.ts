@@ -128,6 +128,11 @@ export interface EmailStatisticsTotals {
   /** Spam complaints */
   complained_count: number;
   /**
+   * The recipients who unsubscribed through the unsubscribe link of an email or their mail
+   * program's unsubscribe button. A recipient counts once for each email.
+   */
+  unsubscribed_count: number;
+  /**
    * Temporary delivery failures. This counts events, and one message can add more than one, so it
    * differs from `deferred_count` of {@link StatisticsClient.deliverability}, which counts
    * messages.

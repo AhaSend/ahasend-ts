@@ -497,6 +497,7 @@ const EMAIL_STATISTICS_COUNTS = {
   bounced_count: 610,
   suppressed_count: 290,
   complained_count: 4,
+  unsubscribed_count: 27,
   deferred_count: 800,
   opened_count: 20100,
   clicked_count: 2800,
@@ -609,6 +610,7 @@ describe("StatisticsClient email statistics", () => {
     expect(response.breakdown).toBeNull();
     expect(response.data.map(({ sender_domain }) => sender_domain)).toEqual([null, null]);
     expect(response.totals.complained_count).toBe(4);
+    expect(response.totals.unsubscribed_count).toBe(27);
     expect(response.pagination).toEqual({ has_more: false });
   });
 

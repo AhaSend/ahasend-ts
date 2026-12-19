@@ -460,6 +460,7 @@ export type {
   ListAutomationVersionsParams,
 } from "./resources/automation-versions.js";
 export type {
+  AutomationExitCause,
   AutomationRun,
   AutomationRunDetail,
   AutomationRunEventRequest,
