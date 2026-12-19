@@ -288,7 +288,8 @@ export interface AutomationMessageCounts {
   complained_count: number;
   /**
    * The recipients who unsubscribed through the unsubscribe link of an email of the step or their
-   * mail program's unsubscribe button. A recipient counts once for each email.
+   * mail program's unsubscribe button. A recipient counts once for each email, unless they
+   * subscribe again and unsubscribe again.
    */
   unsubscribed_count: number;
   /** The opens of the emails of the step. One email can add more than one, and bots are filtered out on a best-effort basis. */

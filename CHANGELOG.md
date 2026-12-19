@@ -33,7 +33,7 @@ this project adheres to [Semantic Versioning](https://semver.org/).
 - `AutomationMessageCounts` of `automations.getStats()`, and `EmailStatisticsTotals` and
   `EmailStatistics` of `statistics.emails()`, gain `unsubscribed_count`: the recipients who
   unsubscribed through the unsubscribe link of an email or their mail program's unsubscribe button,
-  once for each email.
+  once for each email unless they subscribe again and unsubscribe again.
 - `AutomationExitCount` of `automations.getStats()`, `AutomationStepVisit` of `runs.get()` and
   `AutomationSimulatedStep` of `automations.simulate()` gain `cause`, why the run ended for the
   outcome `exited`, and `event`, the event name of the cause `exit_rule`. Both are `null` for every

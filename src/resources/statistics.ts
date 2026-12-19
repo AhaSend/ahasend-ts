@@ -129,7 +129,8 @@ export interface EmailStatisticsTotals {
   complained_count: number;
   /**
    * The recipients who unsubscribed through the unsubscribe link of an email or their mail
-   * program's unsubscribe button. A recipient counts once for each email.
+   * program's unsubscribe button. A recipient counts once for each email, unless they subscribe
+   * again and unsubscribe again.
    */
   unsubscribed_count: number;
   /**
