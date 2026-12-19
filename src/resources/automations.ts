@@ -15,6 +15,7 @@ import type {
 import type { AutomationDefinition } from "./automation-definition.js";
 import { createAutomationRunsClient } from "./automation-runs.js";
 import type {
+  AutomationExitCause,
   AutomationRun,
   AutomationRunsClient,
   AutomationStepOutcome,
@@ -225,6 +226,13 @@ export interface AutomationSimulatedStep {
   /** The exit that the run left by, such as `default` or `timeout`. `null` when the run ended in the step. */
   exit: string | null;
   outcome: AutomationStepOutcome;
+  /** Why the run would end, for the outcome `exited`. `null` for every other outcome. */
+  cause: AutomationExitCause | null;
+  /**
+   * The event name of the cause `exit_rule`, such as `order.cancelled` or `segment.exited`. `null`
+   * for every other cause.
+   */
+  event: string | null;
   /** What the step would have done, such as the email that it would have sent. */
   detail: Record<string, unknown> | null;
 }
@@ -241,18 +249,28 @@ export interface AutomationSimulation {
   data: Record<string, unknown>;
 }
 
-/** The visits of a step with one exit and outcome. */
+/** The visits of a step with one exit, outcome and cause. */
 export interface AutomationExitCount {
   /** The exit that the runs left by. `null` for the runs that ended in the step. */
   exit: string | null;
   outcome: AutomationStepOutcome;
-  /** The visits with this exit and outcome. */
+  /**
+   * Why the runs ended, for the outcome `exited`. `null` for every other outcome, and for the visits
+   * from before AhaSend recorded causes.
+   */
+  cause: AutomationExitCause | null;
+  /**
+   * The event name of the cause `exit_rule`, such as `order.cancelled` or `segment.exited`. `null`
+   * for every other cause.
+   */
+  event: string | null;
+  /** The visits with this exit, outcome and cause. */
   count: number;
 }
 
 /**
- * The email counts of a `send_email` step, of the emails of its runs that are not test runs, with
- * the names of the email statistics totals.
+ * The email counts of a `send_email` step, of the emails of its runs that are not test runs. Each
+ * count has the name of its count in the email statistics totals.
  */
 export interface AutomationMessageCounts {
   /** The emails of the step that AhaSend accepted. */
@@ -268,6 +286,12 @@ export interface AutomationMessageCounts {
   suppressed_count: number;
   /** The spam complaints about the emails of the step. */
   complained_count: number;
+  /**
+   * The recipients who unsubscribed through the unsubscribe link of an email of the step or their
+   * mail program's unsubscribe button. A recipient counts once for each email, unless they
+   * subscribe again and unsubscribe again.
+   */
+  unsubscribed_count: number;
   /** The opens of the emails of the step. One email can add more than one, and bots are filtered out on a best-effort basis. */
   opened_count: number;
   /** The clicks of the emails of the step. One email can add more than one, and bots are filtered out on a best-effort basis. */
@@ -289,7 +313,10 @@ export interface AutomationStepStatistics {
   entered: number | null;
   /** The live runs in the step now, `active` or `paused`, which no window bounds. */
   in_step: number | null;
-  /** The visits of the step, counted by exit and outcome; with a window, those that left the step in it. */
+  /**
+   * The visits of the step, counted by exit, outcome and cause; with a window, those that left the
+   * step in it.
+   */
   exits: AutomationExitCount[] | null;
   /** The email counts of the emails of a `send_email` step. `null` for every other step. */
   messages: AutomationMessageCounts | null;
@@ -494,8 +521,8 @@ export interface AutomationsClient {
 
   /**
    * Retrieve the numbers of each step of the automation, of its runs that are not test runs: the
-   * visits by exit and outcome, the runs in the step now, the runs that entered it, and the email
-   * counts of a `send_email` step. A window of `from_time` and `to_time`, both included, bounds
+   * visits by exit, outcome and cause, the runs in the step now, the runs that entered it, and the
+   * email counts of a `send_email` step. A window of `from_time` and `to_time`, both included, bounds
    * every number but the runs in the step now; the email counts are kept by the hour.
    * Authorization requires `automations:read`.
    */

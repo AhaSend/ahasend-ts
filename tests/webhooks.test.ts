@@ -161,6 +161,14 @@ const SYNTHETIC_BODY_DIGESTS = new Map<string, string>([
     "82ab93b16c8419e6764b97b2c8d597d68db20e94e8d252400a5e3036bbd037d3",
   ],
   [
+    "message-unsubscribed-automation",
+    "d550791c5ec0b16cd2dbc750885fc63441cc32d5415fe58d5061e77153ac80e0",
+  ],
+  [
+    "message-complained-transactional",
+    "0f6c7c9a184fd714d54cfcb847e910cfcf8bbf16c1a9024617b1d248d64cca88",
+  ],
+  [
     "suppression-created-recipient",
     "f7e6fc144f51eb9d39c25ceabf738cb63efd336fd4fc7bdb504d71d796d6a6be",
   ],
@@ -191,6 +199,10 @@ const SYNTHETIC_BODY_DIGESTS = new Map<string, string>([
   [
     "contact-unsubscribed-segment-campaign",
     "2dc54a38bdf51af3943c8f09f2443437151753c681136d60267252fdd1e97bb1",
+  ],
+  [
+    "contact-unsubscribed-automation",
+    "d82afd18c50a65344974247dbb09ee6ccf77708dae73a1bd7902e2f10029307e",
   ],
   ["contact-complained-list", "96e1d41e6001b07145ce9c6d454f8fa2e117e2a025be11090c7f3287fc7e5485"],
   [
@@ -271,11 +283,14 @@ const DELIVERY_ATTEMPT_FIXTURE_EXPECTATIONS = new Map<string, unknown>([
       description: "A temporary problem inside AhaSend prevented delivery.",
     },
   ],
-  // Campaign, suppression, domain and contact events carry no attempt; their
-  // content is pinned by EVENT_FIXTURE_EXPECTATIONS below.
+  // Unsubscribe, complaint, campaign, suppression, domain and contact events
+  // carry no attempt; their content is pinned by EVENT_FIXTURE_EXPECTATIONS
+  // below.
   ["message-unsubscribed-list", "absent"],
   ["message-complained-segment-unknown-reporter", "absent"],
   ["message-clicked-campaign-without-list-and-segment", "absent"],
+  ["message-unsubscribed-automation", "absent"],
+  ["message-complained-transactional", "absent"],
   ["suppression-created-recipient", "absent"],
   ["suppression-deleted", "absent"],
   ["domain-sending-type-changed", "absent"],
@@ -287,6 +302,7 @@ const DELIVERY_ATTEMPT_FIXTURE_EXPECTATIONS = new Map<string, unknown>([
   ["contact-removed-from-list", "absent"],
   ["contact-subscribed-all-lists", "absent"],
   ["contact-unsubscribed-segment-campaign", "absent"],
+  ["contact-unsubscribed-automation", "absent"],
   ["contact-complained-list", "absent"],
   ["contact-created-unknown-origin", "absent"],
 ]);
@@ -333,6 +349,32 @@ const EVENT_FIXTURE_EXPECTATIONS = new Map<
       type: "message.clicked",
       data: { campaign_id: "00000000-0000-4000-8000-000000000030" },
       absent: ["list_id", "segment_id"],
+    },
+  ],
+  [
+    "message-unsubscribed-automation",
+    {
+      type: "message.unsubscribed",
+      data: {
+        event: "on_unsubscribed",
+        id: "00000000-0000-4000-8000-000000000060",
+        unsubscribe: { method: "link" },
+        automation_id: "00000000-0000-4000-8000-000000000050",
+        step_id: "welcome",
+      },
+      absent: ["complaint", "delivery_attempt", "campaign_id", "list_id", "segment_id"],
+    },
+  ],
+  [
+    "message-complained-transactional",
+    {
+      type: "message.complained",
+      data: {
+        event: "on_complained",
+        id: "00000000-0000-4000-8000-000000000061",
+        complaint: { feedback_type: "abuse", reporter: "yahoo" },
+      },
+      absent: ["unsubscribe", "campaign_id", "list_id", "segment_id", "automation_id", "step_id"],
     },
   ],
   [
@@ -429,6 +471,20 @@ const EVENT_FIXTURE_EXPECTATIONS = new Map<
         list_contact: null,
       },
       absent: ["previous_subscription_status"],
+    },
+  ],
+  [
+    "contact-unsubscribed-automation",
+    {
+      type: "contact.unsubscribed",
+      data: {
+        origin: "recipient",
+        automation_id: "00000000-0000-4000-8000-000000000050",
+        list: { id: "00000000-0000-4000-8000-000000000020", name: "Newsletter" },
+        list_contact: { subscription_status: "unsubscribed" },
+        previous_subscription_status: "confirmed",
+      },
+      absent: ["campaign_id", "segment_id", "complaint"],
     },
   ],
   [
@@ -1240,9 +1296,15 @@ describe("campaign, suppression, and contact events", () => {
     expectTypeOf<MessageClickedEventData["segment_id"]>().toEqualTypeOf<
       string | null | undefined
     >();
-    // On contact data, campaign_id and segment_id are absent, never null.
+    // The automation IDs are absent, never null.
+    expectTypeOf<MessageEventData["automation_id"]>().toEqualTypeOf<string | undefined>();
+    expectTypeOf<MessageEventData["step_id"]>().toEqualTypeOf<string | undefined>();
+    expectTypeOf<MessageClickedEventData["automation_id"]>().toEqualTypeOf<string | undefined>();
+    expectTypeOf<MessageClickedEventData["step_id"]>().toEqualTypeOf<string | undefined>();
+    // On contact data, campaign_id, segment_id and automation_id are absent, never null.
     expectTypeOf<ContactEventData["campaign_id"]>().toEqualTypeOf<string | undefined>();
     expectTypeOf<ContactEventData["segment_id"]>().toEqualTypeOf<string | undefined>();
+    expectTypeOf<ContactEventData["automation_id"]>().toEqualTypeOf<string | undefined>();
     expectTypeOf<ContactListEventData["list"]>().toEqualTypeOf<WebhookList | null>();
     expectTypeOf<ContactListEventData["list_contact"]>().toEqualTypeOf<WebhookListContact | null>();
     expectTypeOf<WebhookContact["attributes"]>().toEqualTypeOf<{
@@ -1300,6 +1362,46 @@ describe("campaign, suppression, and contact events", () => {
         expect(validateKnownWebhookEvent(asAbsent), `${eventType} ${key} absent`).toBe(true);
         expect(validateKnownWebhookEvent(asUuid), `${eventType} ${key} uuid`).toBe(true);
         expect(validateKnownWebhookEvent(asNumber), `${eventType} ${key} number`).toBe(false);
+      }
+    }
+  });
+
+  it("accepts the automation IDs absent or as strings, automation_id only as a UUID", () => {
+    const wrongValues = [
+      ["automation_id", null],
+      ["automation_id", 1],
+      ["automation_id", "not-a-uuid"],
+      ["step_id", null],
+      ["step_id", 1],
+    ] as const;
+    for (const eventType of [
+      "message.delivered",
+      "message.unsubscribed",
+      "message.complained",
+      "message.clicked",
+      "contact.unsubscribed",
+      "contact.complained",
+    ] as const) {
+      const isContactEvent = eventType.startsWith("contact.");
+      const example = withData(specExample(eventType), (data) => {
+        data["automation_id"] = "7d3c2b1a-0f9e-4d8c-b7a6-5f4e3d2c1b0a";
+        if (!isContactEvent) data["step_id"] = "welcome";
+      });
+      expect(validateKnownWebhookEvent(example), `${eventType} with the IDs`).toBe(true);
+      const withoutIds = withData(example, (data) => {
+        Reflect.deleteProperty(data, "automation_id");
+        Reflect.deleteProperty(data, "step_id");
+      });
+      expect(validateKnownWebhookEvent(withoutIds), `${eventType} without the IDs`).toBe(true);
+      for (const [key, value] of wrongValues) {
+        // Contact data has no step_id; only automation_id is typed there.
+        if (isContactEvent && key === "step_id") continue;
+        const wrong = withData(example, (data) => {
+          data[key] = value;
+        });
+        expect(validateKnownWebhookEvent(wrong), `${eventType} ${key} ${String(value)}`).toBe(
+          false,
+        );
       }
     }
   });

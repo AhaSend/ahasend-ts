@@ -30,6 +30,20 @@ this project adheres to [Semantic Versioning](https://semver.org/).
 - `lists.contacts.upsert()` answers `ListContactAddResult`, the membership with
   `confirmation_email`, whether the confirmation email goes out, and `consent_record_id`.
   `BatchListContactResult` gains the same two fields.
+- `AutomationMessageCounts` of `automations.getStats()`, and `EmailStatisticsTotals` and
+  `EmailStatistics` of `statistics.emails()`, gain `unsubscribed_count`: the recipients who
+  unsubscribed through the unsubscribe link of an email or their mail program's unsubscribe button,
+  once for each email unless they subscribe again and unsubscribe again.
+- `AutomationExitCount` of `automations.getStats()`, `AutomationStepVisit` of `runs.get()` and
+  `AutomationSimulatedStep` of `automations.simulate()` gain `cause`, why the run ended for the
+  outcome `exited`, and `event`, the event name of the cause `exit_rule`. Both are `null` for every
+  other outcome, and `cause` is `null` for the visits from before AhaSend recorded causes. The new
+  type is `AutomationExitCause`.
+- `@ahasend/sdk/webhooks` types and validates `automation_id` and `step_id` on the message events
+  of an email of an automation, and `automation_id` on the contact events that a recipient causes
+  by unsubscribing from or reporting a marketing email of an automation. `message.unsubscribed` and
+  `message.complained` are documented for transactional email, campaign email and the email of an
+  automation.
 
 ### Changed
 
@@ -43,6 +57,13 @@ this project adheres to [Semantic Versioning](https://semver.org/).
   `contacts.delete()` documentation says that the contact's consent records stay.
 - The webhook origin `recipient` includes a choice of lists on the preference page, and a sign-up
   with a form, when the person confirms it or it joins at once with single opt-in.
+- `getStats()` counts the exits of a step by cause too, so a step can have more than one
+  `AutomationExitCount` with the same `exit` and `outcome`, one for each cause. Code that reads one
+  entry per exit and outcome must sum them.
+- `AutomationExitCount`, `AutomationStepVisit` and `AutomationSimulatedStep` require `cause` and
+  `event`, and `AutomationMessageCounts` and `EmailStatisticsTotals` require `unsubscribed_count`,
+  which the API always returns. Code that builds these objects by hand, as in a test double, needs
+  them.
 
 ## [0.9.0] — 2026-12-13
 

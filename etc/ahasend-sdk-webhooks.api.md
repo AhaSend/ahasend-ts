@@ -106,6 +106,8 @@ interface components {
             campaign_id?: string;
             list_id?: string | null;
             segment_id?: string | null;
+            automation_id?: string;
+            step_id?: string;
         };
         MessageClickedWebhookData: {
             account_id: string;
@@ -122,6 +124,8 @@ interface components {
             campaign_id?: string;
             list_id?: string | null;
             segment_id?: string | null;
+            automation_id?: string;
+            step_id?: string;
         };
         DeliveryAttempt: {
             classification?: string;
@@ -225,6 +229,7 @@ interface components {
             origin: components["schemas"]["WebhookOrigin"];
             campaign_id?: string;
             segment_id?: string;
+            automation_id?: string;
             contact: components["schemas"]["Contact"];
         };
         ContactUpdatedWebhookData: components["schemas"]["ContactWebhookData"] & {
@@ -781,7 +786,7 @@ export interface WebhookVerifierOptions {
 
 // Warnings were encountered during analysis:
 //
-// dist/webhooks/index.d.ts:214:9 - (ae-forgotten-export) The symbol "WebhookJSONValue$1" needs to be exported by the entry point index.d.ts
+// dist/webhooks/index.d.ts:219:9 - (ae-forgotten-export) The symbol "WebhookJSONValue$1" needs to be exported by the entry point index.d.ts
 
 // (No @packageDocumentation comment for this package)
 

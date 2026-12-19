@@ -287,9 +287,21 @@ describe("AutomationsClient", () => {
   it("preview() and simulate() post without a key and are not retried", async () => {
     const simulation = {
       object: "automation_simulation",
-      status: "completed",
-      reason: null,
-      steps: [],
+      status: "exited",
+      reason: "Followed up",
+      steps: [
+        {
+          step_id: "done",
+          step_type: "exit",
+          entered_at: "2026-12-02T10:00:00Z",
+          left_at: "2026-12-02T10:00:00Z",
+          exit: null,
+          outcome: "exited",
+          cause: "exit_step",
+          event: null,
+          detail: null,
+        },
+      ],
       data: {},
     } as const satisfies AutomationSimulation;
     const responses = [
@@ -316,7 +328,12 @@ describe("AutomationsClient", () => {
     ]);
     expect(calls.every(({ headers }) => !("idempotency-key" in headers))).toBe(true);
     expect(JSON.parse(calls[1]!.body!)).toEqual(simulate);
-    expect(simulated.status).toBe("completed");
+    expect(simulated.status).toBe("exited");
+    expect(simulated.steps[0]).toMatchObject({
+      outcome: "exited",
+      cause: "exit_step",
+      event: null,
+    });
     expect(previewFailure).toMatchObject({ status: 502 });
     expect(simulateFailure).toBeInstanceOf(AhaSendServerError);
   });
@@ -506,6 +523,33 @@ describe("AutomationsClient", () => {
           exits: null,
           messages: null,
         },
+        {
+          step_id: "welcome",
+          step_type: "send_email",
+          entered: 12,
+          in_step: 0,
+          exits: [
+            { exit: "default", outcome: "done", cause: null, event: null, count: 9 },
+            { exit: null, outcome: "exited", cause: "unsubscribed", event: null, count: 2 },
+            {
+              exit: null,
+              outcome: "exited",
+              cause: "exit_rule",
+              event: "order.cancelled",
+              count: 1,
+            },
+          ],
+          messages: {
+            reception_count: 9,
+            delivered_count: 9,
+            bounced_count: 0,
+            suppressed_count: 0,
+            complained_count: 0,
+            unsubscribed_count: 2,
+            opened_count: 5,
+            clicked_count: 1,
+          },
+        },
       ],
     } as const satisfies AutomationStatistics;
     const { fetch, calls } = captureFetch(() => json(statistics));
@@ -521,6 +565,11 @@ describe("AutomationsClient", () => {
       to_time: "2026-02-01T00:00:00Z",
     });
     expect(result.steps[0]!.entered).toBeNull();
+    expect(result.steps[1]!.messages?.unsubscribed_count).toBe(2);
+    expect(result.steps[1]!.exits?.slice(1)).toEqual([
+      { exit: null, outcome: "exited", cause: "unsubscribed", event: null, count: 2 },
+      { exit: null, outcome: "exited", cause: "exit_rule", event: "order.cancelled", count: 1 },
+    ]);
   });
 
   it("test() posts the test run with a key and returns the run", async () => {
@@ -640,6 +689,12 @@ describe("AutomationRunsClient", () => {
   it("get() returns the run with its visits", async () => {
     const detail = {
       ...RUN,
+      status: "exited",
+      reason: 'The event "order.cancelled" ended the run by exit_on[0].',
+      step_id: "await",
+      wake_at: null,
+      clock_wake_at: null,
+      ended_at: "2026-12-01T11:00:00Z",
       visits: [
         {
           step_id: "wait",
@@ -650,6 +705,22 @@ describe("AutomationRunsClient", () => {
           clock_at: "2026-12-02T10:00:00Z",
           exit: "default",
           outcome: "done",
+          cause: null,
+          event: null,
+          detail: null,
+          message_id: null,
+        },
+        {
+          step_id: "await",
+          step_type: "wait_for_event",
+          seq: 1,
+          entered_at: "2026-12-01T10:05:00Z",
+          left_at: "2026-12-01T11:00:00Z",
+          clock_at: "2026-12-02T11:00:00Z",
+          exit: null,
+          outcome: "exited",
+          cause: "exit_rule",
+          event: "order.cancelled",
           detail: null,
           message_id: null,
         },
@@ -663,7 +734,12 @@ describe("AutomationRunsClient", () => {
     expect(calls[0]!.url).toBe(
       `https://api.test${AUTOMATION_PATH}/${AUTOMATION_ID}/runs/${AUTOMATION_RUN_ID}`,
     );
-    expect(run.visits).toHaveLength(1);
+    expect(run.visits).toHaveLength(2);
+    expect(run.visits[1]).toMatchObject({
+      outcome: "exited",
+      cause: "exit_rule",
+      event: "order.cancelled",
+    });
     expectTypeOf(run).toEqualTypeOf<AutomationRunDetail>();
   });
 
