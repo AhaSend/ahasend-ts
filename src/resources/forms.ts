@@ -10,9 +10,9 @@ import type {
   SuccessResponse,
   UUID,
 } from "../types/common.js";
-import { forwardOptions, forwardWithIdempotency } from "./_helpers.js";
+import { createFrozenFacade, forwardOptions, forwardWithIdempotency } from "./_helpers.js";
 
-/** The language of a form's own texts and of its pages. */
+/** A language of a form: its default language, or one of the others, in `translations`. */
 export type FormLanguage =
   | "en"
   | "bg"
@@ -73,6 +73,22 @@ export type FormFieldType = "text" | "select" | "number" | "boolean" | "date";
  */
 export type FormPublishStatus = "publishing" | "failed" | "not_run" | "changed" | "blocked";
 
+/** Who made a sign-up: `form` for a person who sent the form, `api` for an add to a `double` list. */
+export type FormSignupSource = "form" | "api";
+
+/**
+ * The state of a sign-up:
+ *
+ * - `waiting`: the person has not confirmed yet.
+ * - `joined`: the consent holds for a list of the sign-up. A sign-up with single opt-in is `joined`
+ *   at once.
+ * - `ended`: the consent ended for each list of the sign-up.
+ */
+export type FormSignupStatus = "waiting" | "joined" | "ended";
+
+/** `queued` until the email goes out, `sent` once it did, and `failed` when it can't be sent. */
+export type FormSignupEmailStatus = "queued" | "sent" | "failed";
+
 /** The sender of the confirmation email. */
 export interface FormSender {
   /**
@@ -105,7 +121,7 @@ export interface FormFooterLink {
   url: string;
 }
 
-/** What people see on the form itself. */
+/** What people see on the form itself, with its texts in the form's default language. */
 export interface FormContent {
   /** Whether the form shows the logo of the design. */
   show_logo: boolean;
@@ -162,7 +178,10 @@ export interface FormDesign {
   field_background: string;
   /** The color of the border of the fields. */
   field_border: string;
-  /** The key of the font of the heading; the font must have the letters of the form's language. */
+  /**
+   * The key of the font of the heading. A page in a language whose letters the font does not have
+   * shows Inter in its place.
+   */
   heading_font: string;
   /** The key of the font of the other texts, as `heading_font`. */
   body_font: string;
@@ -198,6 +217,86 @@ export interface FormTexts {
   thanks_text: string;
 }
 
+/** The texts of a field in one language. */
+export interface FormFieldTexts {
+  label: string;
+  /** The text in the empty field. */
+  placeholder: string;
+}
+
+/**
+ * The texts of the form itself in one language. The other parts of the content, such as the choices
+ * of a field and the links, are the same in every language.
+ */
+export interface FormTranslationContent {
+  overline: string;
+  heading: string;
+  text: string;
+  button: string;
+  /** The consent text that the form shows and that a consent record keeps. */
+  consent: string;
+  notes: string;
+  /**
+   * The texts of each field of the form, by field: `email`, `first_name`, `last_name`, or `field_`
+   * and the key of a contact field, such as `field_plan_tier`.
+   */
+  fields: Record<string, FormFieldTexts>;
+}
+
+/**
+ * The texts of the unsubscribe page in one language that the form changes. A text that is left out
+ * is the text of the account's default unsubscribe page in that language.
+ */
+export interface FormUnsubscribeTexts {
+  /**
+   * The short line above the heading, where `{list}` shows the name of the list; empty hides the
+   * line.
+   */
+  overline?: string;
+  heading?: string;
+  /** The text of the unsubscribe button. */
+  button?: string;
+  /** The line under the button; empty hides the line. */
+  note?: string;
+  /** The text of the link that unsubscribes from everything. */
+  everything?: string;
+  /** The line above the lists. */
+  choices_line?: string;
+  /** The text of the button that saves the choice of lists. */
+  save?: string;
+  /** The heading after an unsubscribe. */
+  done?: string;
+}
+
+/** The unsubscribe page of the form's lists, with its texts in the form's default language. */
+export interface FormUnsubscribePage {
+  /**
+   * Whether the unsubscribe page of the form's lists shows the form's design, the links at the foot
+   * of its page and its texts, once a publish puts it online. A list uses the page of one form: of
+   * the forms whose published version has it on and has the list, the one that put it online first.
+   */
+  enabled: boolean;
+  texts: FormUnsubscribeTexts;
+}
+
+/**
+ * The texts of the unsubscribe page in one of the form's other languages. `enabled` of the form's
+ * `unsubscribe_page` is for every language.
+ */
+export interface FormTranslationUnsubscribePage {
+  texts: FormUnsubscribeTexts;
+}
+
+/**
+ * The texts of a form in one of its other languages, as the default language has them in `content`,
+ * `texts` and `unsubscribe_page`.
+ */
+export interface FormTranslation {
+  content: FormTranslationContent;
+  texts: FormTexts;
+  unsubscribe_page: FormTranslationUnsubscribePage;
+}
+
 /** The addresses of the form's page and of its embed script. */
 export interface FormURLs {
   page: string;
@@ -227,6 +326,10 @@ export interface Form {
   page_name: string;
   /** The name of the form, which only the account sees. */
   name: string;
+  /**
+   * The default language of the form, whose texts are in `content`, `texts` and
+   * `unsubscribe_page.texts`; those of the other languages are in `translations`.
+   */
   language: FormLanguage;
   state: FormState;
   /** The lists that a sign-up joins, at most 50. */
@@ -245,6 +348,9 @@ export interface Form {
   /** When single opt-in was turned on; `null` for double opt-in. */
   single_accepted_at: ISODateTime | null;
   texts: FormTexts;
+  /** The texts of the form's other languages, by language, at most nine. */
+  translations: Partial<Record<FormLanguage, FormTranslation>>;
+  unsubscribe_page: FormUnsubscribePage;
   after: FormAfter;
   /** The address that people go to after a sign-up, for `after` `redirect`. */
   redirect_url: string;
@@ -252,7 +358,7 @@ export interface Form {
   urls: FormURLs;
   /** The script that shows the form on a website. */
   embed_code: string;
-  /** The HTML of the form, which posts to its page. */
+  /** The HTML of the form in its default language, which posts to its page. */
   html_code: string;
   /** Whether the draft has changes that are not published; always true before the first publish. */
   unpublished_changes: boolean;
@@ -270,6 +376,69 @@ export interface Form {
   confirmations: number;
   created_at: ISODateTime;
   updated_at: ISODateTime;
+}
+
+/** The last confirmation email of a sign-up. */
+export interface FormSignupEmail {
+  status: FormSignupEmailStatus;
+  /**
+   * Why the email failed; `null` without a reason. A `queued` email can have a reason too: that of a
+   * try that failed and is made again.
+   */
+  reason: string | null;
+  /**
+   * The message of the email, for `messages.get()`. It is set just before the email goes out, so a
+   * read of the message can answer 404, as it does once the message log no longer has it. `null`
+   * until then, so also for an email that failed earlier, such as one to a suppressed address.
+   */
+  message_id: UUID | null;
+  /** When the email went out; `null` until then. */
+  sent_at: ISODateTime | null;
+}
+
+/**
+ * A sign-up of a form: a person who sent the form, or a contact that the API added to a list with
+ * double opt-in, whose confirmation email the form gives.
+ */
+export interface FormSignup {
+  object: "form_signup";
+  /** The ID of the sign-up, and of its consent record once the sign-up is not `waiting`. */
+  id: UUID;
+  form_id: UUID;
+  source: FormSignupSource;
+  status: FormSignupStatus;
+  /** The address at the time of the sign-up. */
+  email: string;
+  /**
+   * The contact who joined. For a sign-up with the form it is `null` while the sign-up is `waiting`,
+   * also when a contact has the address. For a sign-up of the API it is the contact that was added.
+   * It stays after the contact is deleted.
+   */
+  contact_id: UUID | null;
+  /**
+   * The page where the person signed up; `null` for a sign-up of the API, and when the person's
+   * browser did not name the page.
+   */
+  page_url: string | null;
+  /** When the person signed up, or was added through the API. */
+  signed_up_at: ISODateTime;
+  /**
+   * When the person confirmed; `null` while the sign-up is `waiting`, and when they joined at once
+   * with single opt-in.
+   */
+  confirmed_at: ISODateTime | null;
+  /**
+   * When a `waiting` sign-up is deleted if nobody confirms it, 21 days after the sign-up; `null` for
+   * the others.
+   */
+  expires_at: ISODateTime | null;
+  /**
+   * Whether the confirmation emails go to the sandbox, as those of an API key whose sending mode is
+   * sandbox do. Such a sign-up is not counted in `signups` and `confirmations` of the form.
+   */
+  sandbox: boolean;
+  /** The last confirmation email; `null` without one, as with single opt-in. */
+  last_confirmation_email: FormSignupEmail | null;
 }
 
 /** The sender of the confirmation email. An omitted property keeps its value. */
@@ -367,15 +536,101 @@ export interface FormTextsInput {
 }
 
 /**
- * A new form. The fields that the request leaves out come from the account's Branding and the
- * first texts of the form's language, which is the account's recipient language when the request
- * names none.
+ * The texts of a field in one language. An omitted property keeps its value; `null` empties
+ * `placeholder`. A label can't be empty.
+ */
+export interface FormFieldTextsInput {
+  label?: string | null | undefined;
+  placeholder?: string | null | undefined;
+}
+
+/**
+ * The texts of the form itself in one language. An omitted property keeps its value; `null` empties
+ * a text. The consent text can't be empty.
+ */
+export interface FormTranslationContentInput {
+  overline?: string | null | undefined;
+  heading?: string | null | undefined;
+  text?: string | null | undefined;
+  button?: string | null | undefined;
+  /** The consent text that the form shows and that a consent record keeps. */
+  consent?: string | null | undefined;
+  notes?: string | null | undefined;
+  /**
+   * The texts of the fields that the request changes, by field: `email`, `first_name`, `last_name`,
+   * or `field_` and the key of a contact field, such as `field_plan_tier`. The API drops the texts
+   * of a field that the form does not have.
+   */
+  fields?: Record<string, FormFieldTextsInput> | undefined;
+}
+
+/**
+ * The texts of the unsubscribe page in one language that the request changes, each on its own. An
+ * omitted text keeps its value; `null` takes a text back to the text of the account's default
+ * unsubscribe page. An empty string hides the line of `overline` or `note`.
+ */
+export interface FormUnsubscribeTextsInput {
+  /** The short line above the heading, where `{list}` shows the name of the list. */
+  overline?: string | null | undefined;
+  heading?: string | null | undefined;
+  /** The text of the unsubscribe button. */
+  button?: string | null | undefined;
+  /** The line under the button. */
+  note?: string | null | undefined;
+  /** The text of the link that unsubscribes from everything. */
+  everything?: string | null | undefined;
+  /** The line above the lists. */
+  choices_line?: string | null | undefined;
+  /** The text of the button that saves the choice of lists. */
+  save?: string | null | undefined;
+  /** The heading after an unsubscribe. */
+  done?: string | null | undefined;
+}
+
+/**
+ * The unsubscribe page of the form's lists, with its texts in the form's default language. An
+ * omitted property keeps its value.
+ */
+export interface FormUnsubscribePageInput {
+  /** As `enabled` of {@link FormUnsubscribePage}. A new form has it off. */
+  enabled?: boolean | undefined;
+  texts?: FormUnsubscribeTextsInput | undefined;
+}
+
+/**
+ * The texts of the unsubscribe page in one of the form's other languages. `enabled` of the form's
+ * `unsubscribe_page` is for every language, so a language does not take it.
+ */
+export interface FormTranslationUnsubscribePageInput {
+  texts?: FormUnsubscribeTextsInput | undefined;
+}
+
+/**
+ * The texts of a form in one of its other languages. An omitted property keeps its value. In a
+ * language that the form lacks, it is AhaSend's text in that language, with these exceptions:
+ * `overline` and `notes` are empty, the texts of a contact field are those of the default language,
+ * and a text of `unsubscribe_page` is that of the default unsubscribe page.
+ */
+export interface FormTranslationInput {
+  content?: FormTranslationContentInput | undefined;
+  texts?: FormTextsInput | undefined;
+  unsubscribe_page?: FormTranslationUnsubscribePageInput | undefined;
+}
+
+/**
+ * A new form. The fields that the request leaves out come from the account's default unsubscribe
+ * page and from AhaSend's texts in the form's language. When the request names no `language`, it is
+ * the default language that the default unsubscribe page has online, or English.
  */
 export interface CreateFormRequest {
   /** The name of the form's page in its address; a new form gets one from its name. */
   page_name?: string | null | undefined;
   /** The name of the form, which only the account sees. */
   name: string;
+  /**
+   * The default language of the form, whose texts are in `content`, `texts` and
+   * `unsubscribe_page.texts`; those of the other languages are in `translations`.
+   */
   language?: FormLanguage | undefined;
   /** The lists that a sign-up joins, at most 50. */
   list_ids: readonly UUID[];
@@ -387,6 +642,13 @@ export interface CreateFormRequest {
   /** `single` on a paid plan turns single opt-in on; without a paid plan it answers 403. */
   opt_in?: FormOptIn | undefined;
   texts?: FormTextsInput | undefined;
+  /**
+   * The other languages of the form, by language. Each one starts with the texts that
+   * {@link FormTranslationInput} describes, and the texts that the request names take their place.
+   * The API refuses the default language here. A form has at most 10 languages.
+   */
+  translations?: Partial<Record<FormLanguage, FormTranslationInput>> | undefined;
+  unsubscribe_page?: FormUnsubscribePageInput | undefined;
   after?: FormAfter | undefined;
   redirect_url?: string | null | undefined;
 }
@@ -394,13 +656,20 @@ export interface CreateFormRequest {
 /**
  * The fields of the draft that an update changes. An omitted property keeps its value. Each field
  * of an object changes on its own and an array is replaced as a whole; `null` empties a text, a
- * number, an array or a picture. A new `language` first changes the texts that are still the first
- * texts of the old language into those of the new one, and then the texts that the request names
- * take their place.
+ * number, an array or a picture. Two values of `null` do something else: a language in
+ * `translations` that is `null` is removed, and a text of `unsubscribe_page` that is `null` goes
+ * back to the text of the default unsubscribe page.
  */
 export interface UpdateFormRequest {
   page_name?: string | null | undefined;
   name?: string | null | undefined;
+  /**
+   * The default language of the form. A new one makes a language of the form its default, and a
+   * language that the form lacks is first added with the texts that {@link FormTranslationInput}
+   * describes; the texts of the old default language move to `translations`. This comes before the
+   * other fields of the request, so `content`, `texts` and `unsubscribe_page.texts` change the texts
+   * of the new default language.
+   */
   language?: FormLanguage | undefined;
   list_ids?: readonly UUID[] | null | undefined;
   let_choose?: boolean | undefined;
@@ -410,12 +679,63 @@ export interface UpdateFormRequest {
   /** `single` on a paid plan turns single opt-in on; without a paid plan it answers 403. */
   opt_in?: FormOptIn | undefined;
   texts?: FormTextsInput | undefined;
+  /**
+   * The languages of the form other than the default, by language. A language changes the texts that
+   * it names, each on its own, and `null` removes it. A language that the form lacks is added, and
+   * {@link FormTranslationInput} says what the texts that it leaves out are. The API refuses the
+   * default language here. A form has at most 10 languages.
+   */
+  translations?: Partial<Record<FormLanguage, FormTranslationInput | null>> | undefined;
+  unsubscribe_page?: FormUnsubscribePageInput | undefined;
   after?: FormAfter | undefined;
   redirect_url?: string | null | undefined;
 }
 
 /** Cursor controls accepted by the form list operation, which takes no filters. */
 export type ListFormsParams = PaginationParams;
+
+/**
+ * Filters and cursor controls accepted when listing one form's sign-ups. The filters go together: a
+ * sign-up has all that they name.
+ */
+export type ListFormSignupsParams = PaginationParams & {
+  /**
+   * Exact email filter. The API trims and lowercases the value before it compares it, and an
+   * empty value filters nothing.
+   */
+  email?: string | undefined;
+  status?: FormSignupStatus | undefined;
+  /**
+   * The earliest time of the sign-up (`signed_up_at`), included, in RFC3339. A confirmation does
+   * not change that time, and a person can confirm for 21 days. To read only what is new, go back
+   * 21 days before the last read.
+   */
+  from_time?: ISODateTime | undefined;
+  /** The latest time of the sign-up (`signed_up_at`), included, in RFC3339. */
+  to_time?: ISODateTime | undefined;
+};
+
+/** Read the sign-ups of a form. */
+export interface FormSignupsClient {
+  /**
+   * Fetch one newest-first page of a form's sign-ups using mutually exclusive cursors: those that
+   * wait for a confirmation, and those that joined, also after their consent ended, for as long as
+   * their consent record is kept. Sign-ups hold people's addresses.
+   * Authorization requires `forms:read` and `contacts:read`.
+   */
+  list(
+    formId: UUID,
+    params?: ListFormSignupsParams,
+    options?: RequestOptions,
+  ): AhaSendPromise<PaginatedResponse<FormSignup>>;
+
+  /** Iterate through every matching sign-up of a form, fetching cursor pages lazily. */
+  iterate(
+    formId: UUID,
+    params?: ListFormSignupsParams,
+    options?: RequestOptions,
+  ): AsyncGenerator<FormSignup, void, undefined>;
+}
 
 /**
  * Manage the account's sign-up forms. A form has a draft and, after its first publish, a published
@@ -494,15 +814,53 @@ export interface FormsClient {
    * `forms:write`.
    */
   turnOff(formId: UUID, options?: IdempotencyRequestOptions): AhaSendPromise<Form>;
+
+  /** Read the sign-ups of a form. */
+  readonly signups: Readonly<FormSignupsClient>;
 }
 
-class FormsClientImplementation implements FormsClient {
+class FormSignupsClientImplementation implements FormSignupsClient {
   readonly #operations: OperationExecutor;
   readonly #accountId: UUID;
 
   constructor(operations: OperationExecutor, accountId: UUID) {
     this.#operations = operations;
     this.#accountId = accountId;
+  }
+
+  list(
+    formId: UUID,
+    params: ListFormSignupsParams = {},
+    options: RequestOptions = {},
+  ): AhaSendPromise<PaginatedResponse<FormSignup>> {
+    return this.#operations.execute(
+      "getFormSignups",
+      { path: { account_id: this.#accountId, form_id: formId }, query: params },
+      forwardOptions(options),
+    );
+  }
+
+  iterate(
+    formId: UUID,
+    params: ListFormSignupsParams = {},
+    options: RequestOptions = {},
+  ): AsyncGenerator<FormSignup, void, undefined> {
+    return paginate<FormSignup, ListFormSignupsParams>(
+      (page) => this.list(formId, page, options),
+      params,
+    );
+  }
+}
+
+class FormsClientImplementation implements FormsClient {
+  readonly #operations: OperationExecutor;
+  readonly #accountId: UUID;
+  readonly #signups: Readonly<FormSignupsClient>;
+
+  constructor(operations: OperationExecutor, accountId: UUID) {
+    this.#operations = operations;
+    this.#accountId = accountId;
+    this.#signups = createFrozenFacade(new FormSignupsClientImplementation(operations, accountId));
   }
 
   list(
@@ -581,6 +939,11 @@ class FormsClientImplementation implements FormsClient {
       { path: { account_id: this.#accountId, form_id: formId } },
       forwardWithIdempotency(options),
     );
+  }
+
+  /** Read the sign-ups of a form. */
+  get signups(): Readonly<FormSignupsClient> {
+    return this.#signups;
   }
 }
 

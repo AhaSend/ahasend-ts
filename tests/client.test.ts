@@ -124,6 +124,7 @@ describe("AhaSendClient", () => {
     expect(client.lists).toBeDefined();
     expect(client.lists.contacts).toBeDefined();
     expect(client.forms).toBeDefined();
+    expect(client.forms.signups).toBeDefined();
     expect(client.consentRecords).toBeDefined();
     expect(client.segments).toBeDefined();
     expect(client.segments.contacts).toBeDefined();
@@ -231,6 +232,7 @@ describe("AhaSendClient", () => {
       client.lists,
       client.lists.contacts,
       client.forms,
+      client.forms.signups,
       client.consentRecords,
       client.segments,
       client.segments.contacts,
@@ -255,6 +257,7 @@ describe("AhaSendClient", () => {
     expect(client.lists).toBe(client.lists);
     expect(client.lists.contacts).toBe(client.lists.contacts);
     expect(client.forms).toBe(client.forms);
+    expect(client.forms.signups).toBe(client.forms.signups);
     expect(client.consentRecords).toBe(client.consentRecords);
     expect(client.segments).toBe(client.segments);
     expect(client.segments.contacts).toBe(client.segments.contacts);
@@ -584,9 +587,12 @@ describe("AhaSendClient", () => {
       "publish",
       "turnOn",
       "turnOff",
+      "signups",
     ]);
+    expect(Object.isFrozen(client.forms.signups)).toBe(true);
+    expect(Object.getOwnPropertyNames(client.forms.signups)).toEqual(["list", "iterate"]);
     expect(Object.getOwnPropertyNames(client.consentRecords)).toEqual(["list", "iterate", "get"]);
-    for (const facade of [client.forms, client.consentRecords]) {
+    for (const facade of [client.forms, client.forms.signups, client.consentRecords]) {
       expect(JSON.stringify(facade)).toBe("{}");
       for (const rendered of [inspect(facade), inspect(facade, { showHidden: true })]) {
         expect(rendered).not.toContain(apiKey);

@@ -12,9 +12,9 @@ import {
 } from "./generate-contracts.mjs";
 import { digestJsonArtifact, digestYamlArtifact } from "./digest-artifact.mjs";
 
-const EXPECTED_OPERATION_COUNT = 153;
-const EXPECTED_SCHEMA_COUNT = 250;
-const EXPECTED_ITERATOR_COUNT = 28;
+const EXPECTED_OPERATION_COUNT = 154;
+const EXPECTED_SCHEMA_COUNT = 265;
+const EXPECTED_ITERATOR_COUNT = 29;
 const EXPECTED_WEBHOOK_COUNT = 23;
 const EXPECTED_WEBHOOK_SCHEMA_COUNT = 43;
 const PARAMETER_REFERENCE_PREFIX = "#/components/parameters/";
@@ -192,6 +192,7 @@ export const PRIMARY_OPERATION_MAPPINGS = Object.freeze([
   ["publishForm", "forms", "publish"],
   ["turnOnForm", "forms", "turnOn"],
   ["turnOffForm", "forms", "turnOff"],
+  ["getFormSignups", "forms.signups", "list"],
   ["getSegments", "segments", "list"],
   ["createSegment", "segments", "create"],
   ["previewSegment", "segments", "preview"],
@@ -268,6 +269,7 @@ export const ITERATOR_MAPPINGS = Object.freeze([
   ["getContactLists", "contacts.lists", "iterate"],
   ["getConsentRecords", "consentRecords", "iterate"],
   ["getForms", "forms", "iterate"],
+  ["getFormSignups", "forms.signups", "iterate"],
   ["getSegments", "segments", "iterate"],
   ["getSegmentContacts", "segments.contacts", "iterate"],
   ["getContactSegments", "contacts.segments", "iterate"],

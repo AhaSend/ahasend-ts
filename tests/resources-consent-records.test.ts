@@ -1,5 +1,5 @@
 import { describe, expect, expectTypeOf, it } from "vitest";
-import { AhaSendNotFoundError } from "../src/errors.js";
+import { AhaSendBadRequestError, AhaSendNotFoundError } from "../src/errors.js";
 import type { ConsentRecord } from "../src/resources/consent-records.js";
 import type { PaginatedResponse } from "../src/types/common.js";
 import {
@@ -86,7 +86,60 @@ describe("ConsentRecordsClient", () => {
     expect(calls[0]!.url).toBe(`https://api.test${RECORDS_PATH}`);
   });
 
-  it("iterate() follows next_cursor and keeps the email filter on every page", async () => {
+  it.each([
+    ["email", "person@example.com"],
+    ["contact_id", CONTACT_ID],
+    ["list_id", LIST_ID],
+    ["form_id", FORM_ID],
+    ["from_time", "2026-12-01T00:00:00+01:00"],
+    ["to_time", "2026-12-24T00:00:00Z"],
+  ])("list() sends %s alone", async (name, value) => {
+    const { fetch, calls } = captureFetch(() => page([], { has_more: false }));
+
+    await makeClient(fetch).consentRecords.list({ [name]: value });
+
+    expect([...new URL(calls[0]!.url).searchParams]).toEqual([[name, value]]);
+  });
+
+  it("list() sends all filters together", async () => {
+    const { fetch, calls } = captureFetch(() => page([RECORD], { has_more: false }));
+    const filters = {
+      email: "person@example.com",
+      contact_id: CONTACT_ID,
+      list_id: LIST_ID,
+      form_id: FORM_ID,
+      from_time: "2026-12-01T00:00:00Z",
+      to_time: "2026-12-24T00:00:00Z",
+    };
+
+    await makeClient(fetch).consentRecords.list(filters);
+
+    expect(Object.fromEntries(new URL(calls[0]!.url).searchParams)).toEqual(filters);
+  });
+
+  // An empty ID must not read the records of the whole account.
+  it.each(["contact_id", "list_id", "form_id"])(
+    "list() sends an empty %s, which the API refuses",
+    async (name) => {
+      const { fetch, calls } = captureFetch(() => json({ message: `Invalid ${name}` }, 400));
+
+      await expect(makeClient(fetch).consentRecords.list({ [name]: "" })).rejects.toBeInstanceOf(
+        AhaSendBadRequestError,
+      );
+
+      expect(new URL(calls[0]!.url).search).toBe(`?${name}=`);
+    },
+  );
+
+  it("list() leaves out an ID that is undefined", async () => {
+    const { fetch, calls } = captureFetch(() => page([], { has_more: false }));
+
+    await makeClient(fetch).consentRecords.list({ contact_id: undefined, form_id: FORM_ID });
+
+    expect(new URL(calls[0]!.url).search).toBe(`?form_id=${FORM_ID}`);
+  });
+
+  it("iterate() follows next_cursor and keeps the filters on every page", async () => {
     const { fetch, calls } = captureFetch((_call, index) =>
       page(
         [{ ...RECORD, id: `${CONSENT_RECORD_ID.slice(0, -1)}${index}` }],
@@ -97,6 +150,7 @@ describe("ConsentRecordsClient", () => {
 
     for await (const record of makeClient(fetch).consentRecords.iterate({
       email: "person@example.com",
+      list_id: LIST_ID,
       limit: 1,
     })) {
       ids.push(record.id);
@@ -104,8 +158,8 @@ describe("ConsentRecordsClient", () => {
 
     expect(ids).toHaveLength(2);
     expect(calls.map(({ url }) => new URL(url).search)).toEqual([
-      "?email=person%40example.com&limit=1",
-      "?email=person%40example.com&limit=1&after=second-page",
+      `?email=person%40example.com&list_id=${LIST_ID}&limit=1`,
+      `?email=person%40example.com&list_id=${LIST_ID}&limit=1&after=second-page`,
     ]);
   });
 

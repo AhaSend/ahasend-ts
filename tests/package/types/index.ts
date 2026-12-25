@@ -756,27 +756,51 @@ void client.forms
       from: { email: "news@example.com", name: null },
       content: { fields: [{ source: "first_name", required: true }] },
       design: { button: "#0b5fff", logo: null },
+      translations: { de: { content: { fields: { first_name: { label: "Vorname" } } } } },
+      unsubscribe_page: { enabled: true, texts: { note: "" } },
     },
     { idempotencyKey: "package-form" },
   )
   .withResponse();
 void client.forms.get(uuid).withResponse();
 void client.forms.update(uuid, { language: "de", opt_in: "single" }).withResponse();
+void client.forms
+  .update(uuid, {
+    translations: { fr: null, nl: { unsubscribe_page: { texts: { heading: null, note: "" } } } },
+    unsubscribe_page: { texts: { heading: null } },
+  })
+  .withResponse();
 void client.forms.delete(uuid).withResponse();
 void client.forms.publish(uuid, { idempotencyKey: "package-publish" }).withResponse();
 void client.forms.turnOn(uuid).withResponse();
 void client.forms.turnOff(uuid).withResponse();
+void client.forms.signups.list(uuid, { status: "waiting", limit: 5 }).withResponse();
+void client.forms.signups.iterate(uuid, { from_time: "2026-12-01T00:00:00Z" }).next();
 void client.consentRecords.list({ email: "package@example.com", limit: 5 }).withResponse();
+void client.consentRecords.list({ contact_id: uuid, list_id: uuid, form_id: uuid }).withResponse();
 void client.consentRecords.iterate().next();
 void client.consentRecords.get(uuid).withResponse();
 declare const packageForm: SDK.Form;
 const packagePublishStatus: SDK.FormPublishStatus | undefined = packageForm.publish?.status;
+const packageGerman: SDK.FormTranslation | undefined = packageForm.translations.de;
+declare const packageSignup: SDK.FormSignup;
+const packageSignupEmail: SDK.FormSignupEmailStatus | undefined =
+  packageSignup.last_confirmation_email?.status;
 declare const packageConsentRecord: SDK.ConsentRecord;
 const packageRecordEnd: SDK.ConsentEndReason | null | undefined =
   packageConsentRecord.lists[0]?.end_reason;
-void [packagePublishStatus, packageRecordEnd];
+void [packagePublishStatus, packageGerman, packageSignupEmail, packageRecordEnd];
 // @ts-expect-error A form delete takes no idempotency key.
 void client.forms.delete(uuid, { idempotencyKey: "not-accepted" });
+void client.forms.create({
+  name: "Bad",
+  list_ids: [uuid],
+  from: {},
+  // @ts-expect-error A create has no language to remove.
+  translations: { de: null },
+});
+// @ts-expect-error An unset ID is not a filter.
+void client.consentRecords.list({ contact_id: packageSignup.contact_id });
 // @ts-expect-error A list's opt_in is single or double.
 void client.lists.create({ name: "Bad", opt_in: "confirmed" });
 

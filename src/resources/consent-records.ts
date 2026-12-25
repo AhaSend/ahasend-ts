@@ -79,7 +79,10 @@ export interface ConsentRecord {
   contact_exists: boolean;
   /** The address at the time of the sign-up. */
   email: string;
-  /** The language of the form, or of the contact for your own proof; empty when unknown. */
+  /**
+   * The language of the texts that the person saw, or of the contact for your own proof; empty when
+   * unknown.
+   */
   language: string;
   /** The exact consent text that the person agreed to. */
   consent_text: string;
@@ -106,17 +109,41 @@ export interface ConsentRecord {
    * consent holds for a list.
    */
   kept_until: string | null;
-  /** When the record was stored. */
+  /**
+   * When the sign-up was stored, or your own proof. A confirmation does not change it, so a record
+   * can be up to 21 days older than the confirmation that made it.
+   */
   created_at: ISODateTime;
 }
 
-/** Filters and cursor controls accepted by the consent record list operation. */
+/**
+ * Filters and cursor controls accepted by the consent record list operation. The filters go
+ * together: a record has all that they name. An ID that the account does not have gives an empty
+ * page. A `contact_id`, `list_id` or `form_id` that is no ID, such as an empty string, or that is the
+ * ID of zeros only, answers 400. `undefined` filters nothing, so check an ID that can be missing, such
+ * as `contact_id` of a `waiting` sign-up, before you pass it on: without a filter, the request reads
+ * the records of the whole account.
+ */
 export type ListConsentRecordsParams = PaginationParams & {
   /**
    * Exact email filter. The API trims and lowercases the value before it compares it, and an
    * empty value filters nothing.
    */
   email?: string | undefined;
+  /** The records of one contact, also those from before the contact got another address. */
+  contact_id?: UUID | undefined;
+  /** The records that have this list, also when the consent for it ended. */
+  list_id?: UUID | undefined;
+  /** The records of one form. */
+  form_id?: UUID | undefined;
+  /**
+   * The earliest time of the sign-up (`created_at`), included, in RFC3339. A confirmation does not
+   * change that time, and a person can confirm for 21 days. To read only the new records, go back
+   * 21 days before the last read and leave out the records that you have.
+   */
+  from_time?: ISODateTime | undefined;
+  /** The latest time of the sign-up (`created_at`), included, in RFC3339. */
+  to_time?: ISODateTime | undefined;
 };
 
 /**
@@ -126,7 +153,8 @@ export type ListConsentRecordsParams = PaginationParams & {
 export interface ConsentRecordsClient {
   /**
    * Fetch one newest-first page of consent records using mutually exclusive cursors, also those of
-   * deleted contacts. A record past its keeping is gone. Authorization requires `contacts:read`.
+   * deleted contacts, lists and forms. A record past its keeping is gone. Authorization requires
+   * `contacts:read`.
    */
   list(
     params?: ListConsentRecordsParams,

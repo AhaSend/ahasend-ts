@@ -564,6 +564,7 @@ describe("authoritative OpenAPI model contracts", () => {
         "#/components/responses/FormWriteConflict",
       );
     }
+    expect(scopes(`${form}/signups`, "get")).toEqual(["forms:read", "contacts:read"]);
     expect(scopes(records, "get")).toEqual(["contacts:read"]);
     expect(scopes(`${records}/{record_id}`, "get")).toEqual(["contacts:read"]);
 
@@ -575,7 +576,12 @@ describe("authoritative OpenAPI model contracts", () => {
     expect(responseRef(form, "put", "409")).toBe("#/components/responses/FormWriteConflict");
     expect(responseStatuses(form, "delete")).toContain("409");
     expect(responseStatuses(forms, "post")).toContain("403");
-    expect(queryParameter(records, "get", "email").required).not.toBe(true);
+    for (const name of ["email", "contact_id", "list_id", "form_id", "from_time", "to_time"]) {
+      expect(queryParameter(records, "get", name).required).not.toBe(true);
+    }
+    for (const name of ["email", "status", "from_time", "to_time"]) {
+      expect(queryParameter(`${form}/signups`, "get", name).required).not.toBe(true);
+    }
 
     expect(schema("CreateFormRequest").required).toEqual(["name", "list_ids", "from"]);
     expect(schema("UpdateFormRequest").required).toBeUndefined();
@@ -593,6 +599,32 @@ describe("authoritative OpenAPI model contracts", () => {
       "blocked",
     ]);
     expect(property("ConsentRecord", "source").enum).toEqual(["form", "api", "preference_page"]);
+
+    // null removes a language in an update only.
+    const translation = { $ref: "#/components/schemas/FormTranslationInput" };
+    expect(property("CreateFormRequest", "translations").additionalProperties).toEqual(translation);
+    expect(property("UpdateFormRequest", "translations").additionalProperties).toEqual({
+      oneOf: [translation, { type: "null" }],
+    });
+    expect(schema("Form").required).toEqual(
+      expect.arrayContaining(["translations", "unsubscribe_page"]),
+    );
+    expect(schema("FormUnsubscribePage").required).toEqual(["enabled", "texts"]);
+    expect(schema("FormUnsubscribeTexts").required).toBeUndefined();
+    expect(nullableProperties("FormUnsubscribeTextsInput")).toEqual(
+      Object.keys(properties("FormUnsubscribeTextsInput")),
+    );
+
+    expect(property("FormSignup", "status").enum).toEqual(["waiting", "joined", "ended"]);
+    expect(property("FormSignup", "source").enum).toEqual(["form", "api"]);
+    expect(nullableProperties("FormSignup")).toEqual([
+      "contact_id",
+      "page_url",
+      "confirmed_at",
+      "expires_at",
+    ]);
+    expect(property("FormSignupEmail", "status").enum).toEqual(["queued", "sent", "failed"]);
+    expect(nullableProperties("FormSignupEmail")).toEqual(["reason", "message_id", "sent_at"]);
 
     // A list's opt-in, and the consent and confirmation email of an add.
     expect(property("ContactList", "opt_in").enum).toEqual(["single", "double"]);

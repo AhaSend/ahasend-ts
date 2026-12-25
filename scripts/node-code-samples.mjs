@@ -849,14 +849,19 @@ console.log("Forms listed.", { count: page.data.length });`,
     "POST /v2/accounts/{account_id}/forms",
     "client.forms.create",
     `// The SDK sends a fresh Idempotency-Key automatically and reuses it on its own retries.
-// The fields left out come from the account's Branding and the texts of the form's language.
+// The fields left out come from the account's default unsubscribe page and from AhaSend's texts
+// in each language of the form.
 const form = await client.forms.create({
   name: "Newsletter sign-up",
+  language: "en",
   list_ids: ["00000000-0000-4000-8000-000000000010"],
   from: { email: "news@example.com", name: "Example News" },
   content: {
     heading: "Get our newsletter",
     privacy_url: "https://example.com/privacy",
+  },
+  translations: {
+    de: { content: { heading: "Abonniere unseren Newsletter" } },
   },
 });
 // A new form is off until it is published.
@@ -928,6 +933,15 @@ const formId = "00000000-0000-4000-8000-000000000021";
 // The form's page and embed then say that sign-ups are closed.
 const form = await client.forms.turnOff(formId);
 console.log("Form turned off.", { id: form.id, state: form.state });`,
+  ),
+  entry(
+    "getFormSignups",
+    "GET /v2/accounts/{account_id}/forms/{form_id}/signups",
+    "client.forms.signups.list",
+    `// Sign-ups hold people's addresses, so the key needs contacts:read in addition to forms:read.
+const formId = "00000000-0000-4000-8000-000000000021";
+const page = await client.forms.signups.list(formId, { status: "waiting", limit: 20 });
+console.log("Form sign-ups listed.", { count: page.data.length });`,
   ),
   entry(
     "getSegments",

@@ -16,8 +16,24 @@ this project adheres to [Semantic Versioning](https://semver.org/).
   `FormTexts`, `FormField`, `FormPublish`, `FormPublishStatus`, `FormLanguage`,
   `CreateFormRequest`, `UpdateFormRequest`, their input types, `ListFormsParams` and
   `FormsClient`. See "Sign-up forms and double opt-in" in the README.
-- `client.consentRecords` lists, by contact email too, and reads consent records, the proof that
-  a person agreed to get email: `list()`, `iterate()` and `get()`. The new types are
+- A form has a default language, `language`, and up to nine others in `translations`, each with its
+  own texts. In `forms.update()`, `null` for a language removes it, and a new `language` makes a
+  language of the form its default: the texts of the old default language move to `translations`,
+  and the other fields of the request then change the new default language. The new types are
+  `FormTranslation`, `FormTranslationContent`, `FormFieldTexts` and their input types.
+- `unsubscribe_page` of a form gives the unsubscribe page of its lists the form's design and texts.
+  In `forms.update()`, `null` for a text takes it back to the account's default unsubscribe page.
+  The new types are `FormUnsubscribePage`, `FormTranslationUnsubscribePage`, `FormUnsubscribeTexts`
+  and their input types.
+- `client.forms.signups` reads the sign-ups of a form with `list()` and `iterate()`: those that wait
+  for a confirmation, those that joined and those whose consent ended, by `email`, `status`,
+  `from_time` and `to_time`. Each names the state of its last confirmation email. The key needs
+  `forms:read` and `contacts:read`. The new types are `FormSignup`, `FormSignupEmail`,
+  `FormSignupSource`, `FormSignupStatus`, `FormSignupEmailStatus`, `ListFormSignupsParams` and
+  `FormSignupsClient`.
+- `client.consentRecords` lists and reads consent records, the proof that a person agreed to get
+  email: `list()` and `iterate()`, which filter by `email`, `contact_id`, `list_id`, `form_id`,
+  `from_time` and `to_time`, and `get()`. The new types are
   `ConsentRecord`, `ConsentRecordEmail`, `ConsentRecordList`, `ConsentRecordSource`,
   `ConsentEndReason`, `ListConsentRecordsParams` and `ConsentRecordsClient`.
 - `ContactList`, `CreateContactListRequest` and `UpdateContactListRequest` gain `opt_in`, `single`

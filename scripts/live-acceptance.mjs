@@ -24,8 +24,8 @@ import {
 } from "./run-source-gates.mjs";
 import { SECRET_PATTERNS } from "./secret-patterns.mjs";
 
-export const EXPECTED_LIVE_OPERATION_COUNT = 153;
-export const EXPECTED_LIVE_ITERATOR_COUNT = 28;
+export const EXPECTED_LIVE_OPERATION_COUNT = 154;
+export const EXPECTED_LIVE_ITERATOR_COUNT = 29;
 
 const packageName = "@ahasend/sdk";
 const domainOperationIds = Object.freeze([
@@ -91,11 +91,19 @@ const formOperationIds = Object.freeze([
   "turnOffForm",
   "turnOnForm",
   "getForms",
+  "getFormSignups",
   "getConsentRecords",
   "getConsentRecord",
   "deleteForm",
 ]);
-const formIteratorOperationIds = Object.freeze(["getForms", "getConsentRecords"]);
+const formIteratorOperationIds = Object.freeze(["getForms", "getFormSignups", "getConsentRecords"]);
+// The form's default language, the one that its update adds, and the harmless
+// texts of that update. They name no company: the content check of the publish
+// reads them, and it can refuse a name that the account's domain does not have.
+const formDefaultLanguage = "en";
+const formAddedLanguage = "de";
+const formTranslationHeading = "Unser Newsletter-Test";
+const formUnsubscribeHeading = "Leave this list?";
 const formStates = Object.freeze(["off", "live"]);
 const formPublishStatuses = Object.freeze([
   "publishing",
@@ -2905,6 +2913,22 @@ function requireFormResult(value, label, expected = {}) {
   requireObject(form.content, `${label} content`);
   requireObject(form.design, `${label} design`);
   requireObject(form.urls, `${label} urls`);
+  const translations = requireObject(form.translations, `${label} translations`);
+  for (const [language, entry] of Object.entries(translations)) {
+    const translation = requireObject(entry, `${label} translation ${language}`);
+    requireObject(translation.content, `${label} translation ${language} content`);
+    requireObject(translation.texts, `${label} translation ${language} texts`);
+    const page = requireObject(
+      translation.unsubscribe_page,
+      `${label} translation ${language} unsubscribe_page`,
+    );
+    requireObject(page.texts, `${label} translation ${language} unsubscribe_page.texts`);
+  }
+  const unsubscribePage = requireObject(form.unsubscribe_page, `${label} unsubscribe_page`);
+  if (typeof unsubscribePage.enabled !== "boolean") {
+    throw new TypeError(`${label} unsubscribe_page.enabled must be a boolean.`);
+  }
+  requireObject(unsubscribePage.texts, `${label} unsubscribe_page.texts`);
   if (!Object.hasOwn(form, "publish")) throw new TypeError(`${label} must carry publish.`);
   if (form.publish !== null) {
     const publish = requireObject(form.publish, `${label} publish`);
@@ -2971,12 +2995,13 @@ function requireConsentRecord(value, label, expected = {}) {
  * Build the form and consent record lifecycle over one disposable `single`
  * list, one disposable form and one disposable contact. The form signs people
  * up to the list and sends from `senderEmail`, an address on the test domain;
- * it is created, renamed, published, read until its publish ends, turned off
- * and on, listed and deleted. No list uses it for double opt-in and nobody
- * signs up, so it sends no mail. The consent of the contact goes with an add
- * to the `single` list as `confirmed`, which sends no confirmation email, and
- * makes the consent record that the record scenarios read. Consent records are
- * kept after the contact and the list are deleted.
+ * it is created, updated with a new name, a second language and its unsubscribe
+ * page, published, read until its publish ends, turned off and on, listed and
+ * deleted. No list uses it for double opt-in and nobody signs up, so it sends
+ * no mail and the read of its sign-ups finds none. The consent of the contact
+ * goes with an add to the `single` list as `confirmed`, which sends no
+ * confirmation email, and makes the consent record that the record scenarios
+ * read. Consent records are kept after the contact and the list are deleted.
  */
 export function createFormScenarioRegistry({
   profile,
@@ -3007,6 +3032,13 @@ export function createFormScenarioRegistry({
     "getForms",
     "form",
   );
+  const signups = requireLifecycleMappings(
+    profile,
+    ["getFormSignups"],
+    "forms.signups",
+    "getFormSignups",
+    "form sign-up",
+  );
   const records = requireLifecycleMappings(
     profile,
     ["getConsentRecords", "getConsentRecord"],
@@ -3032,6 +3064,12 @@ export function createFormScenarioRegistry({
     publish: mapped(forms, "publishForm"),
     turnOn: mapped(forms, "turnOnForm"),
     turnOff: mapped(forms, "turnOffForm"),
+    listSignups: mapped(signups, "getFormSignups"),
+    iterateSignups: requireMappedClientMethod(
+      client,
+      signups.iterator,
+      "Form sign-up iterator scenario",
+    ),
     listRecords: mapped(records, "getConsentRecords"),
     iterateRecords: requireMappedClientMethod(
       client,
@@ -3142,12 +3180,20 @@ export function createFormScenarioRegistry({
           const form = requireFormResult(
             await methods.create({
               name,
+              language: formDefaultLanguage,
               list_ids: [list.id],
               from: { email: sender },
               content: { privacy_url: privacy },
             }),
             "Form create scenario response",
-            { name, listId: list.id, senderEmail: sender, state: "off", publish: null },
+            {
+              name,
+              language: formDefaultLanguage,
+              listId: list.id,
+              senderEmail: sender,
+              state: "off",
+              publish: null,
+            },
           );
           state.formId = form.id;
           return Object.freeze({
@@ -3163,14 +3209,33 @@ export function createFormScenarioRegistry({
         async run() {
           const formId = requireFormId();
           const form = requireFormResult(
-            await methods.update(formId, { name: updatedName }),
+            await methods.update(formId, {
+              name: updatedName,
+              translations: {
+                [formAddedLanguage]: { content: { heading: formTranslationHeading } },
+              },
+              unsubscribe_page: {
+                enabled: true,
+                texts: { heading: formUnsubscribeHeading, note: "" },
+              },
+            }),
             "Form update scenario response",
-            { id: formId, name: updatedName, state: "off" },
+            { id: formId, name: updatedName, language: formDefaultLanguage, state: "off" },
           );
           if (form.unpublished_changes !== true) {
             throw new TypeError("Form update scenario must leave unpublished changes.");
           }
-          return Object.freeze({ evidence: Object.freeze({ renamed: true }) });
+          if (form.translations[formAddedLanguage]?.content.heading !== formTranslationHeading) {
+            throw new TypeError("Form update scenario must add the second language.");
+          }
+          const { enabled, texts } = form.unsubscribe_page;
+          // The empty note hides the line under the button, so it stays in the answer.
+          if (enabled !== true || texts.heading !== formUnsubscribeHeading || texts.note !== "") {
+            throw new TypeError("Form update scenario must turn on the unsubscribe page.");
+          }
+          return Object.freeze({
+            evidence: Object.freeze({ renamed: true, translated: true, unsubscribePage: true }),
+          });
         },
       },
     ],
@@ -3283,6 +3348,24 @@ export function createFormScenarioRegistry({
             evidence: Object.freeze({ ...result.evidence, listed: true }),
             iteratorEvidence: result.iteratorEvidence,
           });
+        },
+      },
+    ],
+    [
+      "getFormSignups",
+      {
+        operationId: "getFormSignups",
+        async run() {
+          const formId = requireFormId();
+          return await runListIteratorScenario(
+            (params) => methods.listSignups(formId, params),
+            (params) => methods.iterateSignups(formId, params),
+            pageParams,
+            "Form sign-up",
+            (_entry, label) => {
+              throw new TypeError(`${label} must not exist: nobody signs up with the form.`);
+            },
+          );
         },
       },
     ],

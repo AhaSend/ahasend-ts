@@ -208,7 +208,8 @@ to compose with your own overrides (see `examples/telemetry.mjs`).
 | `client.contactFields`           | `list`, `create`, `get`, `update`, `delete` (the keys and types of contact attributes)                                                                                                   |
 | `client.lists`                   | `list`, `iterate`, `create`, `get`, `update`, `delete`, plus nested `contacts`                                                                                                           |
 | `client.lists.contacts`          | `list`, `iterate`, `upsert`, `delete`, `batchAdd` (a list's members)                                                                                                                     |
-| `client.forms`                   | `list`, `iterate`, `create`, `get`, `update`, `delete`, `publish`, `turnOn`, `turnOff` (sign-up forms)                                                                                   |
+| `client.forms`                   | `list`, `iterate`, `create`, `get`, `update`, `delete`, `publish`, `turnOn`, `turnOff` (sign-up forms), plus nested `signups`                                                            |
+| `client.forms.signups`           | `list`, `iterate` (the sign-ups of one form, with the state of each)                                                                                                                     |
 | `client.consentRecords`          | `list`, `iterate`, `get` (the proof that people agreed to get email)                                                                                                                     |
 | `client.segments`                | `list`, `iterate`, `create`, `preview`, `get`, `update`, `delete`, plus nested `contacts`                                                                                                |
 | `client.segments.contacts`       | `list`, `iterate` (a segment's members)                                                                                                                                                  |
@@ -1083,6 +1084,7 @@ version, which its page and its embed show to visitors. `create()` and `update()
 // The SDK sends a fresh Idempotency-Key automatically and reuses it on its own retries.
 const form = await client.forms.create({
   name: "Newsletter sign-up",
+  language: "en",
   list_ids: ["00000000-0000-4000-8000-000000000010"],
   from: { email: "news@example.com", name: "Example News" },
   content: { heading: "Get our newsletter", privacy_url: "https://example.com/privacy" },
@@ -1092,10 +1094,21 @@ const form = await client.forms.create({
 // picture.
 await client.forms.update(form.id, { design: { button: "#0b5fff", logo: null } });
 
+// Add German, and turn on the unsubscribe page of the form's lists. An empty note hides its line.
+await client.forms.update(form.id, {
+  translations: { de: { content: { heading: "Abonniere unseren Newsletter" } } },
+  unsubscribe_page: { enabled: true, texts: { heading: "Leave the newsletter?", note: "" } },
+});
+
 await client.forms.publish(form.id);
 // While a content check reads the form, publish.status is "publishing"; read the form again.
 const current = await client.forms.get(form.id);
 console.log("Form read.", { id: current.id, publishStatus: current.publish?.status });
+
+// The people who signed up with the form and have not confirmed yet.
+for await (const _signup of client.forms.signups.iterate(form.id, { status: "waiting" })) {
+  // Read last_confirmation_email to see whether the email went out. Do not log the address.
+}
 ```
 
 A list with `opt_in: "double"` names a live form in `form_id`. An add through the API to that list
@@ -1136,14 +1149,31 @@ for await (const _record of client.consentRecords.iterate({ email: "other@exampl
 ```
 
 - `create()` needs `name`, `list_ids` and `from`, whose address is on a verified domain of the
-  account. The fields that it leaves out come from the account's Branding and the first texts of
-  the form's language. A new form is `off` and not published. An account has at most 100 forms.
+  account. The fields that it leaves out come from the account's default unsubscribe page and from
+  AhaSend's texts in the form's language. Without `language`, the form is in the default language
+  that the default unsubscribe page has online, or in English. A new form is `off` and not
+  published. An account has at most 100 forms.
 - `update()` changes only the fields that it names. Each field of an object changes on its own and
   an array is replaced as a whole; `null` empties a text, a number, an array or a picture, and is
-  refused for an object and a boolean. A new `language` changes the texts that are still the first
-  texts of the old language into those of the new one. Visitors see a change after the next
-  publish. A form that the checks refuse answers `400` (`AhaSendBadRequestError`) with a message
-  that names every problem by its path, such as `content.privacy_url`.
+  refused for an object and a boolean. Visitors see a change after the next publish. A form that
+  the checks refuse answers `400` (`AhaSendBadRequestError`) with a message that names every
+  problem by its path, such as `content.privacy_url`.
+- A form has at most 10 languages. `language` is its default, whose texts are in `content`, `texts`
+  and `unsubscribe_page.texts`; `translations` holds the texts of the others, by language. A
+  language that a request adds starts with AhaSend's texts in that language, and the texts that the
+  request names take their place. `overline` and `notes` start empty, and the texts of a contact
+  field start as those of the default language, so name these texts when your form has them. In an
+  update, `null` for a language removes it; a create refuses
+  it, as both refuse the default language in `translations`.
+- A new `language` in an update makes a language of the form its default. A language that the form
+  lacks is first added with AhaSend's texts. The texts of the old default language move to
+  `translations`. This comes before the other fields of the request, so `content`, `texts` and
+  `unsubscribe_page.texts` then change the texts of the new default language.
+- `unsubscribe_page.enabled` gives the unsubscribe page of the form's lists the form's design and
+  texts after a publish. A list uses the page of one form, the one that put it online first. A new
+  form has it off. `texts` holds only the texts that the form changes; the others are those of the
+  default unsubscribe page. In an update, `null` takes a text back to the default unsubscribe page,
+  and an empty `overline` or `note` hides its line.
 - A picture of the design, `design.image` and `design.logo`, is named by its address in the
   account's media library, in a request and in the answer. Upload pictures in the dashboard.
 - `publish()` goes online at once when the form needs no content check, such as after a change of
@@ -1152,7 +1182,13 @@ for await (const _record of client.consentRecords.iterate({ email: "other@exampl
   `not_run` or `changed` with the text that the editor shows. `blocked` marks a form that an admin
   blocked, which can't be published or turned on. A publish needs `content.privacy_url`.
 - `urls`, `embed_code` and `html_code` are those of the published version, and of the draft before
-  the first publish.
+  the first publish. `html_code` is in the form's default language.
+- `forms.signups` reads the sign-ups of a form, newest first: `waiting` for a confirmation,
+  `joined`, or `ended` once the consent ended for each list of the sign-up. Filter them by `email`,
+  `status`, `from_time` and `to_time`, which are compared with the time of the sign-up. A `waiting`
+  sign-up is deleted 21 days after the sign-up, at `expires_at`; the others stay for as long as
+  their consent record, which has the same `id`, is kept. `last_confirmation_email` says whether
+  the last confirmation email went out. Sign-ups hold people's addresses; do not log them.
 - `opt_in: "single"` on a create or an update turns single opt-in on for a paid plan: people who
   send the form join at once, and the form keeps the label of the API key in
   `single_accepted_by`. Without a paid plan it answers `403` (`AhaSendPermissionError`) and saves
@@ -1170,14 +1206,14 @@ for await (const _record of client.consentRecords.iterate({ email: "other@exampl
   it goes out. `batchAdd()` takes `subscription_status` and `consent` per entry, and never
   changes a member who is on the list already.
 - `lists.create()` and `lists.update()` answer `409` for a form that is not live; the message
-  says to turn the form on or publish it first. A form that AhaSend blocked answers the text of a
-  failed content check: contact support about it. An add that would send the email while the form
-  is off, or while the domain of its sender is gone or not verified, answers `409`, and
-  `batchAdd()` then refuses the whole request. These `409`s of `lists.create()` and `batchAdd()`
-  are not stored for the idempotency key, so the same request with the same key runs again once
-  the form can be used. No email goes out to a contact that you
-  blocked, that reported spam, or that said a sign-up was not theirs, nor more than a few a day to
-  one address. A key whose sending mode is sandbox sends the confirmation emails to the sandbox.
+  says to turn the form on or publish it first. For a form that AhaSend blocked, the message says
+  that it breaks the Terms of Use: contact support about it. An add that would send the email
+  while the form is off, or while the domain of its sender is gone or not verified, answers `409`,
+  and `batchAdd()` then refuses the whole request. These `409`s of `lists.create()` and
+  `batchAdd()` are not stored for the idempotency key, so the same request with the same key runs
+  again once the form can be used. No email goes out to a contact that you blocked, that reported
+  spam, or that said a sign-up was not theirs, nor more than a few a day to one address. A key
+  whose sending mode is sandbox sends the confirmation emails to the sandbox.
 - `consent` goes only with `subscription_status: "confirmed"`. The same contact, list, time and
   text make one record, and a repeat answers with its ID in `consent_record_id`. `consent` for a
   contact who unsubscribed from everything answers `409` on `upsert()`; subscribe them again
@@ -1186,9 +1222,17 @@ for await (const _record of client.consentRecords.iterate({ email: "other@exampl
   kept until the end of the third year after the year in which the consent ended for its last
   list, also when the contact is deleted, and it is deleted only on the consent records page of
   the dashboard.
+- `consentRecords.list()` and `iterate()` filter by `email`, `contact_id`, `list_id`, `form_id`,
+  `from_time` and `to_time`; a record has all that the filters name. An ID that is
+  `undefined`, or `null` in JavaScript, filters nothing, so check an ID that can be missing, such as
+  `contact_id` of a `waiting` sign-up, before you pass it on: otherwise you read the records of the
+  whole account. An ID that is an empty string answers `400`. `from_time` and `to_time` are compared
+  with `created_at`, when the sign-up was stored. A confirmation does not change it, and a person can
+  confirm for 21 days, so go back 21 days to read only the new records.
 - Scopes: `forms:read` to list and read forms, `forms:write` to create, change, publish and turn
-  them on and off, and `forms:delete` to delete them. Consent records need `contacts:read`. An add
-  to a `double` list needs only `lists:write`, and sends the confirmation emails.
+  them on and off, and `forms:delete` to delete them. The sign-ups of a form need `forms:read` and
+  `contacts:read`, and consent records need `contacts:read`. An add to a `double` list needs only
+  `lists:write`, and sends the confirmation emails.
 
 An add through the API to a `double` list:
 

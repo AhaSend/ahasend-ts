@@ -4,7 +4,7 @@
 
 This file is generated from the canonical operation profile, SDK sample registry, OpenAPI contract, resource-authorization registry, and exported TypeScript declarations.
 
-It contains exactly 153 API methods and 28 async iterators.
+It contains exactly 154 API methods and 29 async iterators.
 
 ## Contact management
 
@@ -2914,14 +2914,19 @@ import { AhaSendClient } from "@ahasend/sdk";
 
 const client = AhaSendClient.fromEnv();
 // The SDK sends a fresh Idempotency-Key automatically and reuses it on its own retries.
-// The fields left out come from the account's Branding and the texts of the form's language.
+// The fields left out come from the account's default unsubscribe page and from AhaSend's texts
+// in each language of the form.
 const form = await client.forms.create({
   name: "Newsletter sign-up",
+  language: "en",
   list_ids: ["00000000-0000-4000-8000-000000000010"],
   from: { email: "news@example.com", name: "Example News" },
   content: {
     heading: "Get our newsletter",
     privacy_url: "https://example.com/privacy",
+  },
+  translations: {
+    de: { content: { heading: "Abonniere unseren Newsletter" } },
   },
 });
 // A new form is off until it is published.
@@ -3131,6 +3136,39 @@ const formId = "00000000-0000-4000-8000-000000000021";
 // The form's page and embed then say that sign-ups are closed.
 const form = await client.forms.turnOff(formId);
 console.log("Form turned off.", { id: form.id, state: form.state });
+```
+
+<!-- operation: getFormSignups -->
+
+### forms.signups.list
+
+```ts
+client.forms.signups.list(formId: UUID, params?: ListFormSignupsParams, options?: RequestOptions): AhaSendPromise<PaginatedResponse<FormSignup>>
+```
+
+- **Operation ID:** `getFormSignups`
+- **HTTP:** `GET /v2/accounts/{account_id}/forms/{form_id}/signups`
+- **Models:** [UUID](../src/types/common.ts), [ListFormSignupsParams](../src/resources/forms.ts), [RequestOptions](../src/types/common.ts), [AhaSendPromise](../src/types/common.ts), [PaginatedResponse](../src/types/common.ts), [FormSignup](../src/resources/forms.ts)
+- **OpenAPI models:** `200: PaginatedFormSignupsResponse`
+- **Scopes:** `forms:read`, `contacts:read`
+- **Security alternatives:** `BearerAuth: forms:read + contacts:read`
+- **Idempotency:** Not supported by this operation.
+- **Resource authorization:** No additional resource-aware rule beyond the security alternatives.
+- **Authorization rule:** `none`
+- **Pagination:** `limit` accepts at most 100 items (default 100). Pass at most one of `after` or `before`: use `pagination.next_cursor` as `after` to move forward, or `pagination.previous_cursor` as `before` to move backward.
+
+<!-- sdk-sample: getFormSignups -->
+
+#### Node.js 22+ (AhaSend SDK)
+
+```javascript
+import { AhaSendClient } from "@ahasend/sdk";
+
+const client = AhaSendClient.fromEnv();
+// Sign-ups hold people's addresses, so the key needs contacts:read in addition to forms:read.
+const formId = "00000000-0000-4000-8000-000000000021";
+const page = await client.forms.signups.list(formId, { status: "waiting", limit: 20 });
+console.log("Form sign-ups listed.", { count: page.data.length });
 ```
 
 <!-- operation: getSegments -->
@@ -5332,6 +5370,18 @@ client.forms.iterate(params?: ListFormsParams, options?: RequestOptions): AsyncG
 
 - **Operation ID:** `getForms`
 - **Models:** [ListFormsParams](../src/resources/forms.ts), [RequestOptions](../src/types/common.ts), [Form](../src/resources/forms.ts)
+- **Pagination:** `limit` accepts at most 100 items (default 100). Pass at most one of `after` or `before`: use `pagination.next_cursor` as `after` to move forward, or `pagination.previous_cursor` as `before` to move backward.
+
+<!-- iterator: getFormSignups -->
+
+### forms.signups.iterate
+
+```ts
+client.forms.signups.iterate(formId: UUID, params?: ListFormSignupsParams, options?: RequestOptions): AsyncGenerator<FormSignup, void, undefined>
+```
+
+- **Operation ID:** `getFormSignups`
+- **Models:** [UUID](../src/types/common.ts), [ListFormSignupsParams](../src/resources/forms.ts), [RequestOptions](../src/types/common.ts), [FormSignup](../src/resources/forms.ts)
 - **Pagination:** `limit` accepts at most 100 items (default 100). Pass at most one of `after` or `before`: use `pagination.next_cursor` as `after` to move forward, or `pagination.previous_cursor` as `before` to move backward.
 
 <!-- iterator: getSegments -->
