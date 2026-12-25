@@ -86,9 +86,10 @@ export interface PingResponse {
  * webhooks, statistics, contacts, contact fields, lists, sign-up forms, consent
  * records, segments, events, automations, suppressions, routes, accounts, SMTP
  * credentials, and sub-accounts. List memberships are available through
- * `client.lists.contacts`, segment members through `client.segments.contacts`,
- * a contact's automation runs through `client.contacts.automationRuns`, event
- * names through `client.events.names`, automation versions and runs through
+ * `client.lists.contacts`, a form's sign-ups through `client.forms.signups`,
+ * segment members through `client.segments.contacts`, a contact's automation
+ * runs through `client.contacts.automationRuns`, event names through
+ * `client.events.names`, automation versions and runs through
  * `client.automations.versions` and `client.automations.runs`, campaign
  * recipients through `client.campaigns.recipients`, and child-account API keys
  * through `client.subAccounts.apiKeys`.
@@ -250,7 +251,7 @@ export class AhaSendClient {
     return this.#lists;
   }
 
-  /** Create, change, publish, turn on and off, list, and delete sign-up forms. */
+  /** Create, change, publish, turn on and off, list, and delete sign-up forms, and read their sign-ups. */
   get forms(): Readonly<FormsClient> {
     return this.#forms;
   }

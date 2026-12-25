@@ -150,6 +150,12 @@ interface PublicSchemaContracts {
   FormFooterLink: SDK.FormFooterLink;
   FormDesign: SDK.FormDesign;
   FormTexts: SDK.FormTexts;
+  FormTranslation: SDK.FormTranslation;
+  FormTranslationContent: SDK.FormTranslationContent;
+  FormFieldTexts: SDK.FormFieldTexts;
+  FormUnsubscribePage: SDK.FormUnsubscribePage;
+  FormTranslationUnsubscribePage: SDK.FormTranslationUnsubscribePage;
+  FormUnsubscribeTexts: SDK.FormUnsubscribeTexts;
   FormURLs: SDK.FormURLs;
   FormPublish: SDK.FormPublish;
   FormSenderInput: SDK.FormSenderInput;
@@ -158,9 +164,18 @@ interface PublicSchemaContracts {
   FormFooterLinkInput: SDK.FormFooterLinkInput;
   FormDesignInput: SDK.FormDesignInput;
   FormTextsInput: SDK.FormTextsInput;
+  FormTranslationInput: SDK.FormTranslationInput;
+  FormTranslationContentInput: SDK.FormTranslationContentInput;
+  FormFieldTextsInput: SDK.FormFieldTextsInput;
+  FormUnsubscribePageInput: SDK.FormUnsubscribePageInput;
+  FormTranslationUnsubscribePageInput: SDK.FormTranslationUnsubscribePageInput;
+  FormUnsubscribeTextsInput: SDK.FormUnsubscribeTextsInput;
   CreateFormRequest: SDK.CreateFormRequest;
   UpdateFormRequest: SDK.UpdateFormRequest;
   PaginatedFormsResponse: SDK.PaginatedResponse<SDK.Form>;
+  FormSignup: SDK.FormSignup;
+  FormSignupEmail: SDK.FormSignupEmail;
+  PaginatedFormSignupsResponse: SDK.PaginatedResponse<SDK.FormSignup>;
   Segment: SDK.Segment;
   SegmentDetail: SDK.SegmentDetail;
   SegmentDefinition: SDK.SegmentDefinition;
@@ -401,6 +416,12 @@ type FormPageFetchersAcceptedBySharedPaginator = [
     Extends<
       (params: SDK.ListFormsParams) => ReturnType<SDK.FormsClient["list"]>,
       Parameters<typeof paginate<SDK.Form, SDK.ListFormsParams>>[0]
+    >
+  >,
+  Expect<
+    Extends<
+      (params: SDK.ListFormSignupsParams) => ReturnType<SDK.FormSignupsClient["list"]>,
+      Parameters<typeof paginate<SDK.FormSignup, SDK.ListFormSignupsParams>>[0]
     >
   >,
   Expect<
@@ -1300,6 +1321,27 @@ type FormSignatures = [
       (formId: SDK.UUID, options?: SDK.IdempotencyRequestOptions) => SDK.AhaSendPromise<SDK.Form>
     >
   >,
+  Expect<Equal<SDK.FormsClient["signups"], Readonly<SDK.FormSignupsClient>>>,
+  Expect<
+    Equal<
+      SDK.FormSignupsClient["list"],
+      (
+        formId: SDK.UUID,
+        params?: SDK.ListFormSignupsParams,
+        options?: SDK.RequestOptions,
+      ) => SDK.AhaSendPromise<SDK.PaginatedResponse<SDK.FormSignup>>
+    >
+  >,
+  Expect<
+    Equal<
+      SDK.FormSignupsClient["iterate"],
+      (
+        formId: SDK.UUID,
+        params?: SDK.ListFormSignupsParams,
+        options?: SDK.RequestOptions,
+      ) => AsyncGenerator<SDK.FormSignup, void, undefined>
+    >
+  >,
   Expect<
     Equal<
       SDK.ConsentRecordsClient["list"],
@@ -1329,15 +1371,41 @@ type FormSignatures = [
   Expect<Equal<SDK.UpsertListContactRequest["consent"], SDK.ListContactConsent | null | undefined>>,
   Expect<Equal<SDK.CreateFormRequest["list_ids"], readonly SDK.UUID[]>>,
   Expect<Equal<SDK.Form["publish"], SDK.FormPublish | null>>,
+  // null removes a language in an update; a create has none to remove.
+  Expect<
+    Equal<
+      SDK.UpdateFormRequest["translations"],
+      Partial<Record<SDK.FormLanguage, SDK.FormTranslationInput | null>> | undefined
+    >
+  >,
+  Expect<
+    Equal<
+      SDK.CreateFormRequest["translations"],
+      Partial<Record<SDK.FormLanguage, SDK.FormTranslationInput>> | undefined
+    >
+  >,
+  // An ID filter takes no null, which the query would leave out.
+  Expect<Equal<SDK.ListConsentRecordsParams["contact_id"], SDK.UUID | undefined>>,
+  Expect<Equal<SDK.ListConsentRecordsParams["list_id"], SDK.UUID | undefined>>,
+  Expect<Equal<SDK.ListConsentRecordsParams["form_id"], SDK.UUID | undefined>>,
+  Expect<Equal<SDK.ListConsentRecordsParams["from_time"], SDK.ISODateTime | undefined>>,
+  Expect<Equal<SDK.ListConsentRecordsParams["to_time"], SDK.ISODateTime | undefined>>,
 ];
 
 declare const formPageResult: SDK.AhaSendPromise<SDK.PaginatedResponse<SDK.Form>>;
 declare const formIteratorResult: AsyncGenerator<SDK.Form, void, undefined>;
 declare const formResult: SDK.AhaSendPromise<SDK.Form>;
 declare const formDeleteResult: SDK.AhaSendPromise<SDK.SuccessResponse>;
+declare const formSignupPageResult: SDK.AhaSendPromise<SDK.PaginatedResponse<SDK.FormSignup>>;
+declare const formSignupIteratorResult: AsyncGenerator<SDK.FormSignup, void, undefined>;
 declare const consentRecordPageResult: SDK.AhaSendPromise<SDK.PaginatedResponse<SDK.ConsentRecord>>;
 declare const consentRecordIteratorResult: AsyncGenerator<SDK.ConsentRecord, void, undefined>;
 declare const consentRecordResult: SDK.AhaSendPromise<SDK.ConsentRecord>;
+
+const structuralFormSignupMock: SDK.FormSignupsClient = {
+  list: () => formSignupPageResult,
+  iterate: () => formSignupIteratorResult,
+};
 
 const structuralFormMock: SDK.FormsClient = {
   list: () => formPageResult,
@@ -1349,6 +1417,7 @@ const structuralFormMock: SDK.FormsClient = {
   publish: () => formResult,
   turnOn: () => formResult,
   turnOff: () => formResult,
+  signups: structuralFormSignupMock,
 };
 
 const structuralConsentRecordMock: SDK.ConsentRecordsClient = {

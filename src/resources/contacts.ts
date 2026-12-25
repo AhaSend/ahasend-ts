@@ -54,7 +54,7 @@ export interface Contact {
   /**
    * The contact's language as a base language code, such as `de`, or `null` when the contact has
    * no language. The pages that a recipient opens from an email, such as the unsubscribe page, use
-   * it before the account's default language.
+   * it before the language of the browser and the default language of the page.
    */
   language: string | null;
   status: "enabled" | "disabled" | "blocked";

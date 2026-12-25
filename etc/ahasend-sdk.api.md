@@ -1667,7 +1667,6 @@ export interface CreateFormRequest {
     // (undocumented)
     design?: FormDesignInput | undefined;
     from: FormSenderInput;
-    // (undocumented)
     language?: FormLanguage | undefined;
     // (undocumented)
     let_choose?: boolean | undefined;
@@ -1679,6 +1678,9 @@ export interface CreateFormRequest {
     redirect_url?: string | null | undefined;
     // (undocumented)
     texts?: FormTextsInput | undefined;
+    translations?: Partial<Record<FormLanguage, FormTranslationInput>> | undefined;
+    // (undocumented)
+    unsubscribe_page?: FormUnsubscribePageInput | undefined;
 }
 
 // @public
@@ -2151,7 +2153,6 @@ export interface Form {
     html_code: string;
     // (undocumented)
     id: UUID;
-    // (undocumented)
     language: FormLanguage;
     let_choose: boolean;
     list_ids: UUID[];
@@ -2171,7 +2172,10 @@ export interface Form {
     state: FormState;
     // (undocumented)
     texts: FormTexts;
+    translations: Partial<Record<FormLanguage, FormTranslation>>;
     unpublished_changes: boolean;
+    // (undocumented)
+    unsubscribe_page: FormUnsubscribePage;
     // (undocumented)
     updated_at: ISODateTime;
     urls: FormURLs;
@@ -2328,6 +2332,21 @@ export interface FormFieldInput {
 export type FormFieldSource = "email" | "first_name" | "last_name" | "contact_field";
 
 // @public
+export interface FormFieldTexts {
+    // (undocumented)
+    label: string;
+    placeholder: string;
+}
+
+// @public
+export interface FormFieldTextsInput {
+    // (undocumented)
+    label?: string | null | undefined;
+    // (undocumented)
+    placeholder?: string | null | undefined;
+}
+
+// @public
 export type FormFieldType = "text" | "select" | "number" | "boolean" | "date";
 
 // @public
@@ -2371,6 +2390,7 @@ export interface FormsClient {
     iterate(params?: ListFormsParams, options?: RequestOptions): AsyncGenerator<Form, void, undefined>;
     list(params?: ListFormsParams, options?: RequestOptions): AhaSendPromise<PaginatedResponse<Form>>;
     publish(formId: UUID, options?: IdempotencyRequestOptions): AhaSendPromise<Form>;
+    readonly signups: Readonly<FormSignupsClient>;
     turnOff(formId: UUID, options?: IdempotencyRequestOptions): AhaSendPromise<Form>;
     turnOn(formId: UUID, options?: IdempotencyRequestOptions): AhaSendPromise<Form>;
     update(formId: UUID, body: UpdateFormRequest, options?: IdempotencyRequestOptions): AhaSendPromise<Form>;
@@ -2387,6 +2407,51 @@ export interface FormSenderInput {
     email?: string | null | undefined;
     name?: string | null | undefined;
 }
+
+// @public
+export interface FormSignup {
+    confirmed_at: ISODateTime | null;
+    contact_id: UUID | null;
+    email: string;
+    expires_at: ISODateTime | null;
+    // (undocumented)
+    form_id: UUID;
+    id: UUID;
+    last_confirmation_email: FormSignupEmail | null;
+    // (undocumented)
+    object: "form_signup";
+    page_url: string | null;
+    sandbox: boolean;
+    signed_up_at: ISODateTime;
+    // (undocumented)
+    source: FormSignupSource;
+    // (undocumented)
+    status: FormSignupStatus;
+}
+
+// @public
+export interface FormSignupEmail {
+    message_id: UUID | null;
+    reason: string | null;
+    sent_at: ISODateTime | null;
+    // (undocumented)
+    status: FormSignupEmailStatus;
+}
+
+// @public
+export type FormSignupEmailStatus = "queued" | "sent" | "failed";
+
+// @public
+export interface FormSignupsClient {
+    iterate(formId: UUID, params?: ListFormSignupsParams, options?: RequestOptions): AsyncGenerator<FormSignup, void, undefined>;
+    list(formId: UUID, params?: ListFormSignupsParams, options?: RequestOptions): AhaSendPromise<PaginatedResponse<FormSignup>>;
+}
+
+// @public
+export type FormSignupSource = "form" | "api";
+
+// @public
+export type FormSignupStatus = "waiting" | "joined" | "ended";
 
 // @public
 export type FormState = "off" | "live";
@@ -2418,6 +2483,110 @@ export interface FormTextsInput {
     thanks_heading?: string | null | undefined;
     // (undocumented)
     thanks_text?: string | null | undefined;
+}
+
+// @public
+export interface FormTranslation {
+    // (undocumented)
+    content: FormTranslationContent;
+    // (undocumented)
+    texts: FormTexts;
+    // (undocumented)
+    unsubscribe_page: FormTranslationUnsubscribePage;
+}
+
+// @public
+export interface FormTranslationContent {
+    // (undocumented)
+    button: string;
+    consent: string;
+    fields: Record<string, FormFieldTexts>;
+    // (undocumented)
+    heading: string;
+    // (undocumented)
+    notes: string;
+    // (undocumented)
+    overline: string;
+    // (undocumented)
+    text: string;
+}
+
+// @public
+export interface FormTranslationContentInput {
+    // (undocumented)
+    button?: string | null | undefined;
+    consent?: string | null | undefined;
+    fields?: Record<string, FormFieldTextsInput> | undefined;
+    // (undocumented)
+    heading?: string | null | undefined;
+    // (undocumented)
+    notes?: string | null | undefined;
+    // (undocumented)
+    overline?: string | null | undefined;
+    // (undocumented)
+    text?: string | null | undefined;
+}
+
+// @public
+export interface FormTranslationInput {
+    // (undocumented)
+    content?: FormTranslationContentInput | undefined;
+    // (undocumented)
+    texts?: FormTextsInput | undefined;
+    // (undocumented)
+    unsubscribe_page?: FormTranslationUnsubscribePageInput | undefined;
+}
+
+// @public
+export interface FormTranslationUnsubscribePage {
+    // (undocumented)
+    texts: FormUnsubscribeTexts;
+}
+
+// @public
+export interface FormTranslationUnsubscribePageInput {
+    // (undocumented)
+    texts?: FormUnsubscribeTextsInput | undefined;
+}
+
+// @public
+export interface FormUnsubscribePage {
+    enabled: boolean;
+    // (undocumented)
+    texts: FormUnsubscribeTexts;
+}
+
+// @public
+export interface FormUnsubscribePageInput {
+    enabled?: boolean | undefined;
+    // (undocumented)
+    texts?: FormUnsubscribeTextsInput | undefined;
+}
+
+// @public
+export interface FormUnsubscribeTexts {
+    button?: string;
+    choices_line?: string;
+    done?: string;
+    everything?: string;
+    // (undocumented)
+    heading?: string;
+    note?: string;
+    overline?: string;
+    save?: string;
+}
+
+// @public
+export interface FormUnsubscribeTextsInput {
+    button?: string | null | undefined;
+    choices_line?: string | null | undefined;
+    done?: string | null | undefined;
+    everything?: string | null | undefined;
+    // (undocumented)
+    heading?: string | null | undefined;
+    note?: string | null | undefined;
+    overline?: string | null | undefined;
+    save?: string | null | undefined;
 }
 
 // @public
@@ -2499,6 +2668,11 @@ export type ListCampaignTemplatesParams = PaginationParams;
 // @public
 export type ListConsentRecordsParams = PaginationParams & {
     email?: string | undefined;
+    contact_id?: UUID | undefined;
+    list_id?: UUID | undefined;
+    form_id?: UUID | undefined;
+    from_time?: ISODateTime | undefined;
+    to_time?: ISODateTime | undefined;
 };
 
 // @public
@@ -2596,6 +2770,14 @@ export type ListEventsParams = PaginationParams & {
     email?: string | undefined;
     external_id?: string | undefined;
     event?: string | undefined;
+    from_time?: ISODateTime | undefined;
+    to_time?: ISODateTime | undefined;
+};
+
+// @public
+export type ListFormSignupsParams = PaginationParams & {
+    email?: string | undefined;
+    status?: FormSignupStatus | undefined;
     from_time?: ISODateTime | undefined;
     to_time?: ISODateTime | undefined;
 };
@@ -3752,7 +3934,6 @@ export interface UpdateFormRequest {
     design?: FormDesignInput | undefined;
     // (undocumented)
     from?: FormSenderInput | undefined;
-    // (undocumented)
     language?: FormLanguage | undefined;
     // (undocumented)
     let_choose?: boolean | undefined;
@@ -3767,6 +3948,9 @@ export interface UpdateFormRequest {
     redirect_url?: string | null | undefined;
     // (undocumented)
     texts?: FormTextsInput | undefined;
+    translations?: Partial<Record<FormLanguage, FormTranslationInput | null>> | undefined;
+    // (undocumented)
+    unsubscribe_page?: FormUnsubscribePageInput | undefined;
 }
 
 // @public (undocumented)

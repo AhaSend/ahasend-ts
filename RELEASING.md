@@ -33,7 +33,7 @@ Put a required-reviewer protection rule on `npm-latest` at minimum. `live-gates`
 mutates a real account, so `live-release` deserves one too.
 
 **What live-gates actually does.** The live report needs a passed result for all
-153 operations, and live acceptance exercises every one of them against a real
+154 operations, and live acceptance exercises every one of them against a real
 account. It does **not** deliver mail: every send sets `sandbox: true`, and
 `requireSandboxMessageRequest` in `scripts/live-acceptance.mjs` refuses to run a
 request without it. No campaign is ever sent or test-sent: the campaign send and
@@ -65,8 +65,9 @@ The run therefore needs a server that has the domain sending type and pause fiel
 the unpause route, the template send route, the template write routes, the
 template default sender, the message `template_id`, the campaign routes, the
 segment routes, the email statistics route, the contact field, event and
-automation routes, and the form, consent record and list opt-in routes: deploy
-the API before tagging a release that includes them, or live-gates fails on
+automation routes, and the form, form sign-up, consent record and list opt-in
+routes, with the languages and the unsubscribe page of a form: deploy the API
+before tagging a release that includes them, or live-gates fails on
 `getDomains`, `createDomain`, `unpauseSubAccountDomain`, `listTemplates`,
 `getTemplate`, `createTemplateMessage`, `createTemplate`, `getMessages`,
 `getMessage`, `createCampaignTemplate`, `createSegment`, `getEmailStatistics`,
@@ -166,20 +167,21 @@ whose create response was lost is still removed.
 The form scenarios create one uniquely named `single` opt-in list and one
 uniquely named sign-up form that signs people up to it, with
 `sdk-live-form@verifiedDomain` as its sender and a privacy link on
-`verifiedDomain`. They rename the form and publish it. A publish of a new form
+`verifiedDomain`. They rename the form, add German to its default language
+English, turn on its unsubscribe page, and publish it. A publish of a new form
 waits for a content check, so they read the form every five seconds, for at
 most three minutes, until the publish ends; the form must then be live, or the
 run fails with the status of the publish. They turn the form off and on again,
-list it, through the iterator too, and delete it. Nobody signs up and no list
-uses the form for double opt-in, so it sends no mail. For the consent records,
-they create one plus-addressed contact under `suppressionDomain` and add it to
-the `single` list as `confirmed` with `consent`, which sends no confirmation
-email and makes one consent record; they list the contact's records, through
-the iterator too, and read the record. Cleanup deletes the contact, the form,
-which it finds by either name when its create response was lost, and then the
-list. The consent record stays on the account: the API keeps it after the
-contact and the list are deleted, and only the consent records page of the
-dashboard deletes it.
+list it, through the iterator too, read its sign-ups the same way, and delete
+it. Nobody signs up, so there must be no sign-up, and no list uses the form for
+double opt-in, so it sends no mail. For the consent records, they create one
+plus-addressed contact under `suppressionDomain` and add it to the `single` list
+as `confirmed` with `consent`, which sends no confirmation email and makes one
+consent record; they list the contact's records, through the iterator too, and
+read the record. Cleanup deletes the contact, the form, which it finds by either
+name when its create response was lost, and then the list. The consent record
+stays on the account: the API keeps it after the contact and the list are
+deleted, and only the consent records page of the dashboard deletes it.
 
 The contact field scenarios create one field with a unique `sdk_live_` key and
 the `string` type, read it, list it, change its label, which must keep its key

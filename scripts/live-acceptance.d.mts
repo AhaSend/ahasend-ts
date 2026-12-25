@@ -1,7 +1,7 @@
 /// <reference types="node" />
 
-export const EXPECTED_LIVE_OPERATION_COUNT: 153;
-export const EXPECTED_LIVE_ITERATOR_COUNT: 28;
+export const EXPECTED_LIVE_OPERATION_COUNT: 154;
+export const EXPECTED_LIVE_ITERATOR_COUNT: 29;
 
 export interface LiveMapping {
   readonly operationId: string;
@@ -425,6 +425,10 @@ export interface FormLiveClient {
     readonly publish: (...args: never[]) => unknown;
     readonly turnOn: (...args: never[]) => unknown;
     readonly turnOff: (...args: never[]) => unknown;
+    readonly signups: {
+      readonly list: (...args: never[]) => unknown;
+      readonly iterate: (...args: never[]) => unknown;
+    };
   };
   readonly consentRecords: {
     readonly list: (...args: never[]) => unknown;

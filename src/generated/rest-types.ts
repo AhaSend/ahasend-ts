@@ -184,6 +184,7 @@ export interface paths {
   "/v2/accounts/{account_id}/forms/{form_id}/publish": { post: operations["publishForm"] };
   "/v2/accounts/{account_id}/forms/{form_id}/turn-on": { post: operations["turnOnForm"] };
   "/v2/accounts/{account_id}/forms/{form_id}/turn-off": { post: operations["turnOffForm"] };
+  "/v2/accounts/{account_id}/forms/{form_id}/signups": { get: operations["getFormSignups"] };
   "/v2/accounts/{account_id}/segments": {
     get: operations["getSegments"];
     post: operations["createSegment"];
@@ -1314,6 +1315,10 @@ export interface components {
       single_accepted_by: string;
       single_accepted_at: string | null;
       texts: components["schemas"]["FormTexts"];
+      translations: {
+        [key: string]: components["schemas"]["FormTranslation"];
+      };
+      unsubscribe_page: components["schemas"]["FormUnsubscribePage"];
       after: "message" | "redirect";
       redirect_url: string;
       urls: components["schemas"]["FormURLs"];
@@ -1390,6 +1395,43 @@ export interface components {
       thanks_heading: string;
       thanks_text: string;
     };
+    FormTranslation: {
+      content: components["schemas"]["FormTranslationContent"];
+      texts: components["schemas"]["FormTexts"];
+      unsubscribe_page: components["schemas"]["FormTranslationUnsubscribePage"];
+    };
+    FormTranslationContent: {
+      overline: string;
+      heading: string;
+      text: string;
+      button: string;
+      consent: string;
+      notes: string;
+      fields: {
+        [key: string]: components["schemas"]["FormFieldTexts"];
+      };
+    };
+    FormFieldTexts: {
+      label: string;
+      placeholder: string;
+    };
+    FormUnsubscribePage: {
+      enabled: boolean;
+      texts: components["schemas"]["FormUnsubscribeTexts"];
+    };
+    FormTranslationUnsubscribePage: {
+      texts: components["schemas"]["FormUnsubscribeTexts"];
+    };
+    FormUnsubscribeTexts: {
+      overline?: string;
+      heading?: string;
+      button?: string;
+      note?: string;
+      everything?: string;
+      choices_line?: string;
+      save?: string;
+      done?: string;
+    };
     FormURLs: {
       page: string;
       embed_script: string;
@@ -1461,6 +1503,45 @@ export interface components {
       thanks_heading?: string | null | undefined;
       thanks_text?: string | null | undefined;
     };
+    FormTranslationInput: {
+      content?: components["schemas"]["FormTranslationContentInput"] | undefined;
+      texts?: components["schemas"]["FormTextsInput"] | undefined;
+      unsubscribe_page?: components["schemas"]["FormTranslationUnsubscribePageInput"] | undefined;
+    };
+    FormTranslationContentInput: {
+      overline?: string | null | undefined;
+      heading?: string | null | undefined;
+      text?: string | null | undefined;
+      button?: string | null | undefined;
+      consent?: string | null | undefined;
+      notes?: string | null | undefined;
+      fields?:
+        | {
+            [key: string]: components["schemas"]["FormFieldTextsInput"];
+          }
+        | undefined;
+    };
+    FormFieldTextsInput: {
+      label?: string | null | undefined;
+      placeholder?: string | null | undefined;
+    };
+    FormUnsubscribePageInput: {
+      enabled?: boolean | undefined;
+      texts?: components["schemas"]["FormUnsubscribeTextsInput"] | undefined;
+    };
+    FormTranslationUnsubscribePageInput: {
+      texts?: components["schemas"]["FormUnsubscribeTextsInput"] | undefined;
+    };
+    FormUnsubscribeTextsInput: {
+      overline?: string | null | undefined;
+      heading?: string | null | undefined;
+      button?: string | null | undefined;
+      note?: string | null | undefined;
+      everything?: string | null | undefined;
+      choices_line?: string | null | undefined;
+      save?: string | null | undefined;
+      done?: string | null | undefined;
+    };
     CreateFormRequest: {
       page_name?: string | null | undefined;
       name: string;
@@ -1496,6 +1577,12 @@ export interface components {
       design?: components["schemas"]["FormDesignInput"] | undefined;
       opt_in?: "double" | "single" | undefined;
       texts?: components["schemas"]["FormTextsInput"] | undefined;
+      translations?:
+        | {
+            [key: string]: components["schemas"]["FormTranslationInput"];
+          }
+        | undefined;
+      unsubscribe_page?: components["schemas"]["FormUnsubscribePageInput"] | undefined;
       after?: "message" | "redirect" | undefined;
       redirect_url?: string | null | undefined;
     };
@@ -1534,12 +1621,44 @@ export interface components {
       design?: components["schemas"]["FormDesignInput"] | undefined;
       opt_in?: "double" | "single" | undefined;
       texts?: components["schemas"]["FormTextsInput"] | undefined;
+      translations?:
+        | {
+            [key: string]: components["schemas"]["FormTranslationInput"] | null;
+          }
+        | undefined;
+      unsubscribe_page?: components["schemas"]["FormUnsubscribePageInput"] | undefined;
       after?: "message" | "redirect" | undefined;
       redirect_url?: string | null | undefined;
     };
     PaginatedFormsResponse: {
       object: "list";
       data: Array<components["schemas"]["Form"]>;
+      pagination: components["schemas"]["ContactPagination"];
+    };
+    FormSignup: {
+      object: "form_signup";
+      id: string;
+      form_id: string;
+      source: "form" | "api";
+      status: "waiting" | "joined" | "ended";
+      email: string;
+      contact_id: string | null;
+      page_url: string | null;
+      signed_up_at: string;
+      confirmed_at: string | null;
+      expires_at: string | null;
+      sandbox: boolean;
+      last_confirmation_email: components["schemas"]["FormSignupEmail"] | null;
+    };
+    FormSignupEmail: {
+      status: "queued" | "sent" | "failed";
+      reason: string | null;
+      message_id: string | null;
+      sent_at: string | null;
+    };
+    PaginatedFormSignupsResponse: {
+      object: "list";
+      data: Array<components["schemas"]["FormSignup"]>;
       pagination: components["schemas"]["ContactPagination"];
     };
     Segment: {
@@ -4162,6 +4281,11 @@ export interface operations {
       };
       query: {
         email?: string | undefined;
+        contact_id?: string | undefined;
+        list_id?: string | undefined;
+        form_id?: string | undefined;
+        from_time?: string | undefined;
+        to_time?: string | undefined;
         limit?: number | undefined;
         after?: string | undefined;
         before?: string | undefined;
@@ -4341,6 +4465,34 @@ export interface operations {
       "404": { content: { "application/json": components["schemas"]["ErrorResponse"] } };
       "409": { content: { "application/json": components["schemas"]["ErrorResponse"] } };
       "422": { content: { "application/json": components["schemas"]["ErrorResponse"] } };
+      "429": { content: { "application/json": components["schemas"]["ErrorResponse"] } };
+      "500": { content: { "application/json": components["schemas"]["ErrorResponse"] } };
+    };
+  };
+  getFormSignups: {
+    parameters: {
+      path: {
+        account_id: string;
+        form_id: string;
+      };
+      query: {
+        email?: string | undefined;
+        status?: "waiting" | "joined" | "ended" | undefined;
+        from_time?: string | undefined;
+        to_time?: string | undefined;
+        limit?: number | undefined;
+        after?: string | undefined;
+        before?: string | undefined;
+      };
+    };
+    responses: {
+      "200": {
+        content: { "application/json": components["schemas"]["PaginatedFormSignupsResponse"] };
+      };
+      "400": { content: { "application/json": components["schemas"]["ErrorResponse"] } };
+      "401": { content: { "application/json": components["schemas"]["ErrorResponse"] } };
+      "403": { content: { "application/json": components["schemas"]["ErrorResponse"] } };
+      "404": { content: { "application/json": components["schemas"]["ErrorResponse"] } };
       "429": { content: { "application/json": components["schemas"]["ErrorResponse"] } };
       "500": { content: { "application/json": components["schemas"]["ErrorResponse"] } };
     };

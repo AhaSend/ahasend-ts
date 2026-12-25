@@ -1849,6 +1849,8 @@ function formClientFixture(
     publishEnd?: "failed" | "not_run" | "changed";
     turnOffFailure?: unknown;
     loseCreateResponse?: "list" | "form";
+    ignoredUpdateField?: "translations" | "unsubscribe_page";
+    signups?: readonly unknown[];
   } = {},
 ) {
   interface FormRecord {
@@ -1863,6 +1865,15 @@ function formClientFixture(
     content: Record<string, unknown>;
     design: Record<string, unknown>;
     urls: { page: string; embed_script: string };
+    translations: Record<
+      string,
+      {
+        content: Record<string, unknown>;
+        texts: Record<string, unknown>;
+        unsubscribe_page: { texts: Record<string, string> };
+      }
+    >;
+    unsubscribe_page: { enabled: boolean; texts: Record<string, string> };
     unpublished_changes: boolean;
     publish: { status: string; message: string } | null;
     created_at: string;
@@ -1924,20 +1935,27 @@ function formClientFixture(
         for (const form of forms.values()) yield { ...form };
       }),
       create: vi.fn(
-        async (request: { name: string; list_ids: string[]; from: { email: string } }) => {
+        async (request: {
+          name: string;
+          language: string;
+          list_ids: string[];
+          from: { email: string };
+        }) => {
           record("forms.create", request);
           const form: FormRecord = {
             object: "form",
             id: formId,
             page_name: "sdk-live",
             name: request.name,
-            language: "en",
+            language: request.language,
             state: "off",
             list_ids: [...request.list_ids],
             from: { email: request.from.email, name: "" },
             content: {},
             design: {},
             urls: { page: "https://forms.example.test/p", embed_script: "https://e.test/e.js" },
+            translations: {},
+            unsubscribe_page: { enabled: false, texts: {} },
             unpublished_changes: true,
             publish: null,
             created_at: timestamp,
@@ -1964,13 +1982,37 @@ function formClientFixture(
         }
         return { ...form };
       }),
-      update: vi.fn(async (id: string, request: { name?: string }) => {
-        record("forms.update", id, request);
-        const form = requireForm(id);
-        if (request.name !== undefined) form.name = request.name;
-        form.unpublished_changes = true;
-        return { ...form };
-      }),
+      update: vi.fn(
+        async (
+          id: string,
+          request: {
+            name?: string;
+            translations?: Record<string, { content?: Record<string, unknown> }>;
+            unsubscribe_page?: { enabled: boolean; texts: Record<string, string> };
+          },
+        ) => {
+          record("forms.update", id, request);
+          const form = requireForm(id);
+          if (request.name !== undefined) form.name = request.name;
+          if (options.ignoredUpdateField !== "translations") {
+            for (const [language, { content }] of Object.entries(request.translations ?? {})) {
+              form.translations[language] = {
+                content: { heading: "AhaSend's heading", button: "AhaSend's button", ...content },
+                texts: {},
+                unsubscribe_page: { texts: {} },
+              };
+            }
+          }
+          if (
+            options.ignoredUpdateField !== "unsubscribe_page" &&
+            request.unsubscribe_page !== undefined
+          ) {
+            form.unsubscribe_page = structuredClone(request.unsubscribe_page);
+          }
+          form.unpublished_changes = true;
+          return { ...form };
+        },
+      ),
       delete: vi.fn(async (id: string) => {
         record("forms.delete", id);
         requireForm(id);
@@ -1996,6 +2038,18 @@ function formClientFixture(
         form.state = "off";
         return { ...form };
       }),
+      signups: {
+        list: vi.fn(async (id: string, params: unknown) => {
+          record("forms.signups.list", id, params);
+          requireForm(id);
+          return cursorPage([...(options.signups ?? [])]);
+        }),
+        iterate: vi.fn(async function* (id: string, params: unknown) {
+          record("forms.signups.iterate", id, params);
+          requireForm(id);
+          yield* options.signups ?? [];
+        }),
+      },
     },
     consentRecords: {
       list: vi.fn(async (params: { email?: string }) => {
@@ -3947,10 +4001,10 @@ describe("live candidate foundation", () => {
       name: "@ahasend/sdk",
       version: "0.1.0-live-test",
     });
-    expect(candidate.profile.operations).toHaveLength(153);
-    expect(candidate.profile.iterators).toHaveLength(28);
-    expect(candidate.registry.primary.size).toBe(153);
-    expect(candidate.registry.iterators).toHaveLength(28);
+    expect(candidate.profile.operations).toHaveLength(154);
+    expect(candidate.profile.iterators).toHaveLength(29);
+    expect(candidate.registry.primary.size).toBe(154);
+    expect(candidate.registry.iterators).toHaveLength(29);
     expect(Object.isFrozen(candidate.manifest)).toBe(true);
     expect(Object.isFrozen(candidate.manifest.contractSha256)).toBe(true);
     expect(Object.isFrozen(candidate.manifest.keysSha256)).toBe(true);
@@ -4033,8 +4087,8 @@ describe("live candidate foundation", () => {
     expect(candidate.package.version).toBe("0.1.0-archive-test");
     expect(candidate.profileSource).toEqual(profile.source);
     expect(candidate.profileSidecar).toEqual(profile.sidecar);
-    expect(candidate.profile.operations).toHaveLength(153);
-    expect(candidate.profile.iterators).toHaveLength(28);
+    expect(candidate.profile.operations).toHaveLength(154);
+    expect(candidate.profile.iterators).toHaveLength(29);
   });
 
   it("installs an immutable copy only after all candidate artifacts verify", async () => {
@@ -4090,7 +4144,7 @@ describe("live candidate foundation", () => {
 
     expect(runCommand).toHaveBeenCalledOnce();
     expect(readFileSync(resolve(installDirectory, basename(tarballPath)))).toEqual(fixture.tarball);
-    expect(installed.profile.operations).toHaveLength(153);
+    expect(installed.profile.operations).toHaveLength(154);
 
     const badDirectory = join(directory, "bad-install");
     writeFileSync(tarballPath, Buffer.from("substituted after candidate creation"));
@@ -4112,7 +4166,7 @@ describe("live candidate foundation", () => {
 });
 
 describe("live scenario inventory", () => {
-  it("creates 153 primary scenarios and 28 attached iterator subcases from the profile", () => {
+  it("creates 154 primary scenarios and 29 attached iterator subcases from the profile", () => {
     const profile = inspectFixture().profile;
     const registry = createScenarioRegistry(
       profile,
@@ -4122,9 +4176,9 @@ describe("live scenario inventory", () => {
       })),
     );
 
-    expect(registry.primary.size).toBe(153);
-    expect(registry.iterators).toHaveLength(28);
-    expect(new Set(registry.iterators.map(({ operationId }) => operationId))).toHaveLength(28);
+    expect(registry.primary.size).toBe(154);
+    expect(registry.iterators).toHaveLength(29);
+    expect(new Set(registry.iterators.map(({ operationId }) => operationId))).toHaveLength(29);
     for (const iterator of registry.iterators) {
       // A list operation's iterator yields its items; email statistics yields whole pages.
       const expected =
@@ -4144,7 +4198,7 @@ describe("live scenario inventory", () => {
     expect(Object.isFrozen(registry.primary)).toBe(true);
     expect(() => mutablePrimary.delete(profile.operations[0]!.operationId)).toThrow();
     expect(() => mutablePrimary.set("orphan", {})).toThrow();
-    expect(registry.primary.size).toBe(153);
+    expect(registry.primary.size).toBe(154);
   });
 
   it("rejects missing, orphaned, duplicate, and mapping-redefining scenarios", () => {
@@ -4241,7 +4295,7 @@ describe("live scenario inventory", () => {
     );
     expect(domainEntries).toHaveLength(6);
     expect(domainEntries.every(({ run }) => typeof run === "function")).toBe(true);
-    expect(registry.primary.size).toBe(153);
+    expect(registry.primary.size).toBe(154);
     expectTypeOf<IsAssignable<AhaSendClient, DomainLiveClient>>().toEqualTypeOf<true>();
   });
 
@@ -4431,7 +4485,7 @@ describe("live scenario inventory", () => {
       operationId: "getContacts",
       method: "iterate",
     });
-    expect(registry.primary.size).toBe(153);
+    expect(registry.primary.size).toBe(154);
     expectTypeOf<IsAssignable<AhaSendClient, ContactLiveClient>>().toEqualTypeOf<true>();
   });
 
@@ -4601,7 +4655,7 @@ describe("live scenario inventory", () => {
       operationId: "listTemplates",
       method: "iterate",
     });
-    expect(registry.primary.size).toBe(153);
+    expect(registry.primary.size).toBe(154);
     expectTypeOf<IsAssignable<AhaSendClient, TemplateLiveClient>>().toEqualTypeOf<true>();
   });
 
@@ -4973,7 +5027,7 @@ describe("live scenario inventory", () => {
         method: "iterate",
       });
     }
-    expect(registry.primary.size).toBe(153);
+    expect(registry.primary.size).toBe(154);
     expectTypeOf<IsAssignable<AhaSendClient, CampaignLiveClient>>().toEqualTypeOf<true>();
   });
 
@@ -5327,7 +5381,7 @@ describe("live scenario inventory", () => {
         .filter(({ facade }) => ["lists", "lists.contacts", "contacts.lists"].includes(facade))
         .map(({ operationId, method }) => `${operationId}.${method}`),
     ).toEqual(["getLists.iterate", "getListContacts.iterate", "getContactLists.iterate"]);
-    expect(registry.primary.size).toBe(153);
+    expect(registry.primary.size).toBe(154);
     expectTypeOf<IsAssignable<AhaSendClient, ListLiveClient>>().toEqualTypeOf<true>();
   });
 
@@ -5531,7 +5585,7 @@ describe("live scenario inventory", () => {
     );
     expect(messageEntries).toHaveLength(6);
     expect(messageEntries.every(({ run }) => typeof run === "function")).toBe(true);
-    expect(registry.primary.size).toBe(153);
+    expect(registry.primary.size).toBe(154);
     expectTypeOf<IsAssignable<AhaSendClient, MessageLiveClient>>().toEqualTypeOf<true>();
   });
 
@@ -5873,7 +5927,7 @@ describe("live scenario inventory", () => {
     );
     expect(apiKeyEntries).toHaveLength(5);
     expect(apiKeyEntries.every(({ run }) => typeof run === "function")).toBe(true);
-    expect(registry.primary.size).toBe(153);
+    expect(registry.primary.size).toBe(154);
     expectTypeOf<IsAssignable<AhaSendClient, APIKeyLiveClient>>().toEqualTypeOf<true>();
   });
 
@@ -6086,7 +6140,7 @@ describe("live scenario inventory", () => {
     );
     expect(routeEntries).toHaveLength(5);
     expect(routeEntries.every(({ run }) => typeof run === "function")).toBe(true);
-    expect(registry.primary.size).toBe(153);
+    expect(registry.primary.size).toBe(154);
     expectTypeOf<IsAssignable<AhaSendClient, RouteLiveClient>>().toEqualTypeOf<true>();
   });
 
@@ -6335,7 +6389,7 @@ describe("live scenario inventory", () => {
     );
     expect(webhookEntries).toHaveLength(5);
     expect(webhookEntries.every(({ run }) => typeof run === "function")).toBe(true);
-    expect(registry.primary.size).toBe(153);
+    expect(registry.primary.size).toBe(154);
     expectTypeOf<IsAssignable<AhaSendClient, WebhookLiveClient>>().toEqualTypeOf<true>();
   });
 
@@ -6584,7 +6638,7 @@ describe("live scenario inventory", () => {
         ({ operationId, method }) => operationId.includes("update") || method === "update",
       ),
     ).toBe(false);
-    expect(registry.primary.size).toBe(153);
+    expect(registry.primary.size).toBe(154);
     expectTypeOf<IsAssignable<AhaSendClient, SMTPCredentialLiveClient>>().toEqualTypeOf<true>();
   });
 
@@ -6789,7 +6843,7 @@ describe("live scenario inventory", () => {
     expect(accountEntries).toHaveLength(5);
     expect(accountEntries.every(({ run }) => typeof run === "function")).toBe(true);
     expect(registry.iterators.filter(({ facade }) => facade === "accounts")).toHaveLength(0);
-    expect(registry.primary.size).toBe(153);
+    expect(registry.primary.size).toBe(154);
     expectTypeOf<IsAssignable<AhaSendClient, AccountLiveClient>>().toEqualTypeOf<true>();
   });
 
@@ -6980,7 +7034,7 @@ describe("live scenario inventory", () => {
     );
     expect(suppressionEntries).toHaveLength(4);
     expect(suppressionEntries.every(({ run }) => typeof run === "function")).toBe(true);
-    expect(registry.primary.size).toBe(153);
+    expect(registry.primary.size).toBe(154);
     expectTypeOf<IsAssignable<AhaSendClient, SuppressionLiveClient>>().toEqualTypeOf<true>();
   });
 
@@ -7187,7 +7241,7 @@ describe("live scenario inventory", () => {
     );
     expect(entries).toHaveLength(9);
     expect(entries.every(({ run }) => typeof run === "function")).toBe(true);
-    expect(registry.primary.size).toBe(153);
+    expect(registry.primary.size).toBe(154);
     expectTypeOf<IsAssignable<AhaSendClient, SubAccountLiveClient>>().toEqualTypeOf<true>();
   });
 
@@ -7621,7 +7675,7 @@ describe("live scenario inventory", () => {
     );
     expect(entries).toHaveLength(5);
     expect(entries.every(({ run }) => typeof run === "function")).toBe(true);
-    expect(registry.primary.size).toBe(153);
+    expect(registry.primary.size).toBe(154);
     expectTypeOf<IsAssignable<AhaSendClient, SubAccountAPIKeyLiveClient>>().toEqualTypeOf<true>();
   });
 
@@ -7896,7 +7950,7 @@ describe("live scenario inventory", () => {
       facade: "statistics",
       method: "emailsPages",
     });
-    expect(registry.primary.size).toBe(153);
+    expect(registry.primary.size).toBe(154);
     expectTypeOf<IsAssignable<AhaSendClient, StatisticsLiveClient>>().toEqualTypeOf<true>();
   });
 
@@ -8170,7 +8224,7 @@ describe("segment live scenarios", () => {
         .filter(({ facade }) => facades.includes(facade))
         .map(({ operationId, method }) => `${operationId}.${method}`),
     ).toEqual(["getSegments.iterate", "getSegmentContacts.iterate", "getContactSegments.iterate"]);
-    expect(registry.primary.size).toBe(153);
+    expect(registry.primary.size).toBe(154);
     expectTypeOf<IsAssignable<AhaSendClient, SegmentLiveClient>>().toEqualTypeOf<true>();
   });
 
@@ -8317,9 +8371,9 @@ describe("segment live scenarios", () => {
 });
 
 describe("form live scenarios", () => {
-  it("registers every form and consent record primary and links both iterators", () => {
+  it("registers every form, sign-up and consent record primary and links the iterators", () => {
     const registry = formRegistry(formClientFixture());
-    const facades = ["forms", "consentRecords"];
+    const facades = ["forms", "forms.signups", "consentRecords"];
     const entries = [...registry.primary.values()].filter(({ facade }) => facades.includes(facade));
 
     expect(entries.map(({ operationId }) => operationId).sort()).toEqual(
@@ -8329,6 +8383,7 @@ describe("form live scenarios", () => {
         "getConsentRecord",
         "getConsentRecords",
         "getForm",
+        "getFormSignups",
         "getForms",
         "publishForm",
         "turnOffForm",
@@ -8341,8 +8396,8 @@ describe("form live scenarios", () => {
       registry.iterators
         .filter(({ facade }) => facades.includes(facade))
         .map(({ operationId, method }) => `${operationId}.${method}`),
-    ).toEqual(["getConsentRecords.iterate", "getForms.iterate"]);
-    expect(registry.primary.size).toBe(153);
+    ).toEqual(["getConsentRecords.iterate", "getForms.iterate", "getFormSignups.iterate"]);
+    expect(registry.primary.size).toBe(154);
     expectTypeOf<IsAssignable<AhaSendClient, FormLiveClient>>().toEqualTypeOf<true>();
   });
 
@@ -8359,6 +8414,7 @@ describe("form live scenarios", () => {
       "turnOffForm",
       "turnOnForm",
       "getForms",
+      "getFormSignups",
       "getConsentRecords",
       "getConsentRecord",
       "deleteForm",
@@ -8371,6 +8427,11 @@ describe("form live scenarios", () => {
         evidence: { direction: "forward", items: 1, limit: 1 },
       },
       {
+        operationId: "getFormSignups",
+        status: "passed",
+        evidence: { direction: "forward", items: 0, limit: 1 },
+      },
+      {
         operationId: "getConsentRecords",
         status: "passed",
         evidence: { direction: "forward", items: 1, limit: 1 },
@@ -8379,12 +8440,17 @@ describe("form live scenarios", () => {
     const evidence = (operationId: string) =>
       result.operationResults.find((entry) => entry.operationId === operationId)?.evidence;
     expect(evidence("createForm")).toEqual({ cleanupRegistered: true, state: "off" });
-    expect(evidence("updateForm")).toEqual({ renamed: true });
+    expect(evidence("updateForm")).toEqual({
+      renamed: true,
+      translated: true,
+      unsubscribePage: true,
+    });
     expect(evidence("publishForm")).toEqual({ checking: true });
     expect(evidence("getForm")).toEqual({ live: true, reads: 3 });
     expect(evidence("turnOffForm")).toEqual({ state: "off" });
     expect(evidence("turnOnForm")).toEqual({ state: "live" });
     expect(evidence("getForms")).toMatchObject({ listed: true, limit: 1 });
+    expect(evidence("getFormSignups")).toEqual({ direction: "forward", limit: 1, pageItems: 0 });
     expect(evidence("getConsentRecords")).toMatchObject({
       confirmationEmail: false,
       listed: true,
@@ -8407,6 +8473,7 @@ describe("form live scenarios", () => {
     expect(fixture.calls[1]!.args).toEqual([
       {
         name: "SDK live form",
+        language: "en",
         list_ids: ["88888888-8888-4888-8888-888888888888"],
         from: { email: "sdk-live-form@verified.example.test" },
         content: { privacy_url: "https://verified.example.test/privacy" },
@@ -8414,8 +8481,17 @@ describe("form live scenarios", () => {
     ]);
     expect(fixture.calls.find(({ method }) => method === "forms.update")?.args).toEqual([
       "abababab-abab-4bab-8bab-abababababab",
-      { name: "Updated SDK live form" },
+      {
+        name: "Updated SDK live form",
+        translations: { de: { content: { heading: "Unser Newsletter-Test" } } },
+        unsubscribe_page: {
+          enabled: true,
+          texts: { heading: "Leave this list?", note: "" },
+        },
+      },
     ]);
+    // The language and the unsubscribe page go online with the publish.
+    expect(methods.indexOf("forms.update")).toBeLessThan(methods.indexOf("forms.publish"));
     // The form is read until its publish ends, and only then turned off.
     expect(
       methods.slice(methods.indexOf("forms.publish") + 1, methods.indexOf("forms.turnOff")),
@@ -8435,8 +8511,44 @@ describe("form live scenarios", () => {
         .filter(({ method }) => method.startsWith("consentRecords.list"))
         .map(({ args }) => args[0]),
     ).toContainEqual({ limit: 1, email: "sdk+consent@example.com" });
+    // The sign-ups are read while the form exists.
+    expect(
+      fixture.calls
+        .filter(({ method }) => method.startsWith("forms.signups."))
+        .map(({ method, args }) => [method, ...args]),
+    ).toEqual([
+      ["forms.signups.list", "abababab-abab-4bab-8bab-abababababab", { limit: 1 }],
+      ["forms.signups.iterate", "abababab-abab-4bab-8bab-abababababab", { limit: 1 }],
+    ]);
+    expect(methods.indexOf("forms.signups.iterate")).toBeLessThan(methods.indexOf("forms.delete"));
     // The form goes before its list, since a list that a form uses can't be deleted.
     expect(methods.lastIndexOf("forms.delete")).toBeLessThan(methods.indexOf("lists.delete"));
+  });
+
+  it.each([
+    ["translations", "must add the second language"],
+    ["unsubscribe_page", "must turn on the unsubscribe page"],
+  ] as const)("fails when the update does not keep %s", async (ignoredUpdateField, message) => {
+    const fixture = formClientFixture({ ignoredUpdateField });
+    const result = await runFormLiveScenarios(formRegistry(fixture));
+
+    expect(result.failure).toEqual({ phase: "operation", operationId: "updateForm" });
+    expect((result.failure as unknown as { error: Error }).error.message).toContain(message);
+    expect(fixture.calls.some(({ method }) => method === "forms.publish")).toBe(false);
+    expect(fixture.forms.size).toBe(0);
+    expect(fixture.lists.size).toBe(0);
+  });
+
+  it("fails when the form has a sign-up", async () => {
+    const fixture = formClientFixture({ signups: [{ object: "form_signup" }] });
+    const result = await runFormLiveScenarios(formRegistry(fixture));
+
+    expect(result.failure).toEqual({ phase: "operation", operationId: "getFormSignups" });
+    expect((result.failure as unknown as { error: Error }).error.message).toContain(
+      "nobody signs up with the form",
+    );
+    expect(fixture.forms.size).toBe(0);
+    expect(fixture.lists.size).toBe(0);
   });
 
   it("stops reading after three minutes of publishing and still removes everything", async () => {
@@ -8573,7 +8685,7 @@ describe("contact field live scenarios", () => {
       entries.map(({ operationId }) => operationId).sort(),
     );
     expect(registry.iterators.filter(({ facade }) => facade === "contactFields")).toEqual([]);
-    expect(registry.primary.size).toBe(153);
+    expect(registry.primary.size).toBe(154);
     expectTypeOf<IsAssignable<AhaSendClient, ContactFieldLiveClient>>().toEqualTypeOf<true>();
   });
 
@@ -8694,7 +8806,7 @@ describe("event live scenarios", () => {
         .filter(({ facade }) => facades.includes(facade))
         .map(({ operationId, method }) => `${operationId}.${method}`),
     ).toEqual(["getEvents.iterate"]);
-    expect(registry.primary.size).toBe(153);
+    expect(registry.primary.size).toBe(154);
     expectTypeOf<IsAssignable<AhaSendClient, EventLiveClient>>().toEqualTypeOf<true>();
   });
 
@@ -8901,7 +9013,7 @@ describe("automation live scenarios", () => {
       "getAutomationRuns.iterate",
       "getContactAutomationRuns.iterate",
     ]);
-    expect(registry.primary.size).toBe(153);
+    expect(registry.primary.size).toBe(154);
     expectTypeOf<IsAssignable<AhaSendClient, AutomationLiveClient>>().toEqualTypeOf<true>();
   });
 
@@ -9811,16 +9923,16 @@ describe("live cleanup and reporting", () => {
       package: candidate.package,
       tarballSha256: candidate.tarballSha256,
     });
-    expect(parsed.operations).toHaveLength(153);
-    expect(parsed.operations.filter(({ status }) => status === "passed")).toHaveLength(153);
-    expect(parsed.iterators).toHaveLength(28);
-    expect(parsed.iterators.filter(({ status }) => status === "passed")).toHaveLength(28);
+    expect(parsed.operations).toHaveLength(154);
+    expect(parsed.operations.filter(({ status }) => status === "passed")).toHaveLength(154);
+    expect(parsed.iterators).toHaveLength(29);
+    expect(parsed.iterators.filter(({ status }) => status === "passed")).toHaveLength(29);
     expect(
       validateLiveReportArtifacts({ reportSource, reportSidecar: sidecar, candidate }),
     ).toMatchObject({
       reportSha256: written.reportSha256,
-      operations: 153,
-      iterators: 28,
+      operations: 154,
+      iterators: 29,
       authorizationOutcomes: 12,
       sandboxOutcomes: 3,
       unexpectedFailures: 0,
@@ -9960,11 +10072,11 @@ describe("live cleanup and reporting", () => {
 
     const missing = structuredClone(report);
     missing.operations.pop();
-    expect(() => validate(missing)).toThrow("must contain exactly 153 results");
+    expect(() => validate(missing)).toThrow("must contain exactly 154 results");
 
     const missingIterator = structuredClone(report);
     missingIterator.iterators.pop();
-    expect(() => validate(missingIterator)).toThrow("must contain exactly 28 results");
+    expect(() => validate(missingIterator)).toThrow("must contain exactly 29 results");
 
     const orphan = structuredClone(report);
     orphan.operations[0]!.operationId = "orphanedOperation";

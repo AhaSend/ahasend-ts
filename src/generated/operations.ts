@@ -3262,6 +3262,31 @@ export const OPERATION_DESCRIPTORS = {
         format: null,
       },
       {
+        name: "contact_id",
+        required: false,
+        format: "uuid",
+      },
+      {
+        name: "list_id",
+        required: false,
+        format: "uuid",
+      },
+      {
+        name: "form_id",
+        required: false,
+        format: "uuid",
+      },
+      {
+        name: "from_time",
+        required: false,
+        format: "date-time",
+      },
+      {
+        name: "to_time",
+        required: false,
+        format: "date-time",
+      },
+      {
         name: "limit",
         required: false,
         format: null,
@@ -3561,6 +3586,71 @@ export const OPERATION_DESCRIPTORS = {
     idempotency: true,
     retry: "idempotency_key",
     security: [["forms:write"]],
+    resourceAuthorization: null,
+  },
+  getFormSignups: {
+    method: "GET",
+    path: "/v2/accounts/{account_id}/forms/{form_id}/signups",
+    pathParameters: [
+      {
+        name: "account_id",
+        required: true,
+        format: "uuid",
+      },
+      {
+        name: "form_id",
+        required: true,
+        format: "uuid",
+      },
+    ],
+    query: [
+      {
+        name: "email",
+        required: false,
+        format: null,
+      },
+      {
+        name: "status",
+        required: false,
+        format: null,
+      },
+      {
+        name: "from_time",
+        required: false,
+        format: "date-time",
+      },
+      {
+        name: "to_time",
+        required: false,
+        format: "date-time",
+      },
+      {
+        name: "limit",
+        required: false,
+        format: null,
+      },
+      {
+        name: "after",
+        required: false,
+        format: null,
+      },
+      {
+        name: "before",
+        required: false,
+        format: null,
+      },
+    ],
+    headers: [],
+    body: null,
+    success: [
+      {
+        status: 200,
+        schema: "PaginatedFormSignupsResponse",
+      },
+    ],
+    idempotency: false,
+    retry: "safe",
+    security: [["forms:read", "contacts:read"]],
     resourceAuthorization: null,
   },
   getSegments: {

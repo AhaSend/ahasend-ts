@@ -41,8 +41,8 @@ import {
   validateSourceGateReport,
 } from "./run-source-gates.mjs";
 
-const EXPECTED_OPERATION_COUNT = 153;
-const EXPECTED_ITERATOR_COUNT = 28;
+const EXPECTED_OPERATION_COUNT = 154;
+const EXPECTED_ITERATOR_COUNT = 29;
 const repositoryRoot = resolve(dirname(fileURLToPath(import.meta.url)), "..");
 const harnessDirectories = [".betterborg-task/", ".orchestry/", ".betterborg-analysis/"];
 

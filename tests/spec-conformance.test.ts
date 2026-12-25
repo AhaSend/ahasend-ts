@@ -128,6 +128,21 @@ const IDEMPOTENCY_OPTIONS: IdempotencyRequestOptions = {
 
 const PAGINATION_QUERY = { limit: "17", after: "matrix-cursor" } as const;
 const PAGINATION_PARAMS = { limit: 17, after: "matrix-cursor" } as const;
+const SIGNUP_FILTERS = {
+  email: "person@example.test",
+  from_time: "2026-12-01T00:00:00Z",
+  to_time: "2026-12-24T00:00:00Z",
+} as const;
+const CONSENT_RECORD_FILTERS = {
+  ...SIGNUP_FILTERS,
+  contact_id: USER_ID,
+  list_id: LIST_ID,
+  form_id: FORM_ID,
+} as const;
+const CONSENT_RECORD_QUERY = { ...CONSENT_RECORD_FILTERS, ...PAGINATION_QUERY } as const;
+const CONSENT_RECORD_PARAMS = { ...CONSENT_RECORD_FILTERS, ...PAGINATION_PARAMS } as const;
+const FORM_SIGNUP_QUERY = { ...SIGNUP_FILTERS, status: "joined", ...PAGINATION_QUERY } as const;
+const FORM_SIGNUP_PARAMS = { ...SIGNUP_FILTERS, status: "joined", ...PAGINATION_PARAMS } as const;
 const STATISTICS_PARAMS = {
   from_time: "2026-01-01T00:00:00Z",
   to_time: "2026-01-02T00:00:00Z",
@@ -830,14 +845,8 @@ const PRIMARY_MATRIX = [
     },
   })),
   primary("getConsentRecords", "consentRecords", "list", (client) => ({
-    result: client.consentRecords.list(
-      { ...PAGINATION_PARAMS, email: "person@example.test" },
-      REQUEST_OPTIONS,
-    ),
-    input: {
-      path: `${ACCOUNT_PATH}/consent-records`,
-      query: { email: "person@example.test", ...PAGINATION_QUERY },
-    },
+    result: client.consentRecords.list(CONSENT_RECORD_PARAMS, REQUEST_OPTIONS),
+    input: { path: `${ACCOUNT_PATH}/consent-records`, query: CONSENT_RECORD_QUERY },
   })),
   primary("getConsentRecord", "consentRecords", "get", (client) => ({
     result: client.consentRecords.get(IDS.consentRecord, REQUEST_OPTIONS),
@@ -885,6 +894,10 @@ const PRIMARY_MATRIX = [
   primary("turnOffForm", "forms", "turnOff", (client) => ({
     result: client.forms.turnOff(IDS.form, IDEMPOTENCY_OPTIONS),
     input: { path: `${ACCOUNT_PATH}/forms/${FORM_ID}/turn-off` },
+  })),
+  primary("getFormSignups", "forms.signups", "list", (client) => ({
+    result: client.forms.signups.list(IDS.form, FORM_SIGNUP_PARAMS, REQUEST_OPTIONS),
+    input: { path: `${ACCOUNT_PATH}/forms/${FORM_ID}/signups`, query: FORM_SIGNUP_QUERY },
   })),
   primary("getSegments", "segments", "list", (client) => ({
     result: client.segments.list(PAGINATION_PARAMS, REQUEST_OPTIONS),
@@ -1437,17 +1450,16 @@ const ITERATOR_MATRIX = [
     },
   })),
   iterator("getConsentRecords", "consentRecords", (client) => ({
-    result: client.consentRecords
-      .iterate({ ...PAGINATION_PARAMS, email: "person@example.test" }, REQUEST_OPTIONS)
-      .next(),
-    input: {
-      path: `${ACCOUNT_PATH}/consent-records`,
-      query: { email: "person@example.test", ...PAGINATION_QUERY },
-    },
+    result: client.consentRecords.iterate(CONSENT_RECORD_PARAMS, REQUEST_OPTIONS).next(),
+    input: { path: `${ACCOUNT_PATH}/consent-records`, query: CONSENT_RECORD_QUERY },
   })),
   iterator("getForms", "forms", (client) => ({
     result: client.forms.iterate(PAGINATION_PARAMS, REQUEST_OPTIONS).next(),
     input: { path: `${ACCOUNT_PATH}/forms`, query: PAGINATION_QUERY },
+  })),
+  iterator("getFormSignups", "forms.signups", (client) => ({
+    result: client.forms.signups.iterate(IDS.form, FORM_SIGNUP_PARAMS, REQUEST_OPTIONS).next(),
+    input: { path: `${ACCOUNT_PATH}/forms/${FORM_ID}/signups`, query: FORM_SIGNUP_QUERY },
   })),
   iterator("getSegments", "segments", (client) => ({
     result: client.segments.iterate(PAGINATION_PARAMS, REQUEST_OPTIONS).next(),
@@ -1551,10 +1563,10 @@ const ITERATOR_MATRIX = [
 ] as const satisfies readonly IteratorMatrixRow[];
 
 describe("Facade operation conformance matrix", () => {
-  it("accounts for all 153 implemented operations", () => {
-    expect(PRIMARY_MATRIX).toHaveLength(153);
-    expect(new Set(PRIMARY_MATRIX.map(({ operationId }) => operationId)).size).toBe(153);
-    expect(OPERATION_PROFILE.operations).toHaveLength(153);
+  it("accounts for all 154 implemented operations", () => {
+    expect(PRIMARY_MATRIX).toHaveLength(154);
+    expect(new Set(PRIMARY_MATRIX.map(({ operationId }) => operationId)).size).toBe(154);
+    expect(OPERATION_PROFILE.operations).toHaveLength(154);
     expect(profileShape(OPERATION_PROFILE.operations)).toEqual(profileShape(PRIMARY_MATRIX));
   });
 
@@ -1566,12 +1578,12 @@ describe("Facade operation conformance matrix", () => {
 });
 
 describe("Facade iterator conformance matrix", () => {
-  it("accounts for all 28 implemented iterator aliases", () => {
-    expect(ITERATOR_MATRIX).toHaveLength(28);
+  it("accounts for all 29 implemented iterator aliases", () => {
+    expect(ITERATOR_MATRIX).toHaveLength(29);
     expect(new Set(ITERATOR_MATRIX.map(({ facade, method }) => `${facade}.${method}`)).size).toBe(
-      28,
+      29,
     );
-    expect(OPERATION_PROFILE.iterators).toHaveLength(28);
+    expect(OPERATION_PROFILE.iterators).toHaveLength(29);
     expect(profileShape(OPERATION_PROFILE.iterators)).toEqual(profileShape(ITERATOR_MATRIX));
   });
 
@@ -1630,7 +1642,7 @@ describe("Non-empty request array coverage", () => {
 describe("Generated operation inventory", () => {
   it("maps every OpenAPI operation to one descriptor and profile row", () => {
     const operationIds = [...specOperations.keys()];
-    expect(operationIds).toHaveLength(153);
+    expect(operationIds).toHaveLength(154);
     expect(Object.keys(OPERATION_DESCRIPTORS)).toEqual(operationIds);
     expect(OPERATION_PROFILE.operations.map(({ operationId }) => operationId)).toEqual(
       operationIds,

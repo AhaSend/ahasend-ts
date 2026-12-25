@@ -477,6 +477,11 @@
       "method": "turnOff"
     },
     {
+      "operationId": "getFormSignups",
+      "facade": "forms.signups",
+      "method": "list"
+    },
+    {
       "operationId": "getSegments",
       "facade": "segments",
       "method": "list"
@@ -841,6 +846,11 @@
     {
       "operationId": "getForms",
       "facade": "forms",
+      "method": "iterate"
+    },
+    {
+      "operationId": "getFormSignups",
+      "facade": "forms.signups",
       "method": "iterate"
     },
     {

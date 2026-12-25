@@ -4,14 +4,21 @@ import {
   AhaSendBadRequestError,
   AhaSendConflictError,
   AhaSendIdempotencyConflictError,
+  AhaSendNotFoundError,
   AhaSendPermissionError,
 } from "../src/errors.js";
-import type { CreateFormRequest, Form, UpdateFormRequest } from "../src/resources/forms.js";
+import type {
+  CreateFormRequest,
+  Form,
+  FormSignup,
+  UpdateFormRequest,
+} from "../src/resources/forms.js";
 import type { PaginatedResponse } from "../src/types/common.js";
 import { ACCOUNT_ID, FORM_ID, LIST_ID, captureFetch, makeClient } from "./helpers/resource-call.js";
 
 const FORMS_PATH = `/v2/accounts/${ACCOUNT_ID}/forms`;
 const FORM_PATH = `${FORMS_PATH}/${FORM_ID}`;
+const SIGNUPS_PATH = `${FORM_PATH}/signups`;
 
 const FORM = {
   object: "form",
@@ -90,6 +97,33 @@ const FORM = {
     thanks_heading: "Thank you",
     thanks_text: "You are on the list.",
   },
+  translations: {
+    de: {
+      content: {
+        overline: "",
+        heading: "Abonniere unseren Newsletter",
+        text: "",
+        button: "Abonnieren",
+        consent: "Ja, schickt mir den Newsletter.",
+        notes: "",
+        fields: {
+          email: { label: "E-Mail", placeholder: "du@example.com" },
+          field_plan_tier: { label: "Tarif", placeholder: "" },
+        },
+      },
+      texts: {
+        inbox_heading: "Schau in dein Postfach",
+        inbox_text: "Wir haben dir eine E-Mail geschickt.",
+        email_subject: "Bitte bestätigen",
+        email_text: "Bestätige deine Anmeldung.",
+        email_button: "Bestätigen",
+        thanks_heading: "Danke",
+        thanks_text: "Du stehst auf der Liste.",
+      },
+      unsubscribe_page: { texts: { heading: "Newsletter abbestellen?" } },
+    },
+  },
+  unsubscribe_page: { enabled: true, texts: { heading: "Leave the newsletter?", note: "" } },
   after: "message",
   redirect_url: "",
   urls: {
@@ -106,6 +140,47 @@ const FORM = {
   created_at: "2026-12-01T09:00:00Z",
   updated_at: "2026-12-01T09:00:00Z",
 } as const satisfies Form;
+
+/** A sign-up with the form that nobody confirmed yet, whose confirmation email went out. */
+const WAITING_SIGNUP = {
+  object: "form_signup",
+  id: "23232323-2323-4323-8323-232323232323",
+  form_id: FORM_ID,
+  source: "form",
+  status: "waiting",
+  email: "person@example.com",
+  contact_id: null,
+  page_url: "https://example.com/join",
+  signed_up_at: "2026-12-01T09:30:00Z",
+  confirmed_at: null,
+  expires_at: "2026-12-22T09:30:00Z",
+  sandbox: false,
+  last_confirmation_email: {
+    status: "sent",
+    reason: null,
+    message_id: "34343434-3434-4434-8434-343434343434",
+    sent_at: "2026-12-01T09:30:02Z",
+  },
+} as const satisfies FormSignup;
+
+/** The same sign-up once it is confirmed. */
+const JOINED_SIGNUP = {
+  ...WAITING_SIGNUP,
+  status: "joined",
+  contact_id: "12121212-1212-4212-8212-121212121212",
+  confirmed_at: "2026-12-01T09:35:00Z",
+  expires_at: null,
+} as const satisfies FormSignup;
+
+/** A sandbox sign-up of the API without a confirmation email, whose consent ended. */
+const ENDED_SIGNUP = {
+  ...JOINED_SIGNUP,
+  source: "api",
+  status: "ended",
+  page_url: null,
+  sandbox: true,
+  last_confirmation_email: null,
+} as const satisfies FormSignup;
 
 function json(body: unknown, status = 200, headers: Record<string, string> = {}): Response {
   return new Response(JSON.stringify(body), {
@@ -200,6 +275,49 @@ describe("FormsClient", () => {
     expectTypeOf(form).toEqualTypeOf<Form>();
   });
 
+  it("create() sends a language and the unsubscribe page", async () => {
+    const { fetch, calls } = captureFetch(() => json(FORM, 201));
+
+    const form = await makeClient(fetch).forms.create({
+      name: "Newsletter sign-up",
+      language: "en",
+      list_ids: [LIST_ID],
+      from: { email: "news@example.com" },
+      translations: {
+        de: {
+          content: { heading: "Abonniere", fields: { field_plan_tier: { label: "Tarif" } } },
+          texts: { email_subject: "Bitte bestätigen" },
+          unsubscribe_page: { texts: { heading: "Abbestellen?" } },
+        },
+      },
+      unsubscribe_page: { enabled: true, texts: { heading: "Leave?", note: "" } },
+    });
+
+    expect(calls[0]!.body).toBe(
+      '{"name":"Newsletter sign-up","language":"en",' +
+        `"list_ids":["${LIST_ID}"],"from":{"email":"news@example.com"},` +
+        '"translations":{"de":{"content":{"heading":"Abonniere",' +
+        '"fields":{"field_plan_tier":{"label":"Tarif"}}},' +
+        '"texts":{"email_subject":"Bitte bestätigen"},' +
+        '"unsubscribe_page":{"texts":{"heading":"Abbestellen?"}}}},' +
+        '"unsubscribe_page":{"enabled":true,"texts":{"heading":"Leave?","note":""}}}',
+    );
+    expect(form.translations.de?.content.fields["field_plan_tier"]?.label).toBe("Tarif");
+    expect(form.unsubscribe_page).toEqual(FORM.unsubscribe_page);
+  });
+
+  it("create() has no language to remove, so its type refuses null for one", () => {
+    const body: CreateFormRequest = {
+      name: "Newsletter sign-up",
+      list_ids: [LIST_ID],
+      from: {},
+      // @ts-expect-error Only an update removes a language with null.
+      translations: { de: null },
+    };
+
+    expect(body.translations).toEqual({ de: null });
+  });
+
   it("create() retries a 5xx with the key it generated", async () => {
     const { fetch, calls } = captureFetch((_call, index) =>
       index === 0 ? json({ message: "bad gateway" }, 502) : json(FORM, 201),
@@ -286,6 +404,49 @@ describe("FormsClient", () => {
       '{"content":{"footer":null,"notes":null},"design":{"logo":null},"redirect_url":null}',
     );
     expect(calls[0]!.headers["idempotency-key"]).toMatch(/^[0-9a-f-]{36}$/);
+  });
+
+  it("update() changes one text of a language and sends nothing else of it", async () => {
+    const { fetch, calls } = captureFetch(() => json(FORM));
+
+    await makeClient(fetch).forms.update(FORM_ID, {
+      translations: { de: { content: { heading: "Abonniere unseren Newsletter" } } },
+    });
+
+    expect(calls[0]!.body).toBe(
+      '{"translations":{"de":{"content":{"heading":"Abonniere unseren Newsletter"}}}}',
+    );
+  });
+
+  it("update() sends null for a language that it removes", async () => {
+    const { fetch, calls } = captureFetch(() => json({ ...FORM, translations: {} }));
+
+    const form = await makeClient(fetch).forms.update(FORM_ID, { translations: { de: null } });
+
+    expect(calls[0]!.body).toBe('{"translations":{"de":null}}');
+    expect(form.translations).toEqual({});
+  });
+
+  it("update() keeps null and an empty text of the unsubscribe page apart", async () => {
+    const { fetch, calls } = captureFetch(() => json(FORM));
+
+    await makeClient(fetch).forms.update(FORM_ID, {
+      translations: { de: { unsubscribe_page: { texts: { heading: null, note: "" } } } },
+      unsubscribe_page: { texts: { heading: null, note: "" } },
+    });
+
+    expect(calls[0]!.body).toBe(
+      '{"translations":{"de":{"unsubscribe_page":{"texts":{"heading":null,"note":""}}}},' +
+        '"unsubscribe_page":{"texts":{"heading":null,"note":""}}}',
+    );
+  });
+
+  it("update() turns the unsubscribe page off with false", async () => {
+    const { fetch, calls } = captureFetch(() => json(FORM));
+
+    await makeClient(fetch).forms.update(FORM_ID, { unsubscribe_page: { enabled: false } });
+
+    expect(calls[0]!.body).toBe('{"unsubscribe_page":{"enabled":false}}');
   });
 
   it("update() maps a refused form to AhaSendBadRequestError with its message", async () => {
@@ -384,5 +545,118 @@ describe("FormsClient", () => {
     expect(error).toBeInstanceOf(AhaSendConflictError);
     expect(error).not.toBeInstanceOf(AhaSendIdempotencyConflictError);
     expect(calls).toHaveLength(1);
+  });
+});
+
+describe("FormSignupsClient", () => {
+  it("list() sends every filter and the page query without a key", async () => {
+    const pagination = { has_more: false, next_cursor: null, previous_cursor: null };
+    const { fetch, calls } = captureFetch(() => page([WAITING_SIGNUP], pagination));
+
+    const result = await makeClient(fetch).forms.signups.list(
+      FORM_ID,
+      {
+        email: "Person+Tag@Example.com",
+        status: "waiting",
+        from_time: "2026-12-01T00:00:00+01:00",
+        to_time: "2026-12-24T00:00:00Z",
+        limit: 5,
+        after: "cursor-1",
+      },
+      { headers: { "x-trace-id": "signups-1" } },
+    );
+
+    expect(calls[0]!.operationId).toBe("getFormSignups");
+    expect(calls[0]!.method).toBe("GET");
+    expect(new URL(calls[0]!.url).pathname).toBe(SIGNUPS_PATH);
+    expect(Object.fromEntries(new URL(calls[0]!.url).searchParams)).toEqual({
+      email: "Person+Tag@Example.com",
+      status: "waiting",
+      from_time: "2026-12-01T00:00:00+01:00",
+      to_time: "2026-12-24T00:00:00Z",
+      limit: "5",
+      after: "cursor-1",
+    });
+    expect(calls[0]!.headers["x-trace-id"]).toBe("signups-1");
+    expect(calls[0]!.headers).not.toHaveProperty("idempotency-key");
+    expect(calls[0]!.body).toBeUndefined();
+    expect(result).toEqual({ object: "list", data: [WAITING_SIGNUP], pagination });
+    expectTypeOf(result).toEqualTypeOf<PaginatedResponse<FormSignup>>();
+  });
+
+  it.each([
+    ["email", "person@example.com"],
+    ["status", "ended"],
+    ["from_time", "2026-12-01T00:00:00Z"],
+    ["to_time", "2026-12-24T00:00:00Z"],
+  ])("list() sends %s alone", async (name, value) => {
+    const { fetch, calls } = captureFetch(() => page([], { has_more: false }));
+
+    await makeClient(fetch).forms.signups.list(FORM_ID, { [name]: value });
+
+    expect([...new URL(calls[0]!.url).searchParams]).toEqual([[name, value]]);
+  });
+
+  it("list() without params sends no query", async () => {
+    const { fetch, calls } = captureFetch(() => page([], { has_more: false }));
+
+    await makeClient(fetch).forms.signups.list(FORM_ID);
+
+    expect(calls[0]!.url).toBe(`https://api.test${SIGNUPS_PATH}`);
+  });
+
+  it("list() returns a sign-up of each state", async () => {
+    const signups = [WAITING_SIGNUP, JOINED_SIGNUP, ENDED_SIGNUP];
+    const { fetch } = captureFetch(() => page(signups, { has_more: false }));
+
+    const { data } = await makeClient(fetch).forms.signups.list(FORM_ID);
+
+    expect(data).toEqual(signups);
+    expect(data.map(({ status }) => status)).toEqual(["waiting", "joined", "ended"]);
+    expect(data.map(({ last_confirmation_email: email }) => email?.status)).toEqual([
+      "sent",
+      "sent",
+      undefined,
+    ]);
+  });
+
+  it("iterate() follows next_cursor and keeps the filters on every page", async () => {
+    const { fetch, calls } = captureFetch((_call, index) =>
+      page(
+        [index === 0 ? WAITING_SIGNUP : JOINED_SIGNUP],
+        index === 0 ? { has_more: true, next_cursor: "second-page" } : { has_more: false },
+      ),
+    );
+    const statuses: string[] = [];
+
+    for await (const signup of makeClient(fetch).forms.signups.iterate(FORM_ID, {
+      email: "person@example.com",
+      limit: 1,
+    })) {
+      statuses.push(signup.status);
+    }
+
+    expect(statuses).toEqual(["waiting", "joined"]);
+    expect(calls.map(({ url }) => new URL(url).pathname)).toEqual([SIGNUPS_PATH, SIGNUPS_PATH]);
+    expect(calls.map(({ url }) => new URL(url).search)).toEqual([
+      "?email=person%40example.com&limit=1",
+      "?email=person%40example.com&limit=1&after=second-page",
+    ]);
+  });
+
+  it("list() maps the 403 of a key without contacts:read to AhaSendPermissionError", async () => {
+    const { fetch } = captureFetch(() => json({ message: "insufficient permissions" }, 403));
+
+    await expect(makeClient(fetch).forms.signups.list(FORM_ID)).rejects.toBeInstanceOf(
+      AhaSendPermissionError,
+    );
+  });
+
+  it("list() of an unknown form maps the 404 to AhaSendNotFoundError", async () => {
+    const { fetch } = captureFetch(() => json({ message: "form not found" }, 404));
+
+    await expect(makeClient(fetch).forms.signups.list(FORM_ID)).rejects.toBeInstanceOf(
+      AhaSendNotFoundError,
+    );
   });
 });
