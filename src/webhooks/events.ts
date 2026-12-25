@@ -134,14 +134,20 @@ export type WebhookDeliveryAttempt = NonNullable<components["schemas"]["Delivery
  * the recipient through a segment. Treat `null` and an absent field the same:
  * `event.data.list_id ?? undefined`.
  *
+ * The events of an email of an automation also carry `automation_id`, the
+ * automation that sent it, and `step_id`, the ID of its step that sent it.
+ * Both are absent on every other event, and on those of a test email of one
+ * step, of a run that `automations.test()` started, or of a test webhook.
+ *
  * `unsubscribe` is present only on `message.unsubscribed`, and `complaint`
- * only on `message.complained`.
+ * only on `message.complained`. Both events are sent for transactional email,
+ * campaign email, and the email of an automation.
  */
 export type MessageEventData = components["schemas"]["MessageWebhookData"];
 /**
  * Data of `message.clicked`. Like {@link MessageEventData}, a campaign message
  * also carries `campaign_id`, and `list_id` and `segment_id`, which can be
- * `null`.
+ * `null`, and an email of an automation carries `automation_id` and `step_id`.
  *
  * `id` is the message's ID, as on {@link MessageEventData}: `messages.get()`
  * takes it, and for a campaign message it only identifies that message's
@@ -242,7 +248,14 @@ export type WebhookListContact = components["schemas"]["WebhookListContact"];
  * the delete for `contact.deleted`. `campaign_id` is the campaign whose email
  * caused the change, when a recipient unsubscribed from a campaign email or
  * reported it as spam, and `segment_id` the segment that campaign was sent to.
- * Both are absent otherwise, never `null`.
+ * `automation_id` is the automation whose email caused the change, when a
+ * recipient unsubscribed from a marketing email of an automation or reported
+ * it as spam, also when a run that Test Automation started sent the email; it
+ * can be absent when AhaSend cannot find the record of the email's send, for
+ * example after that record expired. The events of a recipient who leaves
+ * another list on the unsubscribe page of a campaign or automation email carry
+ * neither `campaign_id` nor `automation_id`. All three are absent otherwise,
+ * never `null`.
  */
 export type ContactEventData = components["schemas"]["ContactWebhookData"];
 
@@ -268,7 +281,8 @@ export type ContactUpdatedEventData = components["schemas"]["ContactUpdatedWebho
  * `list` and `list_contact` are `null` when the event is about the contact's
  * unsubscribe from all lists rather than one membership: `contact.unsubscribed`
  * when it is set, `contact.subscribed` when it is cleared, and
- * `contact.complained` for a complaint about a campaign sent to a segment.
+ * `contact.complained` for a complaint about a campaign sent to a segment, or
+ * about a marketing email of an automation whose run has no list.
  * Check `list` before you read a membership, and read the event type to tell
  * a set unsubscribe from a cleared one:
  *
@@ -356,15 +370,26 @@ export type MessageSuppressedEvent = webhookEvents["message.suppressed"];
 export type MessageOpenedEvent = webhookEvents["message.opened"];
 export type MessageClickedEvent = webhookEvents["message.clicked"];
 /**
- * Sent when the recipient unsubscribes through the unsubscribe link of a
- * campaign email or the email client's one-click unsubscribe. It is sent for
- * every unsubscribe request that AhaSend accepts, so drop repeats by `type`
- * and `data.id`.
+ * Sent when the recipient unsubscribes through the unsubscribe link of an
+ * email or the email client's one-click unsubscribe: a transactional email, a
+ * campaign email, or the email of an automation. It is sent for every
+ * unsubscribe request that AhaSend accepts, so drop repeats by `type` and
+ * `data.id`.
+ *
+ * On the unsubscribe page of a campaign email or of an automation's marketing
+ * email, leaving the email's list or all lists sends it, and leaving only
+ * other lists does not. The unsubscribe link of a transactional email sent
+ * before AhaSend sent this event for transactional email names no message, so
+ * it sends none. For a transactional email or an email of an automation, the
+ * event is not sent before AhaSend has logged that it received the message.
  */
 export type MessageUnsubscribedEvent = webhookEvents["message.unsubscribed"];
 /**
- * Sent when the recipient's mailbox provider reports a campaign email as spam
- * through its feedback loop. Drop repeats by `type` and `data.id`.
+ * Sent when the recipient's mailbox provider reports an email as spam through
+ * its feedback loop: a transactional email, a campaign email, or the email of
+ * an automation. Drop repeats by `type` and `data.id`. For a transactional
+ * email or an email of an automation, the event is not sent before AhaSend has
+ * logged that it received the message.
  */
 export type MessageComplainedEvent = webhookEvents["message.complained"];
 export type SuppressionCreatedEvent = webhookEvents["suppression.created"];
@@ -398,7 +423,8 @@ export type ContactSubscribedEvent = webhookEvents["contact.subscribed"];
 export type ContactUnsubscribedEvent = webhookEvents["contact.unsubscribed"];
 /**
  * Sent when a membership becomes `complained`, or when a complaint about a
- * campaign sent to a segment is recorded (`list` is then `null`).
+ * campaign sent to a segment, or about a marketing email of an automation
+ * whose run has no list, is recorded (`list` is then `null`).
  */
 export type ContactComplainedEvent = webhookEvents["contact.complained"];
 

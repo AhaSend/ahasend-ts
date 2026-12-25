@@ -39,10 +39,36 @@ export type AutomationRunStatus =
  * - `skipped`: the run left the step by one of its exits with nothing done, such as a list step for
  *   a contact who complained or an `update_contact` step that changed nothing; `detail` says why.
  * - `failed`: the step failed for good, which ended the run.
- * - `exited`: an `exit` step, an `exit_on` rule, a built-in exit or a cancel ended the run in the
- *   step.
+ * - `exited`: an `exit` step, an `exit_on` rule, a built-in exit, an email that the contact could
+ *   not get, or a cancel ended the run in the step; the visit's `cause` says which.
  */
 export type AutomationStepOutcome = "done" | "skipped" | "failed" | "exited";
+
+/**
+ * Why a run ended, for the outcome `exited`.
+ *
+ * - `unsubscribed`: the contact unsubscribed, which ends a run of a marketing automation by its
+ *   built-in exit.
+ * - `complained`: the contact reported an email as spam, which ends a run of a marketing automation
+ *   by its built-in exit.
+ * - `removed_from_list`: the contact left the run's list, which ends a run of a marketing
+ *   automation by its built-in exit.
+ * - `exit_rule`: an `exit_on` rule, of an event or of a segment; the `event` beside the cause names
+ *   its event.
+ * - `exit_step`: an `exit` step.
+ * - `not_sent`: an email step whose contact could not get the email, when the step's `next` names
+ *   no step for `not_sent`.
+ * - `cancelled`: a cancel of the run, in the dashboard or by `runs.cancel()` or `cancelRuns()`, or
+ *   a test run that stayed in one step for 7 days.
+ */
+export type AutomationExitCause =
+  | "unsubscribed"
+  | "complained"
+  | "removed_from_list"
+  | "exit_rule"
+  | "exit_step"
+  | "not_sent"
+  | "cancelled";
 
 /**
  * What started a run. Its fields are the `trigger` of the run data, which conditions and email
@@ -139,6 +165,16 @@ export interface AutomationStepVisit {
   /** The exit that the run left by, such as `default` or `timeout`. `null` when the run ended in the step. */
   exit: string | null;
   outcome: AutomationStepOutcome;
+  /**
+   * Why the run ended, for the outcome `exited`. `null` for every other outcome, and for the visits
+   * from before AhaSend recorded causes.
+   */
+  cause: AutomationExitCause | null;
+  /**
+   * The event name of the cause `exit_rule`, such as `order.cancelled` or `segment.exited`. `null`
+   * for every other cause.
+   */
+  event: string | null;
   /** What the step reports of the visit, such as why an email was not sent. */
   detail: Record<string, unknown> | null;
   /** The ID of the message that an email step sent. `null` for every other visit. */

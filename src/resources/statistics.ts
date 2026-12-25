@@ -128,6 +128,12 @@ export interface EmailStatisticsTotals {
   /** Spam complaints */
   complained_count: number;
   /**
+   * The recipients who unsubscribed through the unsubscribe link of an email or their mail
+   * program's unsubscribe button. A recipient counts once for each email, unless they subscribe
+   * again and unsubscribe again.
+   */
+  unsubscribed_count: number;
+  /**
    * Temporary delivery failures. This counts events, and one message can add more than one, so it
    * differs from `deferred_count` of {@link StatisticsClient.deliverability}, which counts
    * messages.
@@ -186,7 +192,10 @@ export interface EmailStatisticsResponse {
   pagination: PaginationMeta;
 }
 
-/** Transactional sending analytics, and email counts that also cover campaign and inbound mail. */
+/**
+ * Transactional sending analytics, and email counts that also cover campaign, automation and
+ * inbound mail.
+ */
 export interface StatisticsClient {
   /**
    * Return reception, delivery, bounce, open, and click counts bucketed by `group_by`.
@@ -221,8 +230,8 @@ export interface StatisticsClient {
   /**
    * Return the email counts of the account, or of each of its domains, in hourly, daily, weekly,
    * or monthly UTC periods, for any time in the account's history. The message metadata retention
-   * period does not limit them. The counts cover transactional, campaign, and inbound mail.
-   * Without `breakdown`, `data` has one row for each period of the rounded range. With
+   * period does not limit them. The counts cover transactional, campaign, automation, and inbound
+   * mail. Without `breakdown`, `data` has one row for each period of the rounded range. With
    * `breakdown: "domain"`, one call returns one page of up to `limit` domains; use
    * {@link StatisticsClient.emailsPages} to read every page. `totals` covers the whole request on
    * every page.
@@ -316,8 +325,8 @@ class StatisticsClientImplementation implements StatisticsClient {
   /**
    * Return the email counts of the account, or of each of its domains, in hourly, daily, weekly,
    * or monthly UTC periods, for any time in the account's history. The message metadata retention
-   * period does not limit them. The counts cover transactional, campaign, and inbound mail.
-   * Without `breakdown`, `data` has one row for each period of the rounded range. With
+   * period does not limit them. The counts cover transactional, campaign, automation, and inbound
+   * mail. Without `breakdown`, `data` has one row for each period of the rounded range. With
    * `breakdown: "domain"`, one call returns one page of up to `limit` domains; use
    * {@link StatisticsClient.emailsPages} to read every page. `totals` covers the whole request on
    * every page.

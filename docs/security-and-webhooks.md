@@ -171,15 +171,21 @@ traffic.
 
 Message events of a campaign message also carry `campaign_id`, `list_id`, and `segment_id`.
 `list_id` and `segment_id` are `null` when the campaign did not reach the recipient through a list
-or a segment; a `null` means the same as an absent field. Two message events are sent only for
-campaign email:
+or a segment; a `null` means the same as an absent field. Message events of an email of an
+automation also carry `automation_id` and `step_id`, the automation and its step that sent the
+email; those of a test email or a test run of an automation carry neither. Two message events are
+sent for transactional email, campaign email, and the email of an automation:
 
 - `message.unsubscribed`: the recipient unsubscribed. `data.unsubscribe.method` is `one_click` or
-  `link`.
+  `link`. On the unsubscribe page of a campaign email or of an automation's marketing email,
+  leaving only other lists sends none. The unsubscribe link of a transactional email sent before
+  AhaSend sent this event for transactional email names no message, so it sends none.
 - `message.complained`: the recipient's mailbox provider reported the email as spam.
   `data.complaint` carries the report.
 
-Both can repeat for the same message, so drop the repeats by `type` and `data.id`.
+Both can repeat for the same message, so drop the repeats by `type` and `data.id`. For a
+transactional email or an email of an automation, neither is sent before AhaSend has logged that it
+received the message.
 
 `suppression.created` and `suppression.deleted` carry the suppression and its `origin`.
 
@@ -192,6 +198,10 @@ the `contact` and its `origin`:
   `contact.unsubscribed`, and `contact.complained` also carry the `list` and the membership
   (`list_contact`). When the event is about the contact's unsubscribe from all lists rather than one
   list, both are `null`. Check them before you read a membership.
+
+A contact event that a recipient causes by unsubscribing from a campaign email or reporting it as
+spam also carries `campaign_id`, and one caused by a marketing email of an automation carries
+`automation_id`. Leaving another list on the unsubscribe page of such an email carries neither.
 
 `origin` says who made the change: `recipient`, `api` (your API calls), `dashboard`, or `system`
 (AhaSend). A handler that writes to the AhaSend API on every `contact.updated` gets its own write

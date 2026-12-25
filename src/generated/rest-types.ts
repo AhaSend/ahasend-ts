@@ -1889,6 +1889,16 @@ export interface components {
       clock_at: string | null;
       exit: string | null;
       outcome: "done" | "skipped" | "failed" | "exited";
+      cause:
+        | "unsubscribed"
+        | "complained"
+        | "removed_from_list"
+        | "exit_rule"
+        | "exit_step"
+        | "not_sent"
+        | "cancelled"
+        | null;
+      event: string | null;
       detail: {
         [key: string]: unknown;
       } | null;
@@ -1926,6 +1936,16 @@ export interface components {
       left_at: string;
       exit: string | null;
       outcome: "done" | "skipped" | "failed" | "exited";
+      cause:
+        | "unsubscribed"
+        | "complained"
+        | "removed_from_list"
+        | "exit_rule"
+        | "exit_step"
+        | "not_sent"
+        | "cancelled"
+        | null;
+      event: string | null;
       detail: {
         [key: string]: unknown;
       } | null;
@@ -1946,6 +1966,16 @@ export interface components {
     AutomationExitCount: {
       exit: string | null;
       outcome: "done" | "skipped" | "failed" | "exited";
+      cause:
+        | "unsubscribed"
+        | "complained"
+        | "removed_from_list"
+        | "exit_rule"
+        | "exit_step"
+        | "not_sent"
+        | "cancelled"
+        | null;
+      event: string | null;
       count: number;
     };
     AutomationMessageCounts: {
@@ -1954,6 +1984,7 @@ export interface components {
       bounced_count: number;
       suppressed_count: number;
       complained_count: number;
+      unsubscribed_count: number;
       opened_count: number;
       clicked_count: number;
     };
@@ -2452,6 +2483,7 @@ export interface components {
       bounced_count: number;
       suppressed_count: number;
       complained_count: number;
+      unsubscribed_count: number;
       deferred_count: number;
       opened_count: number;
       clicked_count: number;

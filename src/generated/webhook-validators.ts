@@ -310,6 +310,13 @@ const SCHEMAS = {
         type: ["string", "null"],
         format: "uuid",
       },
+      automation_id: {
+        type: "string",
+        format: "uuid",
+      },
+      step_id: {
+        type: "string",
+      },
     },
   },
   MessageClickedWebhookData: {
@@ -372,6 +379,13 @@ const SCHEMAS = {
       segment_id: {
         type: ["string", "null"],
         format: "uuid",
+      },
+      automation_id: {
+        type: "string",
+        format: "uuid",
+      },
+      step_id: {
+        type: "string",
       },
     },
   },
@@ -772,6 +786,10 @@ const SCHEMAS = {
         format: "uuid",
       },
       segment_id: {
+        type: "string",
+        format: "uuid",
+      },
+      automation_id: {
         type: "string",
         format: "uuid",
       },

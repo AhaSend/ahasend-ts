@@ -167,6 +167,28 @@
       "expectedResult": "valid"
     },
     {
+      "fixtureId": "message-unsubscribed-automation",
+      "bodyPath": "contracts/webhooks/synthetic/bodies/message-unsubscribed-automation.json",
+      "rawBodySha256": "d550791c5ec0b16cd2dbc750885fc63441cc32d5415fe58d5061e77153ac80e0",
+      "keyPath": "contracts/webhooks/synthetic/keys/configured-webhook.key",
+      "keySha256": "da5a09d01d09338edf5e02d08477d3cc06d9cfc0726ff9a842dfff99efd8a6d9",
+      "webhookId": "msg_synthetic_message_unsubscribed_automation",
+      "webhookTimestamp": "1700000000",
+      "signature": "v1,W+KvV9pT62IH+TG4sRss6tzOIWfaSIt3JeEIm/tZMws=",
+      "expectedResult": "valid"
+    },
+    {
+      "fixtureId": "message-complained-transactional",
+      "bodyPath": "contracts/webhooks/synthetic/bodies/message-complained-transactional.json",
+      "rawBodySha256": "0f6c7c9a184fd714d54cfcb847e910cfcf8bbf16c1a9024617b1d248d64cca88",
+      "keyPath": "contracts/webhooks/synthetic/keys/configured-webhook.key",
+      "keySha256": "da5a09d01d09338edf5e02d08477d3cc06d9cfc0726ff9a842dfff99efd8a6d9",
+      "webhookId": "msg_synthetic_message_complained_transactional",
+      "webhookTimestamp": "1700000000",
+      "signature": "v1,UymaFLHdqy1QhhXbGW56T/mwgvPotAjZRDw63e9gX8w=",
+      "expectedResult": "valid"
+    },
+    {
       "fixtureId": "suppression-created-recipient",
       "bodyPath": "contracts/webhooks/synthetic/bodies/suppression-created-recipient.json",
       "rawBodySha256": "f7e6fc144f51eb9d39c25ceabf738cb63efd336fd4fc7bdb504d71d796d6a6be",
@@ -285,6 +307,17 @@
       "webhookId": "msg_synthetic_contact_unsubscribed_segment_campaign",
       "webhookTimestamp": "1700000000",
       "signature": "v1,dovJWwc1T7hYoZB500k/LOqj18F+Q9yaazpZQ33RoBI=",
+      "expectedResult": "valid"
+    },
+    {
+      "fixtureId": "contact-unsubscribed-automation",
+      "bodyPath": "contracts/webhooks/synthetic/bodies/contact-unsubscribed-automation.json",
+      "rawBodySha256": "d82afd18c50a65344974247dbb09ee6ccf77708dae73a1bd7902e2f10029307e",
+      "keyPath": "contracts/webhooks/synthetic/keys/configured-webhook.key",
+      "keySha256": "da5a09d01d09338edf5e02d08477d3cc06d9cfc0726ff9a842dfff99efd8a6d9",
+      "webhookId": "msg_synthetic_contact_unsubscribed_automation",
+      "webhookTimestamp": "1700000000",
+      "signature": "v1,gvWoRgorjxdcXlLBeaqAY7I6X0rjT88Oos5xpbrAcew=",
       "expectedResult": "valid"
     },
     {
